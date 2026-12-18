@@ -102,6 +102,14 @@ const LOGS_STORAGE_KEY = "komb_recent_scans_v2";
 const PHOTO_CHECK_TIMEOUT_MS = 45_000;
 const RULES_CHECK_TIMEOUT_MS = 15_000;
 
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function scrollToSection(el: HTMLElement | null) {
+  el?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+}
+
 function formatClock(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
@@ -250,6 +258,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const [copyFailed, setCopyFailed] = useState<boolean>(false);
 
   const errorRef = useRef<HTMLDivElement | null>(null);
+  const resultRef = useRef<HTMLElement | null>(null);
+  const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const scannerRef = useRef<HTMLElement | null>(null);
+  const radarRef = useRef<HTMLElement | null>(null);
   const manualRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const timedOutRef = useRef<boolean>(false);
@@ -336,6 +348,20 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     el.focus({ preventScroll: true });
   }, [uiError]);
+
+  // Show each new result. On a phone the result appears at the top of the page while the
+  // button that produced it can be two or more screens further down.
+  const resultId = result?.scan_id;
+  useEffect(() => {
+    if (!resultId) return;
+    const el = resultRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.4) {
+      el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    }
+    resultHeadingRef.current?.focus({ preventScroll: true });
+  }, [resultId]);
 
   // Rate-limit countdown.
   useEffect(() => {
@@ -776,12 +802,55 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           </div>
         )}
 
+        {/* Phones: the radar panel sits below the whole scanner, so surface its headline here */}
+        {(radarFeed || radarError) && (
+          <button
+            type="button"
+            onClick={() => scrollToSection(radarRef.current)}
+            className={`mb-4 flex w-full items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors lg:hidden ${
+              radarFeed && radarFeed.active_clusters > 0
+                ? "border-stop-line bg-stop-tint text-stop hover:border-stop"
+                : "border-line bg-card text-ink-2 hover:border-brand"
+            }`}
+          >
+            <Radio
+              className={`h-4 w-4 shrink-0 ${
+                radarFeed && radarFeed.active_clusters > 0 ? "text-stop" : "text-brand"
+              }`}
+              strokeWidth={1.5}
+            />
+            <span className="min-w-0 flex-1">
+              {!radarFeed ? (
+                "Kwara LGA radar is unavailable right now"
+              ) : radarFeed.active_clusters > 0 ? (
+                <span className="font-semibold">
+                  {radarFeed.active_clusters} suspect batch alert
+                  {radarFeed.active_clusters === 1 ? "" : "s"} in Kwara LGAs
+                </span>
+              ) : (
+                <>
+                  <span className="font-medium text-ink">No LGA alerts in 48 h</span>
+                  {" · "}
+                  {radarFeed.total_tracked_batches} batch
+                  {radarFeed.total_tracked_batches === 1 ? "" : "es"} watched
+                </>
+              )}
+              {radarFeed && (radarError || !isOnline) ? " · may be out of date" : ""}
+            </span>
+            <span className="shrink-0 font-medium text-brand">View</span>
+          </button>
+        )}
+
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
           {/* LEFT COLUMN (7 cols): Inspection Workbench & Human Verdict Slip */}
-          <div className="space-y-6 lg:col-span-7">
+          <div className="min-w-0 space-y-6 lg:col-span-7">
             {/* Active Triage Verdict Slip (Positioned at Top When Ready so Answer is Immediate) */}
             {result && vStyle && (
-              <section className={`overflow-hidden rounded-2xl border ${vStyle.card}`}>
+              <section
+                ref={resultRef}
+                aria-labelledby="result-heading"
+                className={`scroll-mt-4 overflow-hidden rounded-2xl border ${vStyle.card}`}
+              >
                 <div className={`h-1.5 w-full ${vStyle.stripe}`} />
                 <div className="p-5">
                   {/* 1. Clear, Warm Human Decision */}
@@ -797,7 +866,12 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                         >
                           {vStyle.label}
                         </span>
-                        <h2 className={`mt-2 text-base font-semibold leading-snug ${vStyle.heading}`}>
+                        <h2
+                          id="result-heading"
+                          ref={resultHeadingRef}
+                          tabIndex={-1}
+                          className={`mt-2 text-base font-semibold leading-snug outline-none ${vStyle.heading}`}
+                        >
                           {result.verification.headline}
                         </h2>
                         <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
@@ -811,7 +885,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   </div>
 
                   {/* 2. Live 2-Stage Split Proof (Efficiency & Architecture SEEN, Not Sold) */}
-                  <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card px-3.5 py-2.5 text-[11px] text-ink-2">
+                  <div className="mt-4 hidden flex-wrap items-center gap-2 rounded-xl border border-line bg-card px-3.5 sm:flex py-2.5 text-[11px] text-ink-2">
                     <span className="font-medium text-ink">
                       1. Label read (
                       <span className="font-mono-tabular">
@@ -1176,6 +1250,15 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       </span>{" "}
                       {result.verification.next_actions.adr_sms_route.instruction}
                     </p>
+
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection(scannerRef.current)}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-line-strong bg-card px-4 py-2.5 text-xs font-medium text-ink transition-colors hover:border-brand"
+                    >
+                      <Camera className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      Check another pack
+                    </button>
                   </div>
                 </div>
               </section>
@@ -1195,7 +1278,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
             )}
 
             {/* Location + 2-Photo Inspection Desk */}
-            <section className="rounded-2xl border border-line bg-card p-5">
+            <section ref={scannerRef} className="scroll-mt-4 rounded-2xl border border-line bg-card p-5">
               <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink-2">
@@ -1508,13 +1591,18 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           </div>
 
           {/* RIGHT COLUMN (5 cols): Live Kwara 48h Outbreak Radar & Pharmacy Intake Ledger */}
-          <aside className="space-y-6 lg:col-span-5">
-            <section className="rounded-2xl border border-line bg-card p-5">
+          <aside className="min-w-0 space-y-6 lg:col-span-5">
+            <section
+              ref={radarRef}
+              id="radar"
+              aria-labelledby="radar-heading"
+              className="scroll-mt-4 rounded-2xl border border-line bg-card p-5"
+            >
               <div className="mb-4 flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
                     <Radio className="h-4 w-4 text-brand" strokeWidth={1.5} />
-                    <h2 className="text-sm font-semibold text-ink">
+                    <h2 id="radar-heading" className="text-sm font-semibold text-ink">
                       Kwara 48h LGA outbreak radar
                     </h2>
                   </div>
