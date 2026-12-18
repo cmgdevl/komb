@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Camera,
@@ -17,8 +17,10 @@ import {
   MessageSquare,
   Phone,
   Radio,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   Wifi,
@@ -34,7 +36,7 @@ import type {
   ScanResponse,
   VerdictLevel,
 } from "@/lib/schemas";
-import { getFixtureById } from "@/lib/seed-store";
+import { getFixtureById, type OfficialSamplePhoto } from "@/lib/seed-store";
 import { verifyDrugPack } from "@/lib/verification-engine";
 
 interface CatalogProps {
@@ -49,12 +51,32 @@ interface CatalogProps {
   };
   kwara_lgas: string[];
   mas_vendors: Array<{ vendor: string; shortcode: string }>;
+  sample_photos: OfficialSamplePhoto[];
   fixtures: Array<{
     id: string;
     label: string;
     subtitle: string;
     default_lga: string;
   }>;
+}
+
+interface ActiveRadarFeedItem {
+  key: string;
+  lga: string;
+  batch: string;
+  product: string;
+  unique_sightings_48h: number;
+  threshold: number;
+  cluster_active: boolean;
+  wards: string[];
+  last_seen_iso: string;
+}
+
+interface RadarFeedResponse {
+  backend: string;
+  active_clusters: number;
+  total_tracked_batches: number;
+  items: ActiveRadarFeedItem[];
 }
 
 interface CapturedPhoto extends ImagePayloadItem {
@@ -81,7 +103,7 @@ function getOrCreateDeviceId(): string {
   }
 }
 
-function compressImageToJpeg(file: File): Promise<{
+function compressImageToJpeg(file: Blob): Promise<{
   base64: string;
   mime_type: "image/jpeg";
   previewUrl: string;
@@ -109,7 +131,7 @@ function compressImageToJpeg(file: File): Promise<{
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
         const base64 = dataUrl.split(",")[1] || "";
         resolve({ base64, mime_type: "image/jpeg", previewUrl: dataUrl });
       };
@@ -181,9 +203,12 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const [deviceId, setDeviceId] = useState<string>("");
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
+  const [loadingSampleId, setLoadingSampleId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<ScanResponse | null>(null);
   const [logs, setLogs] = useState<ClientLogRecord[]>([]);
+  const [radarFeed, setRadarFeed] = useState<RadarFeedResponse | null>(null);
+  const [radarLoading, setRadarLoading] = useState<boolean>(false);
   const [showManual, setShowManual] = useState<boolean>(false);
   const [copiedReport, setCopiedReport] = useState<boolean>(false);
 
@@ -200,11 +225,28 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const [manualHasAddress, setManualHasAddress] = useState<"unknown" | "yes" | "no">("unknown");
   const [manualHasMas, setManualHasMas] = useState<"unknown" | "yes" | "no">("unknown");
 
+  const refreshRadarFeed = useCallback(async () => {
+    setRadarLoading(true);
+    try {
+      const res = await fetch("/api/radar", { cache: "no-store" });
+      if (res.ok) {
+        setRadarFeed((await res.json()) as RadarFeedResponse);
+      }
+    } catch {
+      // offline — ignore gracefully
+    } finally {
+      setRadarLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
     setDeviceId(getOrCreateDeviceId());
 
-    const onOnline = () => setIsOnline(true);
+    const onOnline = () => {
+      setIsOnline(true);
+      void refreshRadarFeed();
+    };
     const onOffline = () => setIsOnline(false);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -216,6 +258,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       // ignore corrupted storage
     }
 
+    void refreshRadarFeed();
+
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
@@ -224,7 +268,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
     };
-  }, []);
+  }, [refreshRadarFeed]);
 
   function persistLog(record: ClientLogRecord) {
     setLogs((prev) => {
@@ -299,6 +343,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       const scanRes = data as ScanResponse;
       setResult(scanRes);
       persistLog(scanRes.record_for_client_log);
+      void refreshRadarFeed();
     } catch {
       if (offlineFallback) {
         const localRes = offlineFallback();
@@ -333,6 +378,32 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not process selected photo.");
+    }
+  }
+
+  async function handleLoadOfficialPhoto(sample: OfficialSamplePhoto) {
+    setLoadingSampleId(sample.id);
+    setErrorMsg(null);
+    try {
+      const fRes = await fetch(sample.front_url);
+      if (!fRes.ok) throw new Error("Could not load official pack photo.");
+      const fBlob = await fRes.blob();
+      const fComp = await compressImageToJpeg(fBlob);
+      setFrontPhoto({ ...fComp, slot: "front" });
+
+      if (sample.back_url) {
+        const bRes = await fetch(sample.back_url);
+        if (!bRes.ok) throw new Error("Could not load back pack photo.");
+        const bBlob = await bRes.blob();
+        const bComp = await compressImageToJpeg(bBlob);
+        setBackPhoto({ ...bComp, slot: "back" });
+      } else {
+        setBackPhoto(null);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to load official sample photo.");
+    } finally {
+      setLoadingSampleId(null);
     }
   }
 
@@ -458,7 +529,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white">Komb</h1>
           <p className="text-xs text-zinc-400">
-            AI reads the box. Deterministic NAFDAC rules verify it. Shared radar warns your LGA.
+            AI reads both sides of the box. Hard NAFDAC rules verify it. Shared radar warns your LGA.
           </p>
         </div>
         <div
@@ -476,7 +547,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       {/* Honest Offline Note */}
       {!isOnline && (
         <div className="mb-4 rounded-xl border border-amber-800/80 bg-amber-950/40 p-3 text-xs text-amber-200">
-          Offline mode active: <strong>Manual Entry</strong> and <strong>NAFDAC deterministic checks</strong> work 100% offline. Live camera OCR and cross-device LGA Radar require network access.
+          Offline mode active: <strong>Manual Entry</strong> and{" "}
+          <strong>NAFDAC deterministic checks</strong> work 100% offline. Live camera OCR and
+          cross-device LGA Radar require network access.
         </div>
       )}
 
@@ -624,15 +697,46 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           ) : (
             <>
               <ShieldCheck className="h-4 w-4" />
-              Verify {photoCount === 2 ? "Both Photos" : photoCount === 1 ? "Photo" : "Medicine Pack"}
+              Verify{" "}
+              {photoCount === 2 ? "Both Photos" : photoCount === 1 ? "Photo" : "Medicine Pack"}
             </>
           )}
         </button>
 
-        {/* 5 Fact-Verified Demo Test Buttons */}
+        {/* Official NAFDAC Seizure & Real Pack Photo Loader (Live Vision Testing) */}
         <div className="mt-4">
           <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            <Upload className="h-3 w-3" /> Verified Demo Scenarios (Real 2026 NAFDAC Data)
+            <Sparkles className="h-3 w-3" /> Load Official 2026 NAFDAC / Emzor Photos (Live Vision)
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {catalog.sample_photos.map((sample) => (
+              <button
+                key={sample.id}
+                type="button"
+                disabled={loading || loadingSampleId !== null}
+                onClick={() => handleLoadOfficialPhoto(sample)}
+                className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-left transition hover:border-zinc-600 hover:bg-zinc-900 disabled:opacity-50"
+              >
+                <img
+                  src={sample.front_url}
+                  alt={sample.label}
+                  className="h-10 w-10 shrink-0 rounded object-cover"
+                />
+                <div className="min-w-0">
+                  <div className="truncate text-[11px] font-semibold text-zinc-100">
+                    {loadingSampleId === sample.id ? "Loading..." : sample.label}
+                  </div>
+                  <div className="truncate text-[10px] text-zinc-400">{sample.subtitle}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 5 Offline-Safe Verified Deterministic Scenarios */}
+        <div className="mt-4 border-t border-zinc-800 pt-3">
+          <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            <Upload className="h-3 w-3" /> Instant Deterministic Scenarios (Offline-Safe)
           </p>
           <div className="grid grid-cols-2 gap-2">
             {catalog.fixtures.map((f) => (
@@ -742,7 +846,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
       {/* Verdict Card */}
       {result && vStyle && (
-        <section className={`mb-6 rounded-xl border p-4 ${vStyle.border} ${vStyle.bg}`}>
+        <section className={`mb-5 rounded-xl border p-4 ${vStyle.border} ${vStyle.bg}`}>
           <div className="flex items-start gap-2.5">
             <VerdictIcon className={`mt-0.5 h-5 w-5 shrink-0 ${vStyle.title}`} />
             <div>
@@ -760,7 +864,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
             </div>
           </div>
 
-          {/* Prompt to add second side photo when INCOMPLETE_PHOTO */}
           {result.verification.verdict === "INCOMPLETE_PHOTO" && (
             <button
               type="button"
@@ -974,6 +1077,68 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
         </section>
       )}
 
+      {/* Live Kwara 48h LGA Outbreak Radar Feed */}
+      <section className="mb-4 rounded-xl border border-zinc-800 bg-[#141417] p-4">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-white">
+              <Radio className="h-4 w-4 text-red-400" /> Live Kwara 48h LGA Outbreak Radar
+            </h2>
+            <p className="text-[11px] text-zinc-500">
+              Real cross-device flagged batches (3 unique devices in 48h triggers LGA alert).
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={radarLoading}
+            onClick={() => void refreshRadarFeed()}
+            className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-300 hover:border-zinc-500 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3 w-3 ${radarLoading ? "animate-spin" : ""}`} /> Refresh
+          </button>
+        </div>
+
+        {!radarFeed || radarFeed.items.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-zinc-800 py-4 text-center text-xs text-zinc-500">
+            No active 48h batch sightings yet. Tap &ldquo;Radar Batch Test&rdquo; on 3 phones to
+            trigger a live Kwara LGA cluster.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {radarFeed.items.slice(0, 6).map((item) => (
+              <li
+                key={item.key}
+                className={`flex items-center justify-between gap-3 rounded-lg border p-2.5 text-xs ${
+                  item.cluster_active
+                    ? "border-red-800/80 bg-red-950/40"
+                    : "border-zinc-800 bg-zinc-950"
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-zinc-100">
+                    {item.lga} LGA • Batch {item.batch}
+                  </p>
+                  <p className="truncate text-[11px] text-zinc-400">
+                    {item.product}
+                    {item.wards.length > 0 ? ` • Wards: ${item.wards.join(", ")}` : ""}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-bold ${
+                    item.cluster_active
+                      ? "bg-red-600 text-white"
+                      : "bg-zinc-800 text-zinc-200"
+                  }`}
+                >
+                  {item.unique_sightings_48h}/{item.threshold}{" "}
+                  {item.cluster_active ? "CLUSTER" : "devices"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {/* Recent Scans / Pharmacy Intake Log (CSV Export) */}
       <section className="rounded-xl border border-zinc-800 bg-[#141417] p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -1005,7 +1170,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
         {logs.length === 0 ? (
           <p className="rounded-lg border border-dashed border-zinc-800 py-5 text-center text-xs text-zinc-500">
-            No scans yet. Snap a medicine box or test one of the verified 2026 scenarios above.
+            No scans yet. Load an official NAFDAC photo or run a verified 2026 scenario above.
           </p>
         ) : (
           <ul className="max-h-64 space-y-2 overflow-y-auto pr-1">

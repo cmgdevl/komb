@@ -8,13 +8,29 @@ import { normalizeRegNo, normalizeText } from "@/lib/verification-engine";
 const WINDOW_MS = 48 * 60 * 60 * 1000;
 const WINDOW_SECONDS = 48 * 60 * 60;
 const CLUSTER_THRESHOLD = 3;
+const UPSTASH_INDEX_KEY = "komb:radar:v1:index";
 
 interface SightingEntry {
   ts: number;
   ward?: string;
+  lga?: string;
+  batch?: string;
+  product?: string;
 }
 
 type LocalStoreShape = Record<string, Record<string, SightingEntry>>;
+
+export interface ActiveRadarItem {
+  key: string;
+  lga: string;
+  batch: string;
+  product: string;
+  unique_sightings_48h: number;
+  threshold: number;
+  cluster_active: boolean;
+  wards: string[];
+  last_seen_iso: string;
+}
 
 let memoryStore: LocalStoreShape = {};
 const LOCAL_CACHE_PATH = join(tmpdir(), "komb-lga-radar-v1.json");
@@ -32,6 +48,14 @@ function buildRadarKey(lga: string, batchNo: string, productKey: string): string
   const lgaSlug = normalizeText(lga).replace(/\s+/g, "_");
   const batchSlug = normalizeRegNo(batchNo);
   return `komb:radar:v1:${lgaSlug}:${batchSlug}:${productKey}`;
+}
+
+function parseMetaFromKey(redisKey: string): { lga: string; batch: string; product: string } {
+  const parts = redisKey.split(":");
+  const lga = (parts[3] || "Unknown").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const batch = parts[4] || "N/A";
+  const product = (parts[5] || "Unknown").replace(/_/g, " ");
+  return { lga, batch, product };
 }
 
 function getUpstashConfig() {
@@ -53,7 +77,7 @@ function loadLocalStore(): LocalStoreShape {
       }
     }
   } catch {
-    // Fallback cleanly to in-memory store if tmp file unreadable
+    // Fallback cleanly to in-memory store
   }
   return memoryStore;
 }
@@ -67,10 +91,18 @@ function persistLocalStore(store: LocalStoreShape): void {
   }
 }
 
-function pruneExpired(bucket: Record<string, SightingEntry>, nowMs: number): Record<string, SightingEntry> {
+function pruneExpired(
+  bucket: Record<string, SightingEntry>,
+  nowMs: number
+): Record<string, SightingEntry> {
   const fresh: Record<string, SightingEntry> = {};
   for (const [deviceHash, entry] of Object.entries(bucket)) {
-    if (entry && typeof entry.ts === "number" && nowMs - entry.ts <= WINDOW_MS && nowMs - entry.ts >= -60_000) {
+    if (
+      entry &&
+      typeof entry.ts === "number" &&
+      nowMs - entry.ts <= WINDOW_MS &&
+      nowMs - entry.ts >= -60_000
+    ) {
       fresh[deviceHash] = entry;
     }
   }
@@ -101,6 +133,32 @@ function summarizeBucket(params: {
     cluster_active: count >= CLUSTER_THRESHOLD,
     counted_this_device: params.countedThisDevice,
     duplicate_suppressed: params.duplicateSuppressed,
+  };
+}
+
+function bucketToActiveItem(
+  redisKey: string,
+  bucket: Record<string, SightingEntry>
+): ActiveRadarItem | null {
+  const entries = Object.values(bucket);
+  if (entries.length === 0) return null;
+  const fallbackMeta = parseMetaFromKey(redisKey);
+  const sample = entries[entries.length - 1];
+  const lastTs = Math.max(...entries.map((e) => e.ts));
+  const wards = Array.from(
+    new Set(entries.map((e) => e.ward).filter((w): w is string => Boolean(w && w.trim())))
+  );
+
+  return {
+    key: redisKey,
+    lga: sample.lga || fallbackMeta.lga,
+    batch: sample.batch || fallbackMeta.batch,
+    product: sample.product || fallbackMeta.product,
+    unique_sightings_48h: entries.length,
+    threshold: CLUSTER_THRESHOLD,
+    cluster_active: entries.length >= CLUSTER_THRESHOLD,
+    wards,
+    last_seen_iso: new Date(lastTs).toISOString(),
   };
 }
 
@@ -137,7 +195,8 @@ function parseRedisHgetall(raw: unknown): Record<string, SightingEntry> {
   } else if (raw && typeof raw === "object") {
     for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
       try {
-        out[k] = typeof v === "string" ? (JSON.parse(v) as SightingEntry) : (v as SightingEntry);
+        out[k] =
+          typeof v === "string" ? (JSON.parse(v) as SightingEntry) : (v as SightingEntry);
       } catch {
         // skip malformed
       }
@@ -153,7 +212,6 @@ export function getRadarBackendName(): RadarSummary["backend"] {
 /**
  * Checks active 48h sightings for (lga, batch_no, product_key) and, if the current scan
  * is flagged anomalous, records this unique device once (anti-spam deduplication).
- * NEVER keys on NAFDAC Reg No alone so cloned NRNs cannot poison genuine owners.
  */
 export async function checkAndRecordRadarSighting(params: {
   lga: string;
@@ -185,6 +243,7 @@ export async function checkAndRecordRadarSighting(params: {
 
   const nowMs = params.nowMs ?? Date.now();
   const productKey = buildProductKey(params.productName, params.activeIngredient);
+  const productDisplay = params.productName?.trim() || productKey.replace(/_/g, " ");
   const redisKey = buildRadarKey(params.lga, batchClean, productKey);
   const deviceHash = hashDevice(params.deviceId);
 
@@ -201,12 +260,20 @@ export async function checkAndRecordRadarSighting(params: {
         if (bucket[deviceHash]) {
           duplicateSuppressed = true;
         } else {
-          const entry: SightingEntry = { ts: nowMs, ward: params.ward?.trim() || undefined };
+          const entry: SightingEntry = {
+            ts: nowMs,
+            ward: params.ward?.trim() || undefined,
+            lga: params.lga,
+            batch: batchClean,
+            product: productDisplay,
+          };
           bucket[deviceHash] = entry;
           countedThisDevice = true;
           await upstashPipeline(upstash, [
             ["HSET", redisKey, deviceHash, JSON.stringify(entry)],
             ["EXPIRE", redisKey, WINDOW_SECONDS],
+            ["SADD", UPSTASH_INDEX_KEY, redisKey],
+            ["EXPIRE", UPSTASH_INDEX_KEY, WINDOW_SECONDS],
           ]);
         }
       }
@@ -220,7 +287,7 @@ export async function checkAndRecordRadarSighting(params: {
         duplicateSuppressed,
       });
     } catch {
-      // Fall through gracefully to local store so demo never crashes on transient Redis error
+      // Fall through gracefully to local store so demo never crashes
     }
   }
 
@@ -234,7 +301,13 @@ export async function checkAndRecordRadarSighting(params: {
     if (bucket[deviceHash]) {
       duplicateSuppressed = true;
     } else {
-      bucket[deviceHash] = { ts: nowMs, ward: params.ward?.trim() || undefined };
+      bucket[deviceHash] = {
+        ts: nowMs,
+        ward: params.ward?.trim() || undefined,
+        lga: params.lga,
+        batch: batchClean,
+        product: productDisplay,
+      };
       countedThisDevice = true;
     }
   }
@@ -257,8 +330,61 @@ export async function checkAndRecordRadarSighting(params: {
 }
 
 /**
- * Used by automated tests to reset local radar state cleanly.
+ * Lists all live 48h flagged batch sightings across Kwara LGAs for the live Radar feed.
  */
+export async function listActiveRadarItems(nowMs = Date.now()): Promise<{
+  backend: RadarSummary["backend"];
+  items: ActiveRadarItem[];
+}> {
+  const upstash = getUpstashConfig();
+
+  if (upstash) {
+    try {
+      const idxRes = await upstashPipeline(upstash, [["SMEMBERS", UPSTASH_INDEX_KEY]]);
+      const keys = Array.isArray(idxRes[0]?.result)
+        ? (idxRes[0].result as string[]).slice(0, 50)
+        : [];
+      if (keys.length === 0) {
+        return { backend: "upstash_redis", items: [] };
+      }
+      const reads = await upstashPipeline(
+        upstash,
+        keys.map((k) => ["HGETALL", k])
+      );
+      const items: ActiveRadarItem[] = [];
+      for (let i = 0; i < keys.length; i++) {
+        const bucket = pruneExpired(parseRedisHgetall(reads[i]?.result), nowMs);
+        const item = bucketToActiveItem(keys[i], bucket);
+        if (item) items.push(item);
+      }
+      items.sort(
+        (a, b) =>
+          Number(b.cluster_active) - Number(a.cluster_active) ||
+          b.unique_sightings_48h - a.unique_sightings_48h ||
+          b.last_seen_iso.localeCompare(a.last_seen_iso)
+      );
+      return { backend: "upstash_redis", items };
+    } catch {
+      // Fallback cleanly
+    }
+  }
+
+  const store = loadLocalStore();
+  const items: ActiveRadarItem[] = [];
+  for (const [k, rawBucket] of Object.entries(store)) {
+    const fresh = pruneExpired(rawBucket, nowMs);
+    const item = bucketToActiveItem(k, fresh);
+    if (item) items.push(item);
+  }
+  items.sort(
+    (a, b) =>
+      Number(b.cluster_active) - Number(a.cluster_active) ||
+      b.unique_sightings_48h - a.unique_sightings_48h ||
+      b.last_seen_iso.localeCompare(a.last_seen_iso)
+  );
+  return { backend: "local_file", items };
+}
+
 export function resetLocalRadarStore(): void {
   memoryStore = {};
   try {
