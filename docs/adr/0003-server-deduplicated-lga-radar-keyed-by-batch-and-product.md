@@ -16,6 +16,8 @@ Persist anonymized flagged sightings server-side in Upstash Redis REST API (nati
 
 ## Consequences
 
+- Only scans whose fields came from a photo (live vision) or a demo fixture vote. Manual entries still read the radar but never add a sighting: the device id is chosen by the client, so typed-in batches from rotated ids would otherwise let one person raise a cluster warning against any real batch. Fixtures only reach demo batches such as `KW-8821`.
+- Live vision is rate-limited per device and per client IP (`MAX_UNCACHED_VISION_PER_IP` in `lib/rate-limit.ts`), so rotating device ids can't burn unlimited Gemini quota.
 - Three unique devices in the same LGA within 48 hours are required to activate `LOCAL_OUTBREAK_CLUSTER`.
 - Repeat scans from the same device return `duplicate_suppressed: true` without incrementing counts.
 - Pinned by `scripts/test-exhaustive.ts` (16-LGA isolation, 48h window boundary, repeat-device dedup) and `scripts/test-api.ts` (live `/api/scan` + `/api/radar`).
