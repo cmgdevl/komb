@@ -91,3 +91,19 @@
   2. **`M-Pedigree` (`1393`) & `Kezzler` (`20966`) Dead MAS Routing Bug (`mas_routing`):** Splitting vendor name on space and taking token `[0]` produced `"m"` (`length 1 < 3`), so `M-Pedigree` could never auto-route to `sms:1393`, and `"Kezzler"` could never match `"UBQ-t / Kezzler"`. Fixed to match any distinctive vendor token (`length >= 3`), compact vendor name, or shortcode.
 * **Result After Fixes:** **`ALL 1003 MULTI-ANGLE DETERMINISTIC & FUZZ TESTS PASSED (0 failures)` in `254 ms`.**
 * **Governance & CI:** Bootstrapped `docs/adr/` (5 ADRs) + fast 3-job parallel GitHub Actions CI (`.github/workflows/ci.yml` + `.github/actions/setup/action.yml`) + clinical daylight-readable UI redesign (`unslop` craft) + prioritized `docs/AI_TUNING_ROADMAP.md`.
+
+### Entry 6: Audit of Entries 1 to 5, Corrections and Real End-to-End Tests
+* **Date:** 2026-12-18
+* **What earlier entries got wrong:**
+  1. Override #4 and Entry 5 call the Greenbook rows "22 real NRNs verified from `nafdac.gov.ng`". Three of them (`04-0633`, `04-2481`, `04-2508`) are not returned by the live Greenbook search, so they were removed. Two that are (`04-0247` M & B Paracetamol Syrup, `04-4250` Arenol Paracetamol) were added. 21 remain.
+  2. The blacklist paired ACME Healthcare with NITIN Lifesciences as maker and marketer; NAFDAC lists them as separate companies. The Ayrtons reason was paraphrased; it now uses NAFDAC's wording.
+  3. Entry 4 reports the blurry Forzigar photo as reliably flagged. Sampled live, the model's reads of that photo vary: it never read the real batch `ATE-262`, invented a different manufacturer almost every time (including "AstraZeneca"), once invented an NRN, and in one end-to-end run the pack came back "No NAFDAC warning on file".
+  4. `npm run test:vision` exited 0 without an API key while reporting success, and the CI step running `npm run ingest:alert` asserted nothing. The "1,003 cases" assertion checked a count, not behaviour.
+  5. DEMO_SCRIPT.md said one person "can't fake an outbreak". Typed-in (manual) entries could raise a cluster for any batch from three device ids.
+* **Fixes:**
+  * Typed-in entries no longer vote in the LGA radar, and the vision budget also applies per IP so rotating device ids does not bypass it.
+  * A pack is never cleared when the model marks its name, NRN, batch or manufacturer as uncertain (`UNCLEAR_READ`, CAUTION). A past expiry read with low confidence gives CAUTION, not STOP.
+  * Misreads of a counterfeit's own name (e.g. "orzigar" for Forzigar, 3 edits from Forxiga) are flagged, while generic and registered names are excluded so genuine Proguanil or Forxiga packs are not.
+  * A Greenbook match with no readable manufacturer no longer says the manufacturer matched.
+  * No React effects remain (ADR-0006); no em dashes remain.
+* **How it is verified now:** `npm test` runs locally and CI runs the same scripts: typecheck, the effect and em dash bans, 19 engine tests, the exhaustive rule matrix, and `scripts/test-e2e.ts`, which builds the app, starts its own server and drives the real UI in Chromium. `npm run verify:sources` re-checks the dataset against the live NAFDAC sites (2026-12-18: 32 confirmed, 0 failed).
