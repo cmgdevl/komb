@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -28,6 +28,15 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import {
+  addScanLog,
+  clearScanLogs,
+  getOrCreateDeviceId,
+  refreshRadarFeed,
+  useOnline,
+  useRadarFeed,
+  useScanLogs,
+} from "@/lib/client-stores";
 import { buildScanResponse } from "@/lib/scan-record";
 import type {
   ClientLogRecord,
@@ -60,47 +69,9 @@ interface CatalogProps {
   }>;
 }
 
-interface ActiveRadarFeedItem {
-  key: string;
-  lga: string;
-  batch: string;
-  product: string;
-  unique_sightings_48h: number;
-  threshold: number;
-  cluster_active: boolean;
-  wards: string[];
-  last_seen_iso: string;
-}
-
-interface RadarFeedResponse {
-  backend: string;
-  active_clusters: number;
-  total_tracked_batches: number;
-  items: ActiveRadarFeedItem[];
-}
-
 interface CapturedPhoto extends ImagePayloadItem {
   previewUrl: string;
   slot: "front" | "back";
-}
-
-const LOGS_STORAGE_KEY = "komb_recent_scans_v2";
-const DEVICE_STORAGE_KEY = "komb_anon_device_id_v1";
-
-function getOrCreateDeviceId(): string {
-  if (typeof window === "undefined") return "ssr-device";
-  try {
-    const existing = localStorage.getItem(DEVICE_STORAGE_KEY);
-    if (existing && existing.length >= 8) return existing;
-    const generated =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    localStorage.setItem(DEVICE_STORAGE_KEY, generated);
-    return generated;
-  } catch {
-    return `ephemeral-${Date.now().toString(36)}`;
-  }
 }
 
 /**
@@ -212,15 +183,13 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
   const [lga, setLga] = useState<string>(catalog.kwara_lgas[0] || "Ilorin South");
   const [ward, setWard] = useState<string>("");
-  const [deviceId, setDeviceId] = useState<string>("");
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const isOnline = useOnline();
+  const logs = useScanLogs();
+  const { feed: radarFeed, loading: radarLoading } = useRadarFeed();
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingSampleId, setLoadingSampleId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<ScanResponse | null>(null);
-  const [logs, setLogs] = useState<ClientLogRecord[]>([]);
-  const [radarFeed, setRadarFeed] = useState<RadarFeedResponse | null>(null);
-  const [radarLoading, setRadarLoading] = useState<boolean>(false);
   const [showManual, setShowManual] = useState<boolean>(false);
   const [copiedReport, setCopiedReport] = useState<boolean>(false);
 
@@ -245,51 +214,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const [manualHasAddress, setManualHasAddress] = useState<"unknown" | "yes" | "no">("unknown");
   const [manualHasMas, setManualHasMas] = useState<"unknown" | "yes" | "no">("unknown");
 
-  const refreshRadarFeed = useCallback(async () => {
-    setRadarLoading(true);
-    try {
-      const res = await fetch("/api/radar", { cache: "no-store" });
-      if (res.ok) {
-        setRadarFeed((await res.json()) as RadarFeedResponse);
-      }
-    } catch {
-      // Offline — keep previous feed quietly
-    } finally {
-      setRadarLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-    setDeviceId(getOrCreateDeviceId());
-
-    const onOnline = () => {
-      setIsOnline(true);
-      void refreshRadarFeed();
-    };
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-
-    try {
-      const saved = localStorage.getItem(LOGS_STORAGE_KEY);
-      if (saved) setLogs(JSON.parse(saved) as ClientLogRecord[]);
-    } catch {
-      // ignore corrupted storage
-    }
-
-    void refreshRadarFeed();
-
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
-  }, [refreshRadarFeed]);
-
   function syncInlineEditor(scanRes: ScanResponse) {
     setEditingRead(false);
     setEditProduct(scanRes.extracted.product_name || "");
@@ -297,18 +221,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     setEditBatch(scanRes.extracted.batch_no || "");
     setEditExp(scanRes.extracted.exp_date || "");
     setEditMaker(scanRes.extracted.stated_manufacturer || "");
-  }
-
-  function persistLog(record: ClientLogRecord) {
-    setLogs((prev) => {
-      const next = [record, ...prev].slice(0, 50);
-      try {
-        localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore quota errors
-      }
-      return next;
-    });
   }
 
   function runOfflineLocal(extracted: ScanResponse["extracted"]): ScanResponse {
@@ -358,7 +270,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           ...payload,
           lga,
           ward: ward.trim() || undefined,
-          device_id: deviceId || getOrCreateDeviceId(),
+          device_id: getOrCreateDeviceId(),
         }),
       });
 
@@ -372,14 +284,14 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       const scanRes = data as ScanResponse;
       setResult(scanRes);
       syncInlineEditor(scanRes);
-      persistLog(scanRes.record_for_client_log);
+      addScanLog(scanRes.record_for_client_log);
       void refreshRadarFeed();
     } catch {
       if (offlineFallback) {
         const localRes = offlineFallback();
         setResult(localRes);
         syncInlineEditor(localRes);
-        persistLog(localRes.record_for_client_log);
+        addScanLog(localRes.record_for_client_log);
       } else {
         setErrorMsg(
           "Network unavailable. Camera OCR needs internet; use Manual entry or the offline-safe scenarios below."
@@ -565,12 +477,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   }
 
   function handleClearLogs() {
-    setLogs([]);
-    try {
-      localStorage.removeItem(LOGS_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
+    clearScanLogs();
   }
 
   async function copyReport(text: string) {
@@ -611,6 +518,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           </div>
 
           <span
+            data-testid="online-status"
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
               isOnline
                 ? "border-[#e2dfd6] bg-[#f6f5f0] text-[#15181c]"
@@ -640,7 +548,14 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           <div className="space-y-6 lg:col-span-7">
             {/* Active Triage Verdict Slip (Positioned at Top When Ready so Answer is Immediate) */}
             {result && vStyle && (
-              <section className={`overflow-hidden rounded-2xl border ${vStyle.card}`}>
+              <section
+                data-testid="verdict-slip"
+                data-scan-id={result.scan_id}
+                data-verdict={result.verification.verdict}
+                data-mode={result.mode_used}
+                data-cache-hit={String(Boolean(result.vision_cache_hit))}
+                className={`overflow-hidden rounded-2xl border ${vStyle.card}`}
+              >
                 <div className={`h-1.5 w-full ${vStyle.stripe}`} />
                 <div className="p-5">
                   {/* 1. Clear, Warm Human Decision */}
@@ -656,7 +571,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                         >
                           {vStyle.label}
                         </span>
-                        <h2 className={`mt-2 text-base font-semibold leading-snug ${vStyle.heading}`}>
+                        <h2
+                          data-testid="verdict-headline"
+                          className={`mt-2 text-base font-semibold leading-snug ${vStyle.heading}`}
+                        >
                           {result.verification.headline}
                         </h2>
                         <p className="mt-1.5 text-xs leading-relaxed text-[#4b525b]">
@@ -708,6 +626,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   {/* 3. Side-by-Side NAFDAC Greenbook Comparator (Visual Proof of Cloned vs Genuine) */}
                   {gbComp && (
                     <div
+                      data-testid="greenbook-comparison"
+                      data-match={String(gbComp.match)}
                       className={`mt-4 rounded-xl border p-3.5 ${
                         gbComp.match
                           ? "border-[#a7f3d0] bg-[#ffffff]"
@@ -898,6 +818,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     {result.verification.findings.map((f, idx) => (
                       <li
                         key={`${f.code}-${idx}`}
+                        data-testid="finding"
+                        data-code={f.code}
                         className="rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3.5 text-xs"
                       >
                         <p className="font-medium text-[#15181c]">{f.title}</p>
@@ -1014,7 +936,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
             {/* Error Banner */}
             {errorMsg && (
-              <div className="rounded-xl border border-[#fecdca] bg-[#fef3f2] px-4 py-3 text-xs text-[#912018]">
+              <div
+                data-testid="error-banner"
+                className="rounded-xl border border-[#fecdca] bg-[#fef3f2] px-4 py-3 text-xs text-[#912018]"
+              >
                 {errorMsg}
               </div>
             )}
@@ -1028,6 +953,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     Kwara LGA
                   </label>
                   <select
+                    data-testid="lga-select"
                     value={lga}
                     onChange={(e) => setLga(e.target.value)}
                     className="w-full rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-3 py-2 text-sm text-[#15181c] outline-none transition-colors focus:border-[#0f5d46] focus:bg-[#ffffff]"
@@ -1149,6 +1075,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
               <button
                 type="button"
+                data-testid="scan-photos"
                 disabled={loading || photoCount === 0 || !isOnline}
                 onClick={handleScanPhotos}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#0f5d46] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-[#0b4a37] disabled:cursor-not-allowed disabled:opacity-45"
@@ -1182,6 +1109,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   {catalog.sample_photos.map((sample) => (
                     <button
                       key={sample.id}
+                      data-testid={`sample-${sample.id}`}
                       type="button"
                       disabled={loading || loadingSampleId !== null}
                       onClick={() => handleLoadOfficialPhoto(sample)}
@@ -1215,6 +1143,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   {catalog.fixtures.map((f) => (
                     <button
                       key={f.id}
+                      data-testid={`fixture-${f.id}`}
                       type="button"
                       disabled={loading}
                       onClick={() => handleFixture(f.id)}
@@ -1349,7 +1278,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               <div className="mb-4 grid grid-cols-2 gap-2.5">
                 <div className="rounded-xl border border-[#e2dfd6] bg-[#f6f5f0] p-3">
                   <p className="text-[11px] text-[#6b727c]">Active LGA clusters</p>
-                  <p className="font-mono-tabular mt-1 text-xl font-semibold text-[#15181c]">
+                  <p
+                    data-testid="radar-active-clusters"
+                    className="font-mono-tabular mt-1 text-xl font-semibold text-[#15181c]"
+                  >
                     {radarFeed?.active_clusters ?? 0}
                   </p>
                 </div>
@@ -1376,6 +1308,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     return (
                       <li
                         key={item.key}
+                        data-testid="radar-item"
+                        data-batch={item.batch}
+                        data-cluster={String(item.cluster_active)}
                         className={`rounded-xl border p-3 ${
                           item.cluster_active
                             ? "border-[#fecdca] bg-[#fef3f2]"
@@ -1424,7 +1359,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 <div>
                   <h2 className="text-sm font-semibold text-[#15181c]">Pharmacy intake ledger</h2>
                   <p className="mt-1 text-xs text-[#4b525b]">
-                    <span className="font-mono-tabular">{logs.length}</span> checks saved on this
+                    <span data-testid="ledger-count" className="font-mono-tabular">
+                      {logs.length}
+                    </span>{" "}
+                    checks saved on this
                     device
                   </p>
                 </div>

@@ -11,6 +11,7 @@ Non-obvious engineering constraints, measured trade-offs, and safety invariants 
 | [0003](0003-server-deduplicated-lga-radar-keyed-by-batch-and-product.md) | Key shared 48h LGA Outbreak Radar by `(lga, batch, product)` with hashed device deduplication | Accepted | `lib/radar-store.ts`, `app/api/scan/route.ts`, `app/api/radar/route.ts` |
 | [0004](0004-benchmark-driven-vision-model-selection-and-ipv4first.md) | Enforce `ipv4first` DNS and use benchmarked `gemini-3.1-flash-lite` primary OCR | Accepted | `lib/vision-extractor.ts`, `scripts/ingest-alert.ts`, `.env.example` |
 | [0005](0005-fast-parallel-ci-without-lying.md) | Run parallel fast CI gates with composite setup and zero skipped checks | Accepted | `.github/workflows/ci.yml`, `.github/actions/setup/action.yml` |
+| [0006](0006-ban-react-effects.md) | Ban React effects in favour of derived values, handlers and external stores | Accepted | `components/KombScanner.tsx`, `lib/client-stores.ts`, `instrumentation-client.ts` |
 
 ## Template
 
