@@ -83,17 +83,17 @@ export function classifyAlertWithGuardrails(extracted: IngestedAlert, sourceUrl:
       if (!sameProduct) {
         clonedRegNumbers.push(nrn);
         auditNotes.push(
-          `SAFETY GUARDRAIL: ${nrn} belongs to "${owner.product_name}" (${owner.manufacturer}) in verified Greenbook — classified as cloned_reg_numbers so genuine ${owner.product_name} is never falsely blocked.`
+          `SAFETY GUARDRAIL: ${nrn} belongs to "${owner.product_name}" (${owner.manufacturer}) in verified Greenbook, so it is classified as cloned_reg_numbers and genuine ${owner.product_name} is never falsely blocked.`
         );
       } else {
         auditNotes.push(
-          `INFO: ${nrn} matches genuine "${owner.product_name}" — alert will rely on affected_batches (${extracted.affected_batches.join(", ") || "none"}) instead of blocking the entire NRN.`
+          `INFO: ${nrn} matches genuine "${owner.product_name}", so the alert will rely on affected_batches (${extracted.affected_batches.join(", ") || "none"}) instead of blocking the entire NRN.`
         );
       }
     } else {
       fabricatedRegNumbers.push(nrn);
       auditNotes.push(
-        `NRN ${nrn} not found in local Greenbook — placed in fabricated_reg_numbers (verify manually against greenbook.nafdac.gov.ng before applying).`
+        `NRN ${nrn} not found in local Greenbook, so it is placed in fabricated_reg_numbers (verify manually against greenbook.nafdac.gov.ng before applying).`
       );
     }
   }

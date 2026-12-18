@@ -1,4 +1,4 @@
-# Kwara AI Summit 2.0 — Final Submission Copy
+# Kwara AI Summit 2.0: Final Submission Copy
 
 **Track:** Build (Agentic AI & Local Models)
 
@@ -13,7 +13,7 @@ PROBLEM: Falsified medicines kill silently across Nigeria, while NAFDAC alerts, 
 
 SOLUTION: Komb pairs a two-loop AI workflow with hard deterministic safety rules:
 1. Ingestion Agent: Normalizes raw NAFDAC alerts and splits fabricated vs cloned registration numbers against verified Greenbook records.
-2. Verification PWA: 2-photo Vision reads labels; deterministic rules catch alerts, blacklisted makers, cloned NRNs, expired packs, and deduplicated 48h LGA batch clusters—routing straight to MAS SMS or NAFDAC.
+2. Verification PWA: 2-photo Vision reads labels; deterministic rules catch alerts, blacklisted makers, cloned NRNs, expired packs, and deduplicated 48h LGA batch clusters, routing straight to MAS SMS or NAFDAC.
 ```
 
 ## Why Do You Want to Take Part? (236 / 300 chars)

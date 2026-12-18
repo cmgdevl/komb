@@ -1,4 +1,4 @@
-# Komb — Prioritized AI Fine-Tuning & Efficiency Roadmap
+# Komb: Prioritized AI Fine-Tuning & Efficiency Roadmap
 
 This roadmap is ranked strictly by **real accuracy gain per engineering hour** based on live Dec 18, 2026 benchmarks across official NAFDAC seizure photographs (`042/2026`, `023/2026`, `036/2026`) and genuine Nigerian packaging (`Emzor 04-0411`).
 
@@ -7,11 +7,11 @@ This roadmap is ranked strictly by **real accuracy gain per engineering hour** b
 ## Core Principle: Don't Fine-Tune What Deterministic Code Already Solves
 
 - **Do NOT fine-tune for:** NAFDAC alert matching, Greenbook cross-checking, blacklist matching, expiry math, lookalike brand distance, or LGA cluster counting. Hard TypeScript rules already execute **1,003 cases in 254 ms** with 0% hallucination and 100% auditability.
-- **ONLY tune/optimize:** The **perception boundary** (reading hard Nigerian packaging photos cleanly, fast, and cheaply — and eventually offline).
+- **ONLY tune/optimize:** The **perception boundary** (reading hard Nigerian packaging photos cleanly, fast, cheaply, and eventually offline).
 
 ---
 
-## Priority 0 — Immediate Wins (Zero Training Cost, Hours Not Weeks)
+## Priority 0: Immediate Wins (Zero Training Cost, Hours Not Weeks)
 
 ### 1. Client-Side Image Preprocessing for Embossed & Glared Packs (Highest ROI)
 * **Observed Live Gap:** On tiny/low-contrast prints (like the cropped 15 KB `alert-036-forzigar-pack.jpg` side panel), `gemini-3.1-flash-lite` misread `Batch No: ATE-262` as `MT5-004` (our deterministic Levenshtein layer still caught `forzigar`, saving the verdict!). Real Nigerian blister strips also have **un-inked embossed/stamped batch & expiry codes** on shiny foil.
@@ -30,7 +30,7 @@ This roadmap is ranked strictly by **real accuracy gain per engineering hour** b
 
 ---
 
-## Priority 1 — Evaluation Harness Before Any Fine-Tuning (Days 1–5 Post-Summit)
+## Priority 1: Evaluation Harness Before Any Fine-Tuning (Days 1–5 Post-Summit)
 
 Never fine-tune blind. Build a **150–300 image labeled Nigerian Pharma Benchmark Dataset** collected from Ilorin community pharmacies (real cartons, foil blister strips, syrups, glare, low light, rotated text):
 * **Target Metrics to Track Automatically (`npm run eval:ocr`):**
@@ -42,7 +42,7 @@ Never fine-tune blind. Build a **150–300 image labeled Nigerian Pharma Benchma
 
 ---
 
-## Priority 2 — Supervised Fine-Tuning / LoRA (Only Where Eval Proves Base Model Misses)
+## Priority 2: Supervised Fine-Tuning / LoRA (Only Where Eval Proves Base Model Misses)
 
 Only after P1's 200-image benchmark identifies systematic failure modes:
 1. **Cloud Hosted SFT (Gemini Tuned Model / Vertex AI):**
@@ -50,7 +50,7 @@ Only after P1's 200-image benchmark identifies systematic failure modes:
      * Foil-embossed batch & expiry stamps (un-inked metallic indentations).
      * Distinguishing **Manufacturer vs Marketing Authorisation Holder (MAH) vs Sole Agent** on contract-manufactured cartons (critical for Greenbook 3-way matching!).
      * Identifying all 5 NAFDAC MAS scratch-panel templates visually (`PharmaSecure 38351`, `Sproxil 38353`, `Savante 38120`, `UBQ-t/Kezzler 20966`, `M-Pedigree 1393`) even when vendor text is tiny.
-2. **True Offline On-Device OCR (Phase 2 — Zero Data Cost for Rural Kwara):**
+2. **True Offline On-Device OCR (Phase 2: Zero Data Cost for Rural Kwara):**
    * Distill/quantize a small open VLM or OCR pipeline (**PaddleOCR / Qwen2.5-VL-3B-Instruct Q4 / Gemma-3n** via WebGPU / ONNX Runtime Mobile) trained on the exact same 1,000-image Nigerian pack corpus so **camera scanning works 100% offline** in Kaiama, Baruten, Edu, and Patigi with zero cloud API bill.
 
 ---

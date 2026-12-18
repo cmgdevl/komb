@@ -27,6 +27,11 @@ jobs:
         name: TypeScript strict check
         run: npm run typecheck
 
+      - id: em-dash
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        name: No em dashes
+        run: npm run check:em-dash
+
       - id: assets
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         name: Verify official pack assets

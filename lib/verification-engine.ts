@@ -494,7 +494,7 @@ export function verifyDrugPack(
       severity: "WARNING",
       code: "UNRECOGNIZED_NRN_FORMAT",
       title: `Unusual NAFDAC number format (${regNo})`,
-      detail: `Standard Nigerian drug numbers look like 04-0411, A4-4845, B4-7310, or A11-0947. Check if a digit was misread above — you can correct it inline and re-check immediately.`,
+      detail: `Standard Nigerian drug numbers look like 04-0411, A4-4845, B4-7310, or A11-0947. Check whether a digit was misread above. You can correct it inline and re-check immediately.`,
       source_url: seedData.nafdac_contacts.greenbook_url,
     });
   } else if (gbRecord) {
@@ -519,7 +519,7 @@ export function verifyDrugPack(
         severity: "CRITICAL",
         code: "CLONED_GREENBOOK_REG_NO",
         title: `Registration number ${regNo} belongs to a different medicine`,
-        detail: `In NAFDAC Greenbook, ${regNo} is registered to ${gbRecord.product_name} (${gbRecord.active_ingredient}) by ${gbRecord.manufacturer} — not ${productName || "this product"} by ${statedMaker || "this manufacturer"}.`,
+        detail: `In NAFDAC Greenbook, ${regNo} is registered to ${gbRecord.product_name} (${gbRecord.active_ingredient}) by ${gbRecord.manufacturer}, not ${productName || "this product"} by ${statedMaker || "this manufacturer"}.`,
         source_url: seedData.nafdac_contacts.greenbook_url,
       });
     } else {
@@ -542,8 +542,8 @@ export function verifyDrugPack(
       layer: "GREENBOOK_3WAY",
       severity: "INFO",
       code: "REG_NO_NOT_IN_LOCAL_GREENBOOK",
-      title: `Valid format (${regNo}) — not in offline quick-index`,
-      detail: `This number uses valid NAFDAC syntax and has no active alert, but sits outside Komb's ${seedData.greenbook_registry.length}-medicine offline quick-index. That does not mean it is fake — confirm on greenbook.nafdac.gov.ng or scratch the MAS panel.`,
+      title: `Valid format (${regNo}), not in the offline quick-index`,
+      detail: `This number uses valid NAFDAC syntax and has no active alert, but sits outside Komb's ${seedData.greenbook_registry.length}-medicine offline quick-index. That does not mean it is fake. Confirm on greenbook.nafdac.gov.ng or scratch the MAS panel.`,
       source_url: seedData.nafdac_contacts.greenbook_url,
     });
   }
@@ -565,7 +565,7 @@ export function verifyDrugPack(
       code: "MISSING_PHYSICAL_ADDRESS",
       title: "No physical factory address visible",
       detail:
-        "NAFDAC Drug Labelling Regulations require a complete physical manufacturing site address on full cartons — a website or email alone is not enough.",
+        "NAFDAC Drug Labelling Regulations require a complete physical manufacturing site address on full cartons. A website or email alone is not enough.",
     });
   }
 
@@ -660,31 +660,31 @@ export function verifyDrugPack(
   // Warm, Calm, Consistent Verdict & Next-Step Copy
   // =========================================================================
   let verdict: VerdictLevel = "NO_ALERT_VERIFY_MAS";
-  let headline = "No NAFDAC warnings found — confirm the physical pack before taking";
+  let headline = "No NAFDAC warnings found: confirm the physical pack before taking";
   let nextStepSummary =
     "Nothing on this label matched a NAFDAC alert, blacklist, or cloned registration number. Because a photo cannot test the medicine inside, scratch the silver MAS panel if present or confirm on Greenbook before taking.";
 
   if (hasStopSignal) {
     verdict = "STOP_DO_NOT_TAKE";
     if (stopReason === "alert") {
-      headline = "Do not take this pack — it matches an active NAFDAC safety alert";
+      headline = "Do not take this pack: it matches an active NAFDAC safety alert";
     } else if (stopReason === "clone") {
-      headline = "Do not take this pack — its NAFDAC number belongs to another medicine";
+      headline = "Do not take this pack: its NAFDAC number belongs to another medicine";
     } else if (stopReason === "blacklist") {
-      headline = "Do not take this pack — the listed company is blacklisted by NAFDAC";
+      headline = "Do not take this pack: the listed company is blacklisted by NAFDAC";
     } else {
-      headline = "Do not take this pack — it is past its expiry date";
+      headline = "Do not take this pack: it is past its expiry date";
     }
     nextStepSummary =
       "Set this pack aside and do not pay for or swallow it. You can copy or send the pre-filled report below straight to NAFDAC so they can protect other families nearby.";
   } else if (hasCautionSignal) {
     verdict = "CAUTION_CHECK_FURTHER";
     if (cautionReason === "cluster") {
-      headline = `Pause — multiple people in ${context.lga} flagged this same batch`;
+      headline = `Pause: multiple people in ${context.lga} flagged this same batch`;
     } else if (cautionReason === "lookalike") {
-      headline = "Pause — this brand name closely mimics a counterfeited medicine";
+      headline = "Pause: this brand name closely mimics a counterfeited medicine";
     } else {
-      headline = "Pause — important safety details on this pack need a closer check";
+      headline = "Pause: important safety details on this pack need a closer check";
     }
     nextStepSummary =
       "Hold off before taking this medicine. Double-check any misread fields below, ask the pharmacist to show the full outer carton, scratch the MAS panel if present, or report suspect stock to NAFDAC.";
@@ -692,15 +692,15 @@ export function verifyDrugPack(
     verdict = "INCOMPLETE_PHOTO";
     headline = "Turn the box over so we can check its NAFDAC number";
     nextStepSummary =
-      "No alert appeared on the front label, but the NAFDAC Registration Number wasn't in view. Add a quick photo of the back or side panel — or type the NRN inline below — to complete your check.";
+      "No alert appeared on the front label, but the NAFDAC Registration Number wasn't in view. Add a quick photo of the back or side panel, or type the NRN inline below, to complete your check.";
   } else if (greenbookVerified) {
-    headline = "No NAFDAC warnings found — registration matches Greenbook";
+    headline = "No NAFDAC warnings found: registration matches Greenbook";
     nextStepSummary = statedMaker
       ? "The registration number, medicine name, and manufacturer all match verified NAFDAC Greenbook records. Scratch the silver MAS panel if present to confirm this exact physical pack."
       : `The registration number and medicine name match NAFDAC Greenbook. The manufacturer wasn't readable, so check the pack names ${gbRecord?.manufacturer ?? "the registered company"}, then scratch the silver MAS panel if present.`;
   }
 
-  // MAS routing — supports all 5 official vendors including M-Pedigree (1393) and Kezzler (20966)
+  // MAS routing supports all 5 official vendors, including M-Pedigree (1393) and Kezzler (20966)
   let masSmsRoute: VerificationResult["next_actions"]["mas_sms_route"];
   if (pack.has_mas_scratch_panel !== false) {
     const hintNorm = normalizeText(pack.mas_vendor_hint);

@@ -17,7 +17,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Komb — Medicine Pre-Purchase Screener & Kwara LGA Radar",
+  title: "Komb: Medicine Pre-Purchase Screener & Kwara LGA Radar",
   description:
     "Two-photo pharmaceutical label extraction paired with deterministic NAFDAC alert, blacklist, Greenbook, and shared 48-hour LGA outbreak verification.",
   manifest: "/manifest.json",

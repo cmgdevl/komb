@@ -12,7 +12,8 @@
     "test:exhaustive": "tsx scripts/test-exhaustive.ts",
     "test:api": "tsx scripts/test-api.ts",
     "test:vision": "tsx scripts/test-vision-packs.ts",
-    "ingest:alert": "tsx scripts/ingest-alert.ts"
+    "ingest:alert": "tsx scripts/ingest-alert.ts",
+    "check:em-dash": "tsx scripts/check-no-em-dash.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

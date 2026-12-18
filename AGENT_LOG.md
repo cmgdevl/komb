@@ -1,6 +1,6 @@
-# AGENT_LOG.md — Komb Engineering & Agent Oversight Log
+# AGENT_LOG.md: Komb Engineering & Agent Oversight Log
 
-**Project:** Komb — Fake Drug Pre-Purchase Screener & Shared LGA Outbreak Radar  
+**Project:** Komb: Fake Drug Pre-Purchase Screener & Shared LGA Outbreak Radar  
 **Track:** Build (Agentic AI & Local Models)  
 **Core Principle:** Strict separation of AI perception (multimodal OCR + regulatory alert parsing) from deterministic medical safety decisions, verified against real NAFDAC records.
 
@@ -49,18 +49,18 @@
 
 ## 2. Live Verification & Build Log (Dec 18, 2026)
 
-### Entry 1 — Automated Engine & Shared Radar Verification (`npm run test:engine`)
+### Entry 1: Automated Engine & Shared Radar Verification (`npm run test:engine`)
 * **Timestamp:** 2026-12-18 13:53 WAT
 * **Command:** `npm run test:engine`
 * **Result:** `ALL 12/12 FACT-VERIFIED ENGINE & RADAR TESTS PASSED.`
   * Verified `042/2026` fabricated NRN (`02-3457`), `023/2026` cloned NRN (`04-6433`), genuine Feroglobin B12 (`04-6433`) passing cleanly, genuine Augmentin 625mg (`04-1928`) vs counterfeit Batch `AC3N`, non-blacklisting of `Bliss Pharma Ltd` / `Fidson Healthcare Limited`, blacklisting of `Mofus Nig. Ltd`, valid `A11-0947` / `04-9927` syntax + Greenbook match, `INCOMPLETE_PHOTO` front-only prompt, Nigerian expiry formats (`AUG 2025`, `08/25`, `2025.08`, `31/08/2025`), deterministic `Forzigar` -> `Forxiga` lookalike detection, and 3-device shared LGA radar deduplication (`1/3` -> repeat suppressed `1/3` -> 3 unique devices `3/3 CLUSTER ACTIVE`).
 
-### Entry 2 — Loop-1 AI Alert Ingestion Agent (`npm run ingest:alert`)
+### Entry 2: Loop-1 AI Alert Ingestion Agent (`npm run ingest:alert`)
 * **Timestamp:** 2026-12-18 13:53 WAT
 * **Command:** `npm run ingest:alert`
 * **Result:** Greenbook safety guardrail automatically intercepted NRN `04-6433` on Alert `023/2026`, matched it to `Feroglobin B12 Capsules (Vitabiotics Nigeria Ltd)`, and placed it into `cloned_reg_numbers` (`fabricated_reg_numbers: []`) so genuine Feroglobin B12 is never blocked.
 
-### Entry 3 — Typecheck, Production Build & Live API Smoke Suite
+### Entry 3: Typecheck, Production Build & Live API Smoke Suite
 * **Timestamp:** 2026-12-18 13:54 WAT
 * **Commands:** `npm run typecheck` -> `npm run build` -> `npm run test:api` (against production `next start`)
 * **Result:**
@@ -68,14 +68,14 @@
   * `next build` (Next.js 16.5.3 Turbopack): Compiled successfully in 8.7s; routes `/`, `/api/health`, `/api/scan` built cleanly.
   * `npm run test:api`: `ALL API SMOKE TESTS PASSED.` (8/8 checks including live `/api/scan` cross-device radar deduplication + 3-device cluster activation, 400 validation, and 413 payload ceiling).
 
-### Entry 4 — Official 2026 NAFDAC & Emzor Pack Photo Verification
+### Entry 4: Official 2026 NAFDAC & Emzor Pack Photo Verification
 * **Timestamp:** 2026-12-18 15:00 WAT
 * **Fetched & Visually Inspected Official Images (`public/demo-packs/`):**
   1. `alert-042-bppl.jpg` (`nafdac.gov.ng` Alert `042/2026`): Visually caught exact box printing **`Bandaram Pharma Packteh Ltd`** (corrected from `Packleh`), `NAFDAC Reg. No.: 02-3457`, `Batch No: BP5203`, `Exp: 09/2027`.
-  2. `alert-023-projeanil-front.jpg` + `alert-023-projeanil-back.jpg` (`nafdac.gov.ng` Alert `023/2026`): Visually confirmed why 2-photo scanning is mandatory — Side 1 shows `PROJEANIL` + **`APPLE KING INDUSTRY PVC`** (no NRN/batch); Side 2 shows `Batch No: BN600`, `Exp. Date: 09/2028`, `Nafdac Reg. No: 04-6433`.
+  2. `alert-023-projeanil-front.jpg` + `alert-023-projeanil-back.jpg` (`nafdac.gov.ng` Alert `023/2026`): Visually confirmed why 2-photo scanning is mandatory: Side 1 shows `PROJEANIL` + **`APPLE KING INDUSTRY PVC`** (no NRN/batch); Side 2 shows `Batch No: BN600`, `Exp. Date: 09/2028`, `Nafdac Reg. No: 04-6433`.
   3. `alert-036-forzigar-pack.jpg` (`nafdac.gov.ng` Alert `036/2026`): Cropped counterfeit `forzigar 10 mg` pack (`Batch ATE-262`) cleanly from NAFDAC's side-by-side comparison sheet so vision models don't confuse genuine `Forxiga` with counterfeit `Forzigar`.
   4. `genuine-emzor-paracetamol.jpg` (`emzorpharma.com`): Verified real **`NAFDAC REG. NO: 04-0411`** + full Ogun State physical factory address directly on the official pack.
-* **Live Gemini Vision End-to-End Test (`npm run test:vision` — Dec 18, 2026 15:25 WAT):**
+* **Live Gemini Vision End-to-End Test (`npm run test:vision`, Dec 18, 2026 15:25 WAT):**
   * **`ALL 4/4 LIVE OFFICIAL PACK PHOTO VISION TESTS PASSED`** on `gemini-3.1-flash-lite`:
     1. **Alert `042/2026` (BPPL):** `2,151ms` $\rightarrow$ extracted `02-3457`, `BP5203`, `2027-09`, `Bandaram Pharma Packteh Ltd. (BPPL)` $\rightarrow$ **`STOP_DO_NOT_TAKE` (`NAFDAC_ALERT_042/2026`)**.
     2. **Alert `023/2026` (Projeanil 2-Side Front+Back):** `2,514ms` $\rightarrow$ combined both photos into `PROJEANIL`, `04-6433`, `BN600`, `2028-09`, `APPLE KING INDUSTRY PVC` $\rightarrow$ **`STOP_DO_NOT_TAKE` (`NAFDAC_ALERT_023/2026`, `CLONED_GREENBOOK_REG_NO`)**.
@@ -83,7 +83,7 @@
     4. **Genuine Emzor Paracetamol 500mg:** `2,406ms` $\rightarrow$ extracted `Emzor Paracetamol`, `04-0411`, `Emzor Pharmaceutical Industries Limited` $\rightarrow$ **`NO_ALERT_VERIFY_MAS` (`GREENBOOK_RECORD_MATCHED`)**.
   * **Live Loop-1 AI Ingestion Agent (`npm run ingest:alert`):** Ran live on `ai_agent (gemini-3.1-flash-lite)`; Greenbook safety guardrail classified `04-6433` into `cloned_reg_numbers` (`fabricated_reg_numbers: []`).
 
-### Entry 5 — 1,003-Case Multi-Angle Exhaustive Suite, ADRs & Fast Parallel CI
+### Entry 5: 1,003-Case Multi-Angle Exhaustive Suite, ADRs & Fast Parallel CI
 * **Timestamp:** 2026-12-18 15:35 WAT
 * **Command:** `npm run test:exhaustive`
 * **Real Production Bugs Caught Immediately by the 1,003-Case Suite:**

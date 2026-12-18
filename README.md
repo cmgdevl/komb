@@ -1,8 +1,8 @@
-# Komb — Fake Drug Pre-Purchase Screener & Shared LGA Outbreak Radar
+# Komb: Fake Drug Pre-Purchase Screener & Shared LGA Outbreak Radar
 
 > **AI reads both sides of the box. Hard deterministic code checks verified NAFDAC rules. Shared radar warns your LGA.**
 
-Built for **Kwara AI Summit 2.0** (Track: **Build — Agentic AI & Local Models**).
+Built for **Kwara AI Summit 2.0** (Track: **Build: Agentic AI & Local Models**).
 
 ## Quick Start
 
@@ -30,7 +30,7 @@ npm run ingest:alert  # Runs Loop-1 AI NAFDAC Alert Ingestion Agent (with Greenb
 | `data/komb-seed-data.json` | Verified 2026 NAFDAC Public Alerts (`042/2026`, `036/2026`, `024/2026`, `023/2026`), 6 blacklisted companies (including Nigerian local marketer `Mofus Nig. Ltd`), 22 **real verified** NAFDAC Greenbook NRNs (zero synthetic NRNs), official MAS shortcodes, Kwara LGAs, and 5 demo fixtures. |
 | `lib/schemas.ts` | Zod v4 validation contracts + flat Gemini `EXTRACTION_JSON_SCHEMA` (observable fields + panel visibility only, zero verdicts). |
 | `lib/verification-engine.ts` | Zero-dependency 5-layer deterministic engine (Alerts with fabricated-vs-cloned NRN split, stopword-stripped Blacklist, 3-Way Greenbook, Statutory Label & Expiry Audit + deterministic Levenshtein lookalike check, 48h LGA Radar). |
-| `lib/radar-store.ts` | Real shared 48h LGA Outbreak Radar store backed by Upstash Redis REST API (with automatic local server fallback when env vars are unset). Deduplicates repeat scans per anonymous hashed device ID and keys strictly by `(lga, batch_no, product)` — never by `regNo` alone. |
+| `lib/radar-store.ts` | Real shared 48h LGA Outbreak Radar store backed by Upstash Redis REST API (with automatic local server fallback when env vars are unset). Deduplicates repeat scans per anonymous hashed device ID and keys strictly by `(lga, batch_no, product)`, never by `regNo` alone. |
 | `lib/vision-extractor.ts` | Server-only `@google/genai` v3.11 wrapper accepting **1–2 photos** (front + back/side) via Interactions API (`gemini-3.1-flash-lite` ~1.4–2.5s live OCR with automatic fallback to `gemini-3.5-flash-lite` on 429/timeout). |
 | `scripts/ingest-alert.ts` | Loop-1 Human-in-the-Loop AI Ingestion Agent: fetches/reads raw NAFDAC alert notices, normalizes via Gemini structured JSON, cross-checks Greenbook to separate `cloned_reg_numbers` from `fabricated_reg_numbers`, and outputs an auditable patch (`--apply` on human approval). |
 | `components/KombScanner.tsx` | Mobile-first PWA with 2-photo capture (front + back/side), `INCOMPLETE_PHOTO` second-side prompt, 5 verified demo scenarios, offline manual entry fallback, live 48h LGA radar card, and Pharmacy CSV intake export. |

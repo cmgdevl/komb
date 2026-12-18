@@ -125,7 +125,7 @@ function verdictPalette(verdict: VerdictLevel) {
         stripe: "bg-[#b42318]",
         badge: "bg-[#b42318] text-white",
         heading: "text-[#912018]",
-        label: "Stop — do not take",
+        label: "Stop: do not take",
         Icon: ShieldAlert,
       };
     case "CAUTION_CHECK_FURTHER":
@@ -134,7 +134,7 @@ function verdictPalette(verdict: VerdictLevel) {
         stripe: "bg-[#b54708]",
         badge: "bg-[#b54708] text-white",
         heading: "text-[#93370d]",
-        label: "Pause — check closely",
+        label: "Pause: check closely",
         Icon: AlertTriangle,
       };
     case "INCOMPLETE_PHOTO":
@@ -678,7 +678,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     </div>
                   )}
 
-                  {/* 4. What Was Read — With 1-Tap Inline Correction + Instant Rule Re-Check */}
+                  {/* 4. What Was Read, With 1-Tap Inline Correction + Instant Rule Re-Check */}
                   <div className="mt-4 rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3.5">
                     <div className="mb-2.5 flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-[#15181c]">
