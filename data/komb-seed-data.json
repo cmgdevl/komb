@@ -43,7 +43,7 @@
       "affected_batches": [
         "BP5203"
       ],
-      "stated_manufacturer": "Bandaram Pharma Packleh Ltd",
+      "stated_manufacturer": "Bandaram Pharma Packteh Ltd",
       "mimicked_brands": [],
       "red_flags": [
         "NAFDAC Reg. No. 02-3457 is fabricated and does not exist in NAFDAC registry",
@@ -109,7 +109,7 @@
       "affected_batches": [
         "BN600"
       ],
-      "stated_manufacturer": "Apple King Industry PVT / Jamila Export LAB PVT LTD",
+      "stated_manufacturer": "Apple King Industry PVC / Jamila Export LAB PVT LTD",
       "mimicked_brands": [],
       "red_flags": [
         "Cloned NAFDAC Reg. No. 04-6433 actually belongs to Feroglobin B12 Capsules (Vitabiotics)",
@@ -403,7 +403,7 @@
         "batch_no": "BP5203",
         "mfg_date": "2024-10",
         "exp_date": "2027-09",
-        "stated_manufacturer": "Bandaram Pharma Packleh Ltd",
+        "stated_manufacturer": "Bandaram Pharma Packteh Ltd",
         "has_physical_factory_address": true,
         "has_mas_scratch_panel": false,
         "mas_vendor_hint": null,
@@ -426,9 +426,9 @@
         "strength": "100mg",
         "nafdac_reg_no": "04-6433",
         "batch_no": "BN600",
-        "mfg_date": null,
-        "exp_date": "2027-06",
-        "stated_manufacturer": "Apple King Industry PVT",
+        "mfg_date": "2024-08",
+        "exp_date": "2028-09",
+        "stated_manufacturer": "Apple King Industry PVC",
         "has_physical_factory_address": true,
         "has_mas_scratch_panel": false,
         "mas_vendor_hint": null,
