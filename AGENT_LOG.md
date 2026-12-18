@@ -48,12 +48,23 @@
 ## 2. Live Verification & Build Log (Dec 18, 2026)
 
 ### Entry 1 — Automated Engine & Shared Radar Verification (`npm run test:engine`)
+* **Timestamp:** 2026-12-18 13:53 WAT
 * **Command:** `npm run test:engine`
-* **Status:** Pending execution after `npm install` completes (will log exact output below).
+* **Result:** `ALL 12/12 FACT-VERIFIED ENGINE & RADAR TESTS PASSED.`
+  * Verified `042/2026` fabricated NRN (`02-3457`), `023/2026` cloned NRN (`04-6433`), genuine Feroglobin B12 (`04-6433`) passing cleanly, genuine Augmentin 625mg (`04-1928`) vs counterfeit Batch `AC3N`, non-blacklisting of `Bliss Pharma Ltd` / `Fidson Healthcare Limited`, blacklisting of `Mofus Nig. Ltd`, valid `A11-0947` / `04-9927` syntax + Greenbook match, `INCOMPLETE_PHOTO` front-only prompt, Nigerian expiry formats (`AUG 2025`, `08/25`, `2025.08`, `31/08/2025`), deterministic `Forzigar` -> `Forxiga` lookalike detection, and 3-device shared LGA radar deduplication (`1/3` -> repeat suppressed `1/3` -> 3 unique devices `3/3 CLUSTER ACTIVE`).
 
 ### Entry 2 — Loop-1 AI Alert Ingestion Agent (`npm run ingest:alert`)
+* **Timestamp:** 2026-12-18 13:53 WAT
 * **Command:** `npm run ingest:alert`
-* **Status:** Pending execution (will log exact output below).
+* **Result:** Greenbook safety guardrail automatically intercepted NRN `04-6433` on Alert `023/2026`, matched it to `Feroglobin B12 Capsules (Vitabiotics Nigeria Ltd)`, and placed it into `cloned_reg_numbers` (`fabricated_reg_numbers: []`) so genuine Feroglobin B12 is never blocked.
 
-### Entry 3 — Typecheck, Production Build & API Smoke Suite (`npm run typecheck`, `npm run build`, `npm run test:api`)
-* **Status:** Pending execution (will log exact output below).
+### Entry 3 — Typecheck, Production Build & Live API Smoke Suite
+* **Timestamp:** 2026-12-18 13:54 WAT
+* **Commands:** `npm run typecheck` -> `npm run build` -> `npm run test:api` (against production `next start`)
+* **Result:**
+  * `tsc --noEmit`: 0 errors.
+  * `next build` (Next.js 16.5.3 Turbopack): Compiled successfully in 8.7s; routes `/`, `/api/health`, `/api/scan` built cleanly.
+  * `npm run test:api`: `ALL API SMOKE TESTS PASSED.` (8/8 checks including live `/api/scan` cross-device radar deduplication + 3-device cluster activation, 400 validation, and 413 payload ceiling).
+
+### Entry 4 — Next Pre-Stage Step (Live Phone Camera Box Test)
+* Add `GEMINI_API_KEY` (and optional `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) in `.env.local` / Vercel Environment Variables, snap 2–3 real Nigerian medicine boxes (Front + Back/Side), and paste the live extraction JSON + public Vercel URL here before demo freeze.
