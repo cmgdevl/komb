@@ -157,6 +157,12 @@ function getProductTokens(text?: string | null): string[] {
  * Prevents "Bliss Pharma Ltd" from falsely colliding with "Ocean Plus Pharma Ltd".
  */
 export function entityMatches(input?: string | null, target?: string | null): boolean {
+  const compactIn = normalizeText(input).replace(/\s+/g, "");
+  const compactTarget = normalizeText(target).replace(/\s+/g, "");
+  if (compactIn.length >= 2 && compactIn === compactTarget) {
+    return true;
+  }
+
   const inputTokens = getCoreEntityTokens(input);
   const targetTokens = getCoreEntityTokens(target);
   if (inputTokens.length === 0 || targetTokens.length === 0) return false;
@@ -165,7 +171,6 @@ export function entityMatches(input?: string | null, target?: string | null): bo
   const matches = inputTokens.filter((t) => targetSet.has(t));
   if (matches.length === 0) return false;
 
-  // Require all distinctive tokens of the shorter name (or >= 75% for multi-word names)
   const minLen = Math.min(inputTokens.length, targetTokens.length);
   if (minLen === 1) {
     return matches.length === 1 && matches[0].length >= 3;
@@ -640,10 +645,18 @@ export function verifyDrugPack(
   let masSmsRoute: VerificationResult["next_actions"]["mas_sms_route"];
   if (pack.has_mas_scratch_panel !== false) {
     const hintNorm = normalizeText(pack.mas_vendor_hint);
+    const hintCompact = hintNorm.replace(/\s+/g, "");
     const matchedVendor = hintNorm
       ? seedData.mas_vendors.find((v) => {
-          const vBase = normalizeText(v.vendor).split(" ")[0];
-          return vBase.length > 2 && hintNorm.includes(vBase);
+          const tokens = normalizeText(v.vendor)
+            .split(" ")
+            .filter((t) => t.length >= 3);
+          const vendorCompact = normalizeText(v.vendor).replace(/\s+/g, "");
+          return (
+            hintNorm.includes(v.shortcode) ||
+            hintCompact.includes(vendorCompact) ||
+            tokens.some((t) => hintNorm.includes(t))
+          );
         })
       : undefined;
 
