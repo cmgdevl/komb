@@ -649,7 +649,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     <div className="flex items-start gap-3">
                       <VerdictIcon
                         className={`mt-0.5 h-5 w-5 shrink-0 ${vStyle.heading}`}
-                        strokeWidth={1.75}
+                        strokeWidth={1.5}
                       />
                       <div>
                         <span
@@ -770,7 +770,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                         onClick={() => setEditingRead((v) => !v)}
                         className="inline-flex items-center gap-1 text-[11px] font-medium text-brand hover:text-brand-hover"
                       >
-                        <Pencil className="h-3 w-3" strokeWidth={1.5} />
+                        <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
                         {editingRead ? "Cancel edit" : "Correct a misread digit"}
                       </button>
                     </div>
