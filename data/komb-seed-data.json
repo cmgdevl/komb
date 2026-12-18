@@ -1,6 +1,6 @@
 {
   "dataset_version": "2026-12-18",
-  "data_notice": "All NAFDAC 2026 alerts, blacklisted companies, MAS shortcodes, official contacts, and all 22 Greenbook NRN entries are verified against nafdac.gov.ng. Zero synthetic NRNs. Live LGA Outbreak Radar sightings are stored in a shared deduplicated store (Upstash Redis REST or local fallback), never faked from single-browser localStorage.",
+  "data_notice": "NAFDAC 2026 alerts and blacklisted companies are taken from their nafdac.gov.ng notices. Greenbook entries were checked against the live greenbook.nafdac.gov.ng search on 2026-12-18; 04-6433 (Feroglobin B12) is absent from that search but NAFDAC Public Alert 023/2026 names it as Vitabiotics Nigeria's registration. Zero synthetic NRNs. Live LGA Outbreak Radar sightings are stored in a shared deduplicated store (Upstash Redis REST or local fallback), never faked from single-browser localStorage.",
   "nafdac_contacts": {
     "sf_alert_email": "sf.alert@nafdac.gov.ng",
     "reforms_email": "reforms@nafdac.gov.ng",
@@ -123,7 +123,7 @@
       "manufacturer_name": "Ayrtons Saunders Ltd",
       "local_marketer": "Mofus Nig. Ltd",
       "date_listed": "2026-08-22",
-      "reason": "Blacklisted from engaging in any regulated product business in Nigeria; total ban on all products",
+      "reason": "Regulatory violations connected with the importation, distribution and/or supply of regulated products, a serious breach of Nigerian food and drug regulatory requirements",
       "source_url": "https://nafdac.gov.ng/public-notice-on-blacklisting-ayrtons-saunders-ltd-uk/"
     },
     {
@@ -144,22 +144,29 @@
       "manufacturer_name": "Ocean Plus Pharma Ltd",
       "local_marketer": "Ocean Plus Pharm Ltd",
       "date_listed": "2026-03-22",
-      "reason": "Distribution of falsified pharmaceutical products (unregistered Chriclav with zero API)",
-      "source_url": "https://nafdac.gov.ng/blacklist-of-companies/"
+      "reason": "Distributed falsified Chriclav (Amoxicillin/Clavulanic acid) suspension that tested at 0% of both active ingredients; not authorised to distribute medical products",
+      "source_url": "https://nafdac.gov.ng/blacklisting-of-ocean-plus-pharma-ltd/"
     },
     {
       "manufacturer_name": "ACME Healthcare Limited",
-      "local_marketer": "Nitin Lifesciences Ltd",
+      "local_marketer": "ACME Healthcare Limited",
       "date_listed": "2026-03-22",
-      "reason": "Unauthorized importation and distribution of regulated products under expired license",
+      "reason": "Unauthorised importation and distribution of several products",
+      "source_url": "https://nafdac.gov.ng/blacklist-of-companies/"
+    },
+    {
+      "manufacturer_name": "NITIN Lifesciences Ltd",
+      "local_marketer": "NITIN Lifesciences Ltd",
+      "date_listed": "2026-03-22",
+      "reason": "Collaborated in importing and distributing pharmaceutical products under an expired licence in Nigeria",
       "source_url": "https://nafdac.gov.ng/blacklist-of-companies/"
     },
     {
       "manufacturer_name": "MedVue Pharmaceutical Ltd",
       "local_marketer": "MedVue Pharmaceutical Ltd",
       "date_listed": "2026-03-22",
-      "reason": "Distribution of substandard Amoxivue capsules failing API assay",
-      "source_url": "https://nafdac.gov.ng/blacklist-of-companies/"
+      "reason": "Amoxivue (Amoxicillin) 500mg capsules tested at 26.3% of labelled active ingredient, with forged registration documents",
+      "source_url": "https://nafdac.gov.ng/blacklisting-of-medvue-pharmaceutical-ltd/"
     }
   ],
   "greenbook_registry": [
@@ -209,12 +216,21 @@
       "status": "ACTIVE"
     },
     {
-      "nafdac_reg_no": "04-0633",
-      "product_name": "M & B Paracetamol 500mg Tablets",
+      "nafdac_reg_no": "04-0247",
+      "product_name": "M & B Paracetamol Syrup",
       "active_ingredient": "Paracetamol",
-      "strength": "500mg",
+      "strength": "120mg/5mL",
       "manufacturer": "May & Baker Nigeria PLC",
       "aliases": ["May and Baker", "M&B"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-4250",
+      "product_name": "Arenol Paracetamol Tablets",
+      "active_ingredient": "Paracetamol",
+      "strength": "500mg",
+      "manufacturer": "Kwara Chemical Company Limited",
+      "aliases": ["Kwara Chemical"],
       "status": "ACTIVE"
     },
     {
@@ -314,24 +330,6 @@
       "strength": "500mg/125mg",
       "manufacturer": "GlaxoSmithKline Consumer Nigeria PLC",
       "aliases": ["GSK", "SmithKline Beecham", "GlaxoSmithKline"],
-      "status": "ACTIVE"
-    },
-    {
-      "nafdac_reg_no": "04-2481",
-      "product_name": "Amoxil 500mg Capsules",
-      "active_ingredient": "Amoxicillin",
-      "strength": "500mg",
-      "manufacturer": "GlaxoSmithKline",
-      "aliases": ["GSK", "Beecham"],
-      "status": "ACTIVE"
-    },
-    {
-      "nafdac_reg_no": "04-2508",
-      "product_name": "Amoxil 250mg Capsules",
-      "active_ingredient": "Amoxicillin",
-      "strength": "250mg",
-      "manufacturer": "GlaxoSmithKline",
-      "aliases": ["GSK", "Beecham"],
       "status": "ACTIVE"
     },
     {
