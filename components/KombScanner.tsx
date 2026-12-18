@@ -174,6 +174,20 @@ function compressImageToJpeg(file: Blob): Promise<{
   });
 }
 
+/** Short, coloured verdict badge for the intake log (never the raw enum). */
+function logBadge(verdict: VerdictLevel): { label: string; cls: string } {
+  switch (verdict) {
+    case "STOP_DO_NOT_TAKE":
+      return { label: "Stop", cls: "bg-stop-tint text-stop" };
+    case "CAUTION_CHECK_FURTHER":
+      return { label: "Pause", cls: "bg-caution-tint text-caution" };
+    case "INCOMPLETE_PHOTO":
+      return { label: "Need photo", cls: "border border-line-strong bg-card text-info" };
+    default:
+      return { label: "No warning", cls: "bg-safe-tint text-safe" };
+  }
+}
+
 function verdictPalette(verdict: VerdictLevel) {
   switch (verdict) {
     case "STOP_DO_NOT_TAKE":
@@ -760,14 +774,14 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       {/* Clinical Top Bar */}
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand text-white">
               <KombMark className="h-[18px] w-auto" />
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <h1 className="text-base font-semibold tracking-tight text-ink">Komb</h1>
-                <span className="font-mono-tabular text-xs text-ink-3">
+                <span className="font-mono-tabular hidden text-xs text-ink-3 sm:inline">
                   NAFDAC {catalog.dataset_version}
                 </span>
               </div>
@@ -778,7 +792,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           </div>
 
           <span
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
               isOnline
                 ? "border-line bg-canvas text-ink"
                 : "border-caution-line bg-caution-tint text-caution"
@@ -789,7 +803,15 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
             ) : (
               <WifiOff className="h-3.5 w-3.5 text-caution" strokeWidth={1.5} />
             )}
-            <span>{isOnline ? "Online" : "Offline manual mode"}</span>
+            <span>
+              {isOnline ? (
+                "Online"
+              ) : (
+                <>
+                  Offline<span className="hidden sm:inline"> manual mode</span>
+                </>
+              )}
+            </span>
           </span>
         </div>
       </header>
@@ -854,34 +876,34 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 <div className={`h-1.5 w-full ${vStyle.stripe}`} />
                 <div className="p-5">
                   {/* 1. Clear, Warm Human Decision */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <VerdictIcon
-                        className={`mt-0.5 h-5 w-5 shrink-0 ${vStyle.heading}`}
+                        className={`h-5 w-5 shrink-0 ${vStyle.heading}`}
                         strokeWidth={1.5}
                       />
-                      <div>
-                        <span
-                          className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${vStyle.badge}`}
-                        >
-                          {vStyle.label}
-                        </span>
-                        <h2
-                          id="result-heading"
-                          ref={resultHeadingRef}
-                          tabIndex={-1}
-                          className={`mt-2 text-base font-semibold leading-snug outline-none ${vStyle.heading}`}
-                        >
-                          {result.verification.headline}
-                        </h2>
-                        <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
-                          {result.verification.next_step_summary}
-                        </p>
-                      </div>
+                      <span
+                        className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${vStyle.badge}`}
+                      >
+                        {vStyle.label}
+                      </span>
                     </div>
                     <span className="font-mono-tabular shrink-0 text-[11px] text-ink-3">
                       {result.scan_id}
                     </span>
+                  </div>
+                  <div className="sm:pl-8">
+                    <h2
+                      id="result-heading"
+                      ref={resultHeadingRef}
+                      tabIndex={-1}
+                      className={`mt-2.5 text-base font-semibold leading-snug outline-none ${vStyle.heading}`}
+                    >
+                      {result.verification.headline}
+                    </h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
+                      {result.verification.next_step_summary}
+                    </p>
                   </div>
 
                   {/* 2. Live 2-Stage Split Proof (Efficiency & Architecture SEEN, Not Sold) */}
@@ -985,14 +1007,14 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
                   {/* 4. What Was Read — With 1-Tap Inline Correction + Instant Rule Re-Check */}
                   <div className="mt-4 rounded-xl border border-line bg-card p-3.5">
-                    <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <span className="text-xs font-medium text-ink">
                         Read from packaging
                       </span>
                       <button
                         type="button"
                         onClick={() => setEditingRead((v) => !v)}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-brand hover:text-brand-hover"
+                        className="-my-1.5 inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-[11px] font-medium text-brand hover:text-brand-hover"
                       >
                         <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
                         {editingRead ? "Cancel edit" : "Correct a misread digit"}
@@ -1132,7 +1154,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                             href={f.source_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="mt-1.5 inline-block text-[11px] font-medium text-brand underline underline-offset-2 hover:text-brand-hover"
+                            className="mt-1 inline-block py-1.5 text-[11px] font-medium text-brand underline underline-offset-2 hover:text-brand-hover"
                           >
                             Read official NAFDAC source
                           </a>
@@ -1350,7 +1372,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       <button
                         type="button"
                         onClick={() => setFrontPhoto(null)}
-                        className="absolute right-2 top-2 rounded-lg bg-ink/80 p-1 text-white transition-colors hover:bg-ink"
+                        className="absolute right-1.5 top-1.5 rounded-lg bg-ink/80 p-2 text-white transition-colors hover:bg-ink"
                         aria-label="Remove front photo"
                       >
                         <X className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -1384,7 +1406,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       <button
                         type="button"
                         onClick={() => setBackPhoto(null)}
-                        className="absolute right-2 top-2 rounded-lg bg-ink/80 p-1 text-white transition-colors hover:bg-ink"
+                        className="absolute right-1.5 top-1.5 rounded-lg bg-ink/80 p-2 text-white transition-colors hover:bg-ink"
                         aria-label="Remove back photo"
                       >
                         <X className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -1505,7 +1527,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 <button
                   type="button"
                   onClick={() => setShowManual((v) => !v)}
-                  className="flex w-full items-center justify-between text-xs font-medium text-ink hover:text-brand"
+                  className="-my-2 flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-xs font-medium text-ink hover:text-brand"
                 >
                   <span>Cut blister strip or offline? Enter pack details manually</span>
                   {showManual ? (
@@ -1781,28 +1803,22 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               ) : (
                 <ul className="max-h-80 divide-y divide-line overflow-y-auto">
                   {logs.map((item) => (
-                    <li
-                      key={item.scan_id}
-                      className="flex items-start justify-between gap-3 py-2.5 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-ink">{item.product_name}</p>
-                        <p className="font-mono-tabular mt-0.5 text-[11px] text-ink-3">
-                          {item.nafdac_reg_no || "No NRN"} · {item.batch_no || "No batch"} ·{" "}
-                          {item.lga}
-                        </p>
+                    <li key={item.scan_id} className="py-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="min-w-0 truncate font-medium text-ink">{item.product_name}</p>
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium ${logBadge(item.verdict).cls}`}
+                        >
+                          {logBadge(item.verdict).label}
+                        </span>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                          item.verdict === "STOP_DO_NOT_TAKE"
-                            ? "bg-stop-tint text-stop"
-                            : item.verdict === "CAUTION_CHECK_FURTHER"
-                              ? "bg-caution-tint text-caution"
-                              : "bg-safe-tint text-safe"
-                        }`}
-                      >
-                        {item.top_flag || item.verdict.replace(/_/g, " ")}
-                      </span>
+                      <p className="font-mono-tabular mt-0.5 break-words text-[11px] text-ink-3">
+                        {item.nafdac_reg_no || "No NRN"} · {item.batch_no || "No batch"} ·{" "}
+                        {item.lga}
+                      </p>
+                      {item.top_flag && (
+                        <p className="mt-0.5 break-words text-[11px] text-ink-2">{item.top_flag}</p>
+                      )}
                     </li>
                   ))}
                 </ul>
