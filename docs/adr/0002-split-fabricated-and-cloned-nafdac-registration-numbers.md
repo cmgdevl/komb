@@ -18,7 +18,7 @@ Four production-breaking failures surfaced during audit of the initial rule engi
 - Split alert registration numbers into `fabricated_reg_numbers` (non-existent NRNs like `02-3457`) and `cloned_reg_numbers` (real Greenbook NRNs like `04-6433`). Cloned NRNs trigger an alert only when the pack mismatches the genuine Greenbook owner or matches an affected counterfeit batch.
 - Require batch match on batch-specific genuine-brand alerts (`024/2026`), emitting an `INFO` batch reminder when batch is unreadable.
 - Strip corporate/legal stopwords (`ltd`, `pharma`, `healthcare`, `laboratories`, etc.) before blacklist comparison and include verified Nigerian local marketers (`Mofus Nig. Ltd` for `Ayrtons Saunders Ltd`).
-- Bundle only verified real NAFDAC Greenbook NRNs (zero synthetic NRNs) and support `A11-`/`B11-` prefixes plus all standard Nigerian expiry date formats.
+- Bundle only NAFDAC Greenbook NRNs that `npm run verify:sources` confirms against the live Greenbook search or a NAFDAC alert (zero synthetic NRNs), and support `A11-`/`B11-` prefixes plus all standard Nigerian expiry date formats.
 
 ## Consequences
 
