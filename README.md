@@ -18,7 +18,8 @@ npm run dev           # Starts Next.js at http://localhost:3000
 In a second terminal while `npm run dev` is running:
 
 ```bash
-npm run test:api      # Smoke tests /api/health, /api/scan, and 3-device LGA cluster dedup
+npm run test:api      # Smoke tests /api/health, /api/radar, /api/scan, and all /demo-packs/*.jpg assets
+npm run test:vision   # Validates official NAFDAC & Emzor pack photos (+ live Gemini Vision when GEMINI_API_KEY is set)
 npm run ingest:alert  # Runs Loop-1 AI NAFDAC Alert Ingestion Agent (with Greenbook cloned-NRN guardrail)
 ```
 

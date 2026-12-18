@@ -66,5 +66,11 @@
   * `next build` (Next.js 16.5.3 Turbopack): Compiled successfully in 8.7s; routes `/`, `/api/health`, `/api/scan` built cleanly.
   * `npm run test:api`: `ALL API SMOKE TESTS PASSED.` (8/8 checks including live `/api/scan` cross-device radar deduplication + 3-device cluster activation, 400 validation, and 413 payload ceiling).
 
-### Entry 4 — Next Pre-Stage Step (Live Phone Camera Box Test)
-* Add `GEMINI_API_KEY` (and optional `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) in `.env.local` / Vercel Environment Variables, snap 2–3 real Nigerian medicine boxes (Front + Back/Side), and paste the live extraction JSON + public Vercel URL here before demo freeze.
+### Entry 4 — Official 2026 NAFDAC & Emzor Pack Photo Verification
+* **Timestamp:** 2026-12-18 15:00 WAT
+* **Fetched & Visually Inspected Official Images (`public/demo-packs/`):**
+  1. `alert-042-bppl.jpg` (`nafdac.gov.ng` Alert `042/2026`): Visually caught exact box printing **`Bandaram Pharma Packteh Ltd`** (corrected from `Packleh`), `NAFDAC Reg. No.: 02-3457`, `Batch No: BP5203`, `Exp: 09/2027`.
+  2. `alert-023-projeanil-front.jpg` + `alert-023-projeanil-back.jpg` (`nafdac.gov.ng` Alert `023/2026`): Visually confirmed why 2-photo scanning is mandatory — Side 1 shows `PROJEANIL` + **`APPLE KING INDUSTRY PVC`** (no NRN/batch); Side 2 shows `Batch No: BN600`, `Exp. Date: 09/2028`, `Nafdac Reg. No: 04-6433`.
+  3. `alert-036-forzigar-pack.jpg` (`nafdac.gov.ng` Alert `036/2026`): Cropped counterfeit `forzigar 10 mg` pack (`Batch ATE-262`) cleanly from NAFDAC's side-by-side comparison sheet so vision models don't confuse genuine `Forxiga` with counterfeit `Forzigar`.
+  4. `genuine-emzor-paracetamol.jpg` (`emzorpharma.com`): Verified real **`NAFDAC REG. NO: 04-0411`** + full Ogun State physical factory address directly on the official pack.
+* **Next Pre-Stage Step:** Add `GEMINI_API_KEY` to `.env.local` (and Vercel), then run `npm run test:vision` to log live Gemini OCR extraction across all 4 official packs.
