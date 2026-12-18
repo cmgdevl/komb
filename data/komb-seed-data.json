@@ -1,0 +1,514 @@
+{
+  "dataset_version": "2026-12-18",
+  "data_notice": "All NAFDAC 2026 alerts, blacklisted companies, MAS shortcodes, official contacts, and all 22 Greenbook NRN entries are verified against nafdac.gov.ng. Zero synthetic NRNs. Live LGA Outbreak Radar sightings are stored in a shared deduplicated store (Upstash Redis REST or local fallback), never faked from single-browser localStorage.",
+  "nafdac_contacts": {
+    "sf_alert_email": "sf.alert@nafdac.gov.ng",
+    "reforms_email": "reforms@nafdac.gov.ng",
+    "complaints_toll_free": "0800-1-623322",
+    "enquiries_line": "0700-1-623322",
+    "med_safety_url": "https://nafdac.medsafety.io",
+    "greenbook_url": "https://greenbook.nafdac.gov.ng",
+    "adr_sms_shortcode": "20543",
+    "adr_sms_note": "PRASCOR 20543 (free SMS across Nigerian networks) lets consumers report adverse drug reactions (ADRs) and urgent medicine safety concerns directly to NAFDAC."
+  },
+  "kwara_lgas": [
+    "Ilorin South",
+    "Ilorin West",
+    "Ilorin East",
+    "Asa",
+    "Moro",
+    "Ifelodun",
+    "Offa",
+    "Oyun",
+    "Irepodun",
+    "Ekiti",
+    "Isin",
+    "Oke Ero",
+    "Edu",
+    "Patigi",
+    "Kaiama",
+    "Baruten"
+  ],
+  "nafdac_alerts": [
+    {
+      "alert_id": "042/2026",
+      "date_issued": "2026-08-19",
+      "severity": "FALSIFIED",
+      "product_name": "BPPL Artemether/Lumefantrine 80mg/480mg",
+      "active_ingredient": "Artemether/Lumefantrine",
+      "fabricated_reg_numbers": [
+        "02-3457"
+      ],
+      "cloned_reg_numbers": [],
+      "affected_batches": [
+        "BP5203"
+      ],
+      "stated_manufacturer": "Bandaram Pharma Packleh Ltd",
+      "mimicked_brands": [],
+      "red_flags": [
+        "NAFDAC Reg. No. 02-3457 is fabricated and does not exist in NAFDAC registry",
+        "Marketing Authorisation Holder (MAH) details omitted from label",
+        "Intercepted during post-market surveillance; classified as a Falsified Medical Product"
+      ],
+      "source_url": "https://nafdac.gov.ng/public-alert-no-042-2026-alert-on-the-seizure-of-suspected-substandard-and-falsified-bppl-artemether-lumefantrine-80mg-480mg/"
+    },
+    {
+      "alert_id": "036/2026",
+      "date_issued": "2026-07-18",
+      "severity": "COUNTERFEIT",
+      "product_name": "Forzigar / Foziga",
+      "genuine_target": "Forxiga",
+      "active_ingredient": "Dapagliflozin",
+      "fabricated_reg_numbers": [],
+      "cloned_reg_numbers": [],
+      "affected_batches": [
+        "ATE-262",
+        "GIB405-"
+      ],
+      "stated_manufacturer": "Alliaance Biotech / Medico Remedies Ltd",
+      "mimicked_brands": [
+        "Forxiga"
+      ],
+      "red_flags": [
+        "Misspelled brand names (Forzigar / Foziga) mimicking genuine AstraZeneca Forxiga (Dapagliflozin)",
+        "Suspicious manufacturer spelling 'Alliaance Biotech' on Forzigar (Batch ATE-262)",
+        "Detected in Eastern Nigeria; non-MAS chronic medication class"
+      ],
+      "source_url": "https://nafdac.gov.ng/public-alert-no-036-2026-alert-on-suspected-counterfeit-products-mimicking-forxiga-dapagliflozin/"
+    },
+    {
+      "alert_id": "024/2026",
+      "date_issued": "2026-04-30",
+      "severity": "COUNTERFEIT",
+      "product_name": "Augmentin 625mg Tablets",
+      "genuine_target": "Augmentin 625mg",
+      "active_ingredient": "Amoxicillin/Clavulanic Acid",
+      "fabricated_reg_numbers": [],
+      "cloned_reg_numbers": [],
+      "affected_batches": [
+        "AC3N"
+      ],
+      "stated_manufacturer": "GlaxoSmithKline",
+      "mimicked_brands": [],
+      "red_flags": [
+        "Confirmed counterfeit 2x7 tablet pack carrying Batch No. AC3N",
+        "Manufacturer investigation flagged packaging textual errors and poor fin seal quality"
+      ],
+      "source_url": "https://nafdac.gov.ng/public-alert-no-024-2026-alert-on-counterfeit-augmentin-625mg-tablets-batch-no-ac3n-in-nigeria/"
+    },
+    {
+      "alert_id": "023/2026",
+      "date_issued": "2026-03-25",
+      "severity": "COUNTERFEIT",
+      "product_name": "Projeanil / Re-Granil (Proguanil 100mg)",
+      "active_ingredient": "Proguanil",
+      "fabricated_reg_numbers": [],
+      "cloned_reg_numbers": [
+        "04-6433"
+      ],
+      "affected_batches": [
+        "BN600"
+      ],
+      "stated_manufacturer": "Apple King Industry PVT / Jamila Export LAB PVT LTD",
+      "mimicked_brands": [],
+      "red_flags": [
+        "Cloned NAFDAC Reg. No. 04-6433 actually belongs to Feroglobin B12 Capsules (Vitabiotics)",
+        "Counterfeit Proguanil 100mg antimalarial (Batch BN600) circulating in Nigeria"
+      ],
+      "source_url": "https://nafdac.gov.ng/public-alert-no-023-2026-alert-on-counterfeit-brands-of-proguanil-projeanil-and-re-granil-tablet-b-p-100mg-with-fake-nafdac-registration-number-04-6433-found-in-nigeria/"
+    }
+  ],
+  "blacklisted_manufacturers": [
+    {
+      "manufacturer_name": "Ayrtons Saunders Ltd",
+      "local_marketer": "Mofus Nig. Ltd",
+      "date_listed": "2026-08-22",
+      "reason": "Blacklisted from engaging in any regulated product business in Nigeria; total ban on all products",
+      "source_url": "https://nafdac.gov.ng/public-notice-on-blacklisting-ayrtons-saunders-ltd-uk/"
+    },
+    {
+      "manufacturer_name": "Onifam Laboratories Ltd",
+      "local_marketer": "Onifam Laboratories Ltd",
+      "date_listed": "2026-07-20",
+      "reason": "Regulatory misrepresentation and improper use of NAFDAC approvals/certificates",
+      "source_url": "https://nafdac.gov.ng/blacklisting-of-onifam-laboratories-ltd/"
+    },
+    {
+      "manufacturer_name": "MD Life Sciences Ltd",
+      "local_marketer": "MD Life Sciences Ltd",
+      "date_listed": "2026-03-22",
+      "reason": "Unauthorized third-party contract manufacturing without approval and distributing products (Paludex, Ciprofit) without active ingredients",
+      "source_url": "https://nafdac.gov.ng/blacklisting-of-md-life-sciences-ltd-2/"
+    },
+    {
+      "manufacturer_name": "Ocean Plus Pharma Ltd",
+      "local_marketer": "Ocean Plus Pharm Ltd",
+      "date_listed": "2026-03-22",
+      "reason": "Distribution of falsified pharmaceutical products (unregistered Chriclav with zero API)",
+      "source_url": "https://nafdac.gov.ng/blacklist-of-companies/"
+    },
+    {
+      "manufacturer_name": "ACME Healthcare Limited",
+      "local_marketer": "Nitin Lifesciences Ltd",
+      "date_listed": "2026-03-22",
+      "reason": "Unauthorized importation and distribution of regulated products under expired license",
+      "source_url": "https://nafdac.gov.ng/blacklist-of-companies/"
+    },
+    {
+      "manufacturer_name": "MedVue Pharmaceutical Ltd",
+      "local_marketer": "MedVue Pharmaceutical Ltd",
+      "date_listed": "2026-03-22",
+      "reason": "Distribution of substandard Amoxivue capsules failing API assay",
+      "source_url": "https://nafdac.gov.ng/blacklist-of-companies/"
+    }
+  ],
+  "greenbook_registry": [
+    {
+      "nafdac_reg_no": "04-6433",
+      "product_name": "Feroglobin B12 Capsules",
+      "active_ingredient": "Iron / Vitamin B12 / Folic Acid / Haematinic",
+      "strength": "Standard",
+      "manufacturer": "Vitabiotics Nigeria Ltd",
+      "aliases": ["Vitabiotics", "Vitabiotics Ltd"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-0411",
+      "product_name": "Emzor Paracetamol 500mg Tablets",
+      "active_ingredient": "Paracetamol",
+      "strength": "500mg",
+      "manufacturer": "Emzor Pharmaceutical Industries Ltd",
+      "aliases": ["Emzor"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-0289",
+      "product_name": "Emzor Paracetamol Syrup",
+      "active_ingredient": "Paracetamol",
+      "strength": "125mg/5mL",
+      "manufacturer": "Emzor Pharmaceutical Industries Ltd",
+      "aliases": ["Emzor"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "A11-0947",
+      "product_name": "Emzor Paracetamol Dispersible Tablets",
+      "active_ingredient": "Paracetamol",
+      "strength": "125mg",
+      "manufacturer": "Emzor Pharmaceutical Industries Ltd",
+      "aliases": ["Emzor"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "A11-0424",
+      "product_name": "Emzor Para Night Tablets",
+      "active_ingredient": "Paracetamol / Diphenhydramine",
+      "strength": "500mg/25mg",
+      "manufacturer": "Emzor Pharmaceutical Industries Ltd",
+      "aliases": ["Emzor"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-0633",
+      "product_name": "M & B Paracetamol 500mg Tablets",
+      "active_ingredient": "Paracetamol",
+      "strength": "500mg",
+      "manufacturer": "May & Baker Nigeria PLC",
+      "aliases": ["May and Baker", "M&B"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "A4-1304",
+      "product_name": "Fidson Paracetamol Syrup",
+      "active_ingredient": "Paracetamol",
+      "strength": "125mg/5mL",
+      "manufacturer": "Fidson Healthcare PLC",
+      "aliases": ["Fidson"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-0005",
+      "product_name": "Panadol Extra Caplet",
+      "active_ingredient": "Paracetamol / Caffeine",
+      "strength": "500mg/30mg",
+      "manufacturer": "GlaxoSmithKline Consumer Nigeria PLC",
+      "aliases": ["GSK", "Haleon", "GlaxoSmithKline"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-9927",
+      "product_name": "Lonart DS Tablets",
+      "active_ingredient": "Artemether/Lumefantrine",
+      "strength": "80mg/480mg",
+      "manufacturer": "Bliss GVS Pharma Ltd",
+      "aliases": ["Greenlife Pharmaceuticals", "Bliss GVS"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-8969",
+      "product_name": "Lonart Tablets",
+      "active_ingredient": "Artemether/Lumefantrine",
+      "strength": "20mg/120mg",
+      "manufacturer": "Bliss GVS Pharma Ltd",
+      "aliases": ["Greenlife Pharmaceuticals", "Bliss GVS"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-3275",
+      "product_name": "Coartem 20/120mg Tablets",
+      "active_ingredient": "Artemether/Lumefantrine",
+      "strength": "20mg/120mg",
+      "manufacturer": "Novartis Pharma AG",
+      "aliases": ["Novartis"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "B4-0262",
+      "product_name": "Coartem 80/480mg Tablets",
+      "active_ingredient": "Artemether/Lumefantrine",
+      "strength": "80mg/480mg",
+      "manufacturer": "Novartis Pharma AG",
+      "aliases": ["Novartis"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "A4-1680",
+      "product_name": "Coartem 20/120mg Dispersible Tablets",
+      "active_ingredient": "Artemether/Lumefantrine",
+      "strength": "20mg/120mg",
+      "manufacturer": "Novartis Pharma AG",
+      "aliases": ["Novartis"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "A4-4845",
+      "product_name": "Lumartem 20/120mg Tablets",
+      "active_ingredient": "Artemether/Lumefantrine",
+      "strength": "20mg/120mg",
+      "manufacturer": "Cipla Ltd",
+      "aliases": ["Phillips Pharmaceuticals Nigeria", "Cipla"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "B4-7310",
+      "product_name": "Lumartem Dispersible Tablets",
+      "active_ingredient": "Artemether/Lumefantrine",
+      "strength": "20mg/120mg",
+      "manufacturer": "Cipla Ltd",
+      "aliases": ["Phillips Pharmaceuticals Nigeria", "Cipla"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "A4-3489",
+      "product_name": "Amatem Forte Tablets",
+      "active_ingredient": "Artemether/Lumefantrine",
+      "strength": "80mg/480mg",
+      "manufacturer": "Elbe Pharma Nigeria Ltd",
+      "aliases": ["Elbe Pharma", "Softgel Healthcare"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-1928",
+      "product_name": "Augmentin 625mg Tablets",
+      "active_ingredient": "Amoxicillin / Clavulanic Acid",
+      "strength": "500mg/125mg",
+      "manufacturer": "GlaxoSmithKline Consumer Nigeria PLC",
+      "aliases": ["GSK", "SmithKline Beecham", "GlaxoSmithKline"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-2481",
+      "product_name": "Amoxil 500mg Capsules",
+      "active_ingredient": "Amoxicillin",
+      "strength": "500mg",
+      "manufacturer": "GlaxoSmithKline",
+      "aliases": ["GSK", "Beecham"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-2508",
+      "product_name": "Amoxil 250mg Capsules",
+      "active_ingredient": "Amoxicillin",
+      "strength": "250mg",
+      "manufacturer": "GlaxoSmithKline",
+      "aliases": ["GSK", "Beecham"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-0723",
+      "product_name": "Ciprotab 500 Soflets",
+      "active_ingredient": "Ciprofloxacin",
+      "strength": "500mg",
+      "manufacturer": "Fidson Healthcare PLC",
+      "aliases": ["Fidson"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-0252",
+      "product_name": "Piriton 4mg Tablets",
+      "active_ingredient": "Chlorphenamine Maleate",
+      "strength": "4mg",
+      "manufacturer": "Evans Baroque Ltd",
+      "aliases": ["GlaxoSmithKline", "GSK", "Evans"],
+      "status": "ACTIVE"
+    },
+    {
+      "nafdac_reg_no": "04-0437",
+      "product_name": "Piriton Syrup",
+      "active_ingredient": "Chlorphenamine Maleate",
+      "strength": "2mg/5mL",
+      "manufacturer": "Evans Baroque Ltd",
+      "aliases": ["GlaxoSmithKline", "GSK", "Evans"],
+      "status": "ACTIVE"
+    }
+  ],
+  "mas_vendors": [
+    {
+      "vendor": "PharmaSecure",
+      "shortcode": "38351"
+    },
+    {
+      "vendor": "Sproxil",
+      "shortcode": "38353"
+    },
+    {
+      "vendor": "Savante",
+      "shortcode": "38120"
+    },
+    {
+      "vendor": "UBQ-t / Kezzler",
+      "shortcode": "20966"
+    },
+    {
+      "vendor": "M-Pedigree",
+      "shortcode": "1393"
+    }
+  ],
+  "demo_fixtures": [
+    {
+      "id": "alert_042",
+      "label": "Alert 042/2026",
+      "subtitle": "BPPL Fake Malaria (02-3457)",
+      "default_lga": "Ilorin South",
+      "pack": {
+        "is_medicine_pack": true,
+        "image_quality": "good",
+        "nrn_panel_visible": true,
+        "manufacturer_panel_visible": true,
+        "is_small_blister_or_vial": false,
+        "product_name": "BPPL Artemether/Lumefantrine 80mg/480mg",
+        "active_ingredient": "Artemether/Lumefantrine",
+        "strength": "80mg/480mg",
+        "nafdac_reg_no": "02-3457",
+        "batch_no": "BP5203",
+        "mfg_date": "2024-10",
+        "exp_date": "2027-09",
+        "stated_manufacturer": "Bandaram Pharma Packleh Ltd",
+        "has_physical_factory_address": true,
+        "has_mas_scratch_panel": false,
+        "mas_vendor_hint": null,
+        "unreadable_fields": []
+      }
+    },
+    {
+      "id": "cloned_04_6433",
+      "label": "Cloned 04-6433",
+      "subtitle": "Alert 023/2026 Projeanil",
+      "default_lga": "Ilorin South",
+      "pack": {
+        "is_medicine_pack": true,
+        "image_quality": "good",
+        "nrn_panel_visible": true,
+        "manufacturer_panel_visible": true,
+        "is_small_blister_or_vial": false,
+        "product_name": "Projeanil (Proguanil Tablet B.P 100mg)",
+        "active_ingredient": "Proguanil",
+        "strength": "100mg",
+        "nafdac_reg_no": "04-6433",
+        "batch_no": "BN600",
+        "mfg_date": null,
+        "exp_date": "2027-06",
+        "stated_manufacturer": "Apple King Industry PVT",
+        "has_physical_factory_address": true,
+        "has_mas_scratch_panel": false,
+        "mas_vendor_hint": null,
+        "unreadable_fields": []
+      }
+    },
+    {
+      "id": "genuine_feroglobin",
+      "label": "Real Feroglobin",
+      "subtitle": "True Owner of 04-6433",
+      "default_lga": "Ilorin South",
+      "pack": {
+        "is_medicine_pack": true,
+        "image_quality": "good",
+        "nrn_panel_visible": true,
+        "manufacturer_panel_visible": true,
+        "is_small_blister_or_vial": false,
+        "product_name": "Feroglobin B12 Capsules",
+        "active_ingredient": "Iron / Vitamin B12",
+        "strength": "Standard",
+        "nafdac_reg_no": "04-6433",
+        "batch_no": "FG-2026B",
+        "mfg_date": "2026-01",
+        "exp_date": "2028-01",
+        "stated_manufacturer": "Vitabiotics Nigeria Ltd",
+        "has_physical_factory_address": true,
+        "has_mas_scratch_panel": false,
+        "mas_vendor_hint": null,
+        "unreadable_fields": []
+      }
+    },
+    {
+      "id": "clean_lonart_mas",
+      "label": "Real Lonart DS",
+      "subtitle": "Greenbook 04-9927 + MAS",
+      "default_lga": "Ilorin South",
+      "pack": {
+        "is_medicine_pack": true,
+        "image_quality": "good",
+        "nrn_panel_visible": true,
+        "manufacturer_panel_visible": true,
+        "is_small_blister_or_vial": false,
+        "product_name": "Lonart DS Tablets",
+        "active_ingredient": "Artemether/Lumefantrine",
+        "strength": "80mg/480mg",
+        "nafdac_reg_no": "04-9927",
+        "batch_no": "LN-2026A",
+        "mfg_date": "2026-02",
+        "exp_date": "2028-02",
+        "stated_manufacturer": "Bliss GVS Pharma Ltd",
+        "has_physical_factory_address": true,
+        "has_mas_scratch_panel": true,
+        "mas_vendor_hint": "Sproxil",
+        "unreadable_fields": []
+      }
+    },
+    {
+      "id": "radar_suspect_batch",
+      "label": "Radar Batch Test",
+      "subtitle": "Live Cross-Device Cluster",
+      "default_lga": "Ilorin South",
+      "pack": {
+        "is_medicine_pack": true,
+        "image_quality": "good",
+        "nrn_panel_visible": true,
+        "manufacturer_panel_visible": true,
+        "is_small_blister_or_vial": false,
+        "product_name": "Unlabeled Amoxicillin 500mg",
+        "active_ingredient": "Amoxicillin",
+        "strength": "500mg",
+        "nafdac_reg_no": null,
+        "batch_no": "KW-8821",
+        "mfg_date": "2025-11",
+        "exp_date": "2027-11",
+        "stated_manufacturer": "Unknown Wholesale Carton",
+        "has_physical_factory_address": false,
+        "has_mas_scratch_panel": false,
+        "mas_vendor_hint": null,
+        "unreadable_fields": []
+      }
+    }
+  ]
+}
