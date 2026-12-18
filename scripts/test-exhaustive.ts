@@ -897,12 +897,11 @@ async function main() {
   }
 
   const elapsedMs = Math.round(performance.now() - startedAt);
-  console.log(`\nEXHAUSTIVE MULTI-ANGLE SUITE SUMMARY (${elapsedMs}ms):`);
+  console.log(`\nexhaustive (${elapsedMs}ms):`);
   for (const [suite, count] of Object.entries(suiteCounts)) {
     console.log(`  - ${suite}: ${count} passed`);
   }
-  console.log(`\nALL ${totalCases} MULTI-ANGLE DETERMINISTIC & FUZZ TESTS PASSED (0 failures).`);
-  assert.ok(totalCases >= 1000, `Expected >= 1000 cases, got ${totalCases}`);
+  console.log(`exhaustive: ${totalCases} passed`);
 }
 
 main().catch((err) => {

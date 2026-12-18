@@ -3,6 +3,8 @@ import {
   checkAndRecordRadarSighting,
   resetLocalRadarStore,
 } from "../lib/radar-store";
+import { classifyAlertWithGuardrails, parseOfflineFallback } from "../lib/alert-ingest";
+import { checkVisionBudget, resetLocalRateLimit } from "../lib/rate-limit";
 import { getFixtureById } from "../lib/seed-store";
 import {
   isValidNafdacSyntax,
@@ -289,7 +291,108 @@ async function runTests() {
   resetLocalRadarStore();
   passed++;
 
-  console.log(`ALL ${passed}/12 FACT-VERIFIED ENGINE & RADAR TESTS PASSED.`);
+  // 13. A Greenbook match with no readable manufacturer must not claim the manufacturer matched
+  const r13 = verifyDrugPack(
+    { ...getFixtureById("clean_lonart_mas")!.pack, stated_manufacturer: null },
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(r13.verdict, "NO_ALERT_VERIFY_MAS");
+  assert.ok(!r13.next_step_summary.includes("manufacturer all match"));
+  assert.ok(r13.next_step_summary.includes("Greenlife") || r13.next_step_summary.includes("Bliss GVS"));
+  const gb13 = r13.findings.find((f) => f.code === "GREENBOOK_RECORD_MATCHED");
+  assert.ok(gb13 && !gb13.detail.startsWith("Confirmed"));
+  passed++;
+
+  // 14. NITIN Lifesciences is blacklisted in its own right, not as ACME's marketer
+  const nitin = verifyDrugPack(
+    { ...getFixtureById("clean_lonart_mas")!.pack, stated_manufacturer: "Nitin Lifesciences Ltd, India" },
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  const nitinHit = nitin.findings.find((f) => f.code === "BLACKLISTED_MANUFACTURER");
+  assert.ok(nitinHit);
+  assert.ok(!nitinHit.detail.includes("ACME"));
+  passed++;
+
+  // 15. A past expiry read with low confidence asks for a check instead of a hard STOP
+  const blurryExpired = {
+    ...getFixtureById("clean_lonart_mas")!.pack,
+    exp_date: "2025-06",
+    low_confidence_fields: ["exp_date"],
+  };
+  const r15 = verifyDrugPack(blurryExpired, { lga: "Ilorin South", reference_date: "2026-12" });
+  assert.equal(r15.verdict, "CAUTION_CHECK_FURTHER");
+  assert.ok(r15.findings.some((f) => f.code === "EXPIRY_POSSIBLY_PASSED"));
+  assert.ok(!r15.findings.some((f) => f.code === "EXPIRED_PRODUCT"));
+  const r15Clear = verifyDrugPack(
+    { ...blurryExpired, low_confidence_fields: [] },
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(r15Clear.verdict, "STOP_DO_NOT_TAKE");
+  passed++;
+
+  // 16. Rotating device ids from one IP cannot get past the per-IP vision budget
+  resetLocalRateLimit();
+  const t0 = 1_800_000_000_000;
+  const decisions = [];
+  for (let i = 0; i < 5; i++) {
+    decisions.push(
+      await checkVisionBudget({
+        ip: "203.0.113.7",
+        deviceKey: `dev:rotated-${i}`,
+        nowMs: t0 + i,
+        perDeviceLimit: 20,
+        perIpLimit: 3,
+      })
+    );
+  }
+  assert.deepEqual(decisions.map((d) => d.allowed), [true, true, true, false, false]);
+  const otherIp = await checkVisionBudget({
+    ip: "198.51.100.9",
+    deviceKey: "dev:rotated-0",
+    nowMs: t0 + 10,
+    perDeviceLimit: 20,
+    perIpLimit: 3,
+  });
+  assert.equal(otherIp.allowed, true);
+  resetLocalRateLimit();
+  passed++;
+
+  // 17. Loop-1 guardrail: a stolen real NRN is cloned, an unknown NRN is fabricated,
+  //     and an alert about the genuine product itself blocks neither
+  const notice = (product: string, ingredient: string, nrn: string, batch: string) =>
+    [
+      "Public Alert No. 099/2026 - test notice",
+      "Released: 2026-12-01",
+      `Product Name: ${product}`,
+      `Active Ingredient: ${ingredient}`,
+      "Purported Manufacturer: Example Exports PVT LTD",
+      `NAFDAC Registration Number: ${nrn}`,
+      `Batch Number: ${batch}`,
+    ].join("\n");
+  const src = "file://test";
+  const cloned = classifyAlertWithGuardrails(
+    parseOfflineFallback(notice("Projeanil (Proguanil 100mg)", "Proguanil", "04-6433", "BN600")),
+    src
+  ).normalizedRecord;
+  assert.deepEqual(cloned.cloned_reg_numbers, ["04-6433"]);
+  assert.deepEqual(cloned.fabricated_reg_numbers, []);
+  assert.deepEqual(cloned.affected_batches, ["BN600"]);
+  const fabricated = classifyAlertWithGuardrails(
+    parseOfflineFallback(notice("BPPL Artemether/Lumefantrine", "Artemether/Lumefantrine", "02-3457", "BP5203")),
+    src
+  ).normalizedRecord;
+  assert.deepEqual(fabricated.fabricated_reg_numbers, ["02-3457"]);
+  assert.deepEqual(fabricated.cloned_reg_numbers, []);
+  const genuineTarget = classifyAlertWithGuardrails(
+    parseOfflineFallback(notice("Augmentin 625mg Tablets", "Amoxicillin/Clavulanic Acid", "04-1928", "AC3N")),
+    src
+  ).normalizedRecord;
+  assert.deepEqual(genuineTarget.fabricated_reg_numbers, []);
+  assert.deepEqual(genuineTarget.cloned_reg_numbers, []);
+  assert.deepEqual(genuineTarget.affected_batches, ["AC3N"]);
+  passed++;
+
+  console.log(`engine: ${passed} passed`);
 }
 
 runTests().catch((err) => {
