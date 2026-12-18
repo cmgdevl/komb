@@ -530,7 +530,9 @@ export function verifyDrugPack(
         severity: "INFO",
         code: "GREENBOOK_RECORD_MATCHED",
         title: `Registration ${regNo} matches NAFDAC Greenbook`,
-        detail: `Confirmed ${gbRecord.product_name} by ${gbRecord.manufacturer}. Because counterfeiters can still imitate valid boxes, scratch the silver MAS panel if present to verify this exact unit.`,
+        detail: statedMaker
+          ? `Confirmed ${gbRecord.product_name} by ${gbRecord.manufacturer}. Because counterfeiters can still imitate valid boxes, scratch the silver MAS panel if present to verify this exact unit.`
+          : `${regNo} is registered to ${gbRecord.product_name}, which matches the name on this pack. The manufacturer wasn't readable in this photo, so check the pack names ${gbRecord.manufacturer}.`,
         source_url: seedData.nafdac_contacts.greenbook_url,
       });
     }
@@ -570,7 +572,19 @@ export function verifyDrugPack(
   const parsedExp = parseExpiryYearMonth(pack.exp_date);
   if (parsedExp) {
     const refMonth = context.reference_date || new Date().toISOString().slice(0, 7);
-    if (parsedExp < refMonth) {
+    const expiryReadUncertain = (pack.low_confidence_fields ?? []).includes("exp_date");
+    if (parsedExp < refMonth && expiryReadUncertain) {
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "label";
+      layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "WARNING",
+        code: "EXPIRY_POSSIBLY_PASSED",
+        title: `Check the expiry date: it may read ${parsedExp}`,
+        detail: `The expiry print was unclear in this photo and may say ${parsedExp}, which is before ${refMonth}. Read the date on the pack yourself, or correct it below to re-check.`,
+      });
+    } else if (parsedExp < refMonth) {
       hasStopSignal = true;
       stopReason = stopReason ?? "expired";
       layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "FAIL");
@@ -681,8 +695,9 @@ export function verifyDrugPack(
       "No alert appeared on the front label, but the NAFDAC Registration Number wasn't in view. Add a quick photo of the back or side panel — or type the NRN inline below — to complete your check.";
   } else if (greenbookVerified) {
     headline = "No NAFDAC warnings found — registration matches Greenbook";
-    nextStepSummary =
-      "The registration number, medicine name, and manufacturer all match verified NAFDAC Greenbook records. Scratch the silver MAS panel if present to confirm this exact physical pack.";
+    nextStepSummary = statedMaker
+      ? "The registration number, medicine name, and manufacturer all match verified NAFDAC Greenbook records. Scratch the silver MAS panel if present to confirm this exact physical pack."
+      : `The registration number and medicine name match NAFDAC Greenbook. The manufacturer wasn't readable, so check the pack names ${gbRecord?.manufacturer ?? "the registered company"}, then scratch the silver MAS panel if present.`;
   }
 
   // MAS routing — supports all 5 official vendors including M-Pedigree (1393) and Kezzler (20966)
