@@ -392,6 +392,35 @@ async function runTests() {
   assert.deepEqual(genuineTarget.affected_batches, ["AC3N"]);
   passed++;
 
+  // 18. A green result needs a confident read: an unsure NRN, name, batch or
+  // maker turns "no warning" into CAUTION, and a typed correction clears it
+  const lonart = getFixtureById("clean_lonart_mas")!.pack;
+  assert.equal(verifyDrugPack(lonart, { lga: "Ilorin South" }).verdict, "NO_ALERT_VERIFY_MAS");
+  for (const field of ["product_name", "nafdac_reg_no", "batch_no", "stated_manufacturer"]) {
+    const r18 = verifyDrugPack({ ...lonart, low_confidence_fields: [field] }, { lga: "Ilorin South" });
+    assert.equal(r18.verdict, "CAUTION_CHECK_FURTHER", field);
+    assert.ok(r18.findings.some((f) => f.code === "UNCLEAR_READ"), field);
+  }
+  const unsureDateOnly = verifyDrugPack({ ...lonart, low_confidence_fields: ["mfg_date"] }, { lga: "Ilorin South" });
+  assert.equal(unsureDateOnly.verdict, "NO_ALERT_VERIFY_MAS");
+  passed++;
+
+  // 19. Misreads of a counterfeit's own name are still caught (the blurry
+  // Forzigar photo can come back "orzigar", 3 edits from Forxiga), while
+  // genuine products sharing the generic name are not flagged
+  const lookalike = (name: string) =>
+    verifyDrugPack(
+      { ...lonart, product_name: name, nafdac_reg_no: null, stated_manufacturer: null, low_confidence_fields: [] },
+      { lga: "Ilorin South" }
+    ).findings.some((f) => f.code === "LOOKALIKE_BRAND_NAME");
+  for (const fake of ["orzigar 10 mg", "Forzigar", "foziga", "Projeanil 100mg"]) {
+    assert.ok(lookalike(fake), fake);
+  }
+  for (const genuine of ["Forxiga 10mg", "Paludrine Proguanil 100mg", "Augmentin 625mg", "Coartem 80/480"]) {
+    assert.ok(!lookalike(genuine), genuine);
+  }
+  passed++;
+
   console.log(`engine: ${passed} passed`);
 }
 

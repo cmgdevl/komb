@@ -166,6 +166,17 @@ function getCoreEntityTokens(name?: string | null): string[] {
     .filter((t) => t.length >= 2 && !CORPORATE_STOPWORDS.has(t));
 }
 
+const UNCERTAIN_READ_FIELDS = [
+  ["product_name", "medicine name"],
+  ["nafdac_reg_no", "NAFDAC number"],
+  ["batch_no", "batch number"],
+  ["stated_manufacturer", "manufacturer"],
+] as const;
+
+function joinLabels(labels: string[]): string {
+  return labels.length <= 1 ? labels.join("") : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+}
+
 function getProductTokens(text?: string | null): string[] {
   return normalizeText(text)
     .split(" ")
@@ -175,6 +186,27 @@ function getProductTokens(text?: string | null): string[] {
         !DOSAGE_STOPWORDS.has(t) &&
         !/^\d+(mg|ml|mcg|g)?$/i.test(t)
     );
+}
+
+// Words that belong to genuine medicines: registered product names, active
+// ingredients and the brands counterfeiters imitate. A scanned word in this set
+// is never treated as a counterfeit spelling.
+const KNOWN_GENUINE_TOKENS = new Set<string>([
+  ...seedData.greenbook_registry.flatMap((e) => [
+    ...getProductTokens(e.product_name),
+    ...getProductTokens(e.active_ingredient),
+  ]),
+  ...seedData.nafdac_alerts.flatMap((a) => [
+    ...getProductTokens(a.active_ingredient),
+    ...getProductTokens(a.genuine_target),
+    ...(a.mimicked_brands ?? []).flatMap((b) => getProductTokens(b)),
+  ]),
+]);
+
+// Names NAFDAC printed for the counterfeit itself, e.g. "Forzigar" and
+// "Foziga" in Alert 036/2026.
+function counterfeitNameTokens(alert: (typeof seedData.nafdac_alerts)[number]): string[] {
+  return getProductTokens(alert.product_name).filter((t) => t.length >= 5 && !KNOWN_GENUINE_TOKENS.has(t));
 }
 
 export function entityMatches(input?: string | null, target?: string | null): boolean {
@@ -332,7 +364,7 @@ export function verifyDrugPack(
   let hasCautionSignal = false;
   let needsSecondPhoto = false;
   let stopReason: "alert" | "clone" | "blacklist" | "expired" | null = null;
-  let cautionReason: "cluster" | "lookalike" | "label" | null = null;
+  let cautionReason: "cluster" | "lookalike" | "label" | "unclear" | null = null;
   let greenbookComparison: GreenbookComparison | undefined;
 
   const layerStatus: Record<LayerName, LayerStatus> = {
@@ -599,29 +631,65 @@ export function verifyDrugPack(
   }
 
   if (productName) {
-    const scannedBrandTokens = getProductTokens(productName);
+    const scannedBrandTokens = getProductTokens(productName).filter(
+      (t) => t.length >= 5 && !KNOWN_GENUINE_TOKENS.has(t)
+    );
     for (const alert of seedData.nafdac_alerts) {
-      for (const targetBrand of alert.mimicked_brands ?? []) {
-        const targetNorm = normalizeText(targetBrand);
-        for (const token of scannedBrandTokens) {
-          if (token.length < 5) continue;
-          const dist = levenshteinDistance(token, targetNorm);
-          if (dist >= 1 && dist <= 2) {
-            hasCautionSignal = true;
-            cautionReason = cautionReason ?? "lookalike";
-            layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
-            findings.push({
-              layer: "STATUTORY_AUDIT",
-              severity: "WARNING",
-              code: "LOOKALIKE_BRAND_NAME",
-              title: `Brand spelling "${token}" closely mimics "${targetBrand}"`,
-              detail: `Counterfeiters flagged in NAFDAC Alert ${alert.alert_id} used near-identical spellings to imitate genuine ${targetBrand}. Inspect the batch number and ask a licensed pharmacist before taking.`,
-              source_url: alert.source_url,
-            });
-          }
+      const counterfeitNames = counterfeitNameTokens(alert);
+      let hit: { token: string; target: string; isCounterfeitName: boolean } | null = null;
+      for (const token of scannedBrandTokens) {
+        const name = counterfeitNames.find(
+          (n) => levenshteinDistance(token, n) <= (n.length >= 7 ? 2 : 1)
+        );
+        if (name) {
+          hit = { token, target: name, isCounterfeitName: true };
+          break;
+        }
+        const brand = (alert.mimicked_brands ?? []).find((b) => {
+          const dist = levenshteinDistance(token, normalizeText(b));
+          return dist >= 1 && dist <= 2;
+        });
+        if (brand) {
+          hit = { token, target: brand, isCounterfeitName: false };
+          break;
         }
       }
+      if (!hit) continue;
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "lookalike";
+      layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
+      const imitated = alert.mimicked_brands?.[0] ?? alert.genuine_target;
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "WARNING",
+        code: "LOOKALIKE_BRAND_NAME",
+        title: hit.isCounterfeitName
+          ? `Brand spelling "${hit.token}" matches a counterfeit named in NAFDAC Alert ${alert.alert_id}`
+          : `Brand spelling "${hit.token}" closely mimics "${hit.target}"`,
+        detail: hit.isCounterfeitName
+          ? `NAFDAC Alert ${alert.alert_id} names ${alert.product_name} as counterfeit${imitated ? `, imitating genuine ${imitated}` : ""}. Inspect the batch number and ask a licensed pharmacist before taking.`
+          : `Counterfeiters flagged in NAFDAC Alert ${alert.alert_id} used near-identical spellings to imitate genuine ${hit.target}. Inspect the batch number and ask a licensed pharmacist before taking.`,
+        source_url: alert.source_url,
+      });
     }
+  }
+
+  // A green result must rest on a confident read. If the model was unsure of a
+  // field the checks above depend on, a misread could have hidden a match.
+  const uncertainFields = UNCERTAIN_READ_FIELDS.filter(
+    ([field]) => (pack.low_confidence_fields ?? []).includes(field) && Boolean(pack[field])
+  ).map(([, label]) => label);
+  if (!hasStopSignal && !hasCautionSignal && !needsSecondPhoto && uncertainFields.length > 0) {
+    hasCautionSignal = true;
+    cautionReason = "unclear";
+    layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
+    findings.push({
+      layer: "STATUTORY_AUDIT",
+      severity: "WARNING",
+      code: "UNCLEAR_READ",
+      title: "This photo was too unclear to clear the pack",
+      detail: `The ${joinLabels(uncertainFields)} could not be read with confidence, so a misread could hide a NAFDAC match. Retake the photo in good light, or tap "Correct a misread digit" and type what the pack says.`,
+    });
   }
 
   // =========================================================================
@@ -681,6 +749,8 @@ export function verifyDrugPack(
     verdict = "CAUTION_CHECK_FURTHER";
     if (cautionReason === "cluster") {
       headline = `Pause: multiple people in ${context.lga} flagged this same batch`;
+    } else if (cautionReason === "unclear") {
+      headline = "Pause: this photo was too unclear to clear the pack";
     } else if (cautionReason === "lookalike") {
       headline = "Pause: this brand name closely mimics a counterfeited medicine";
     } else {
