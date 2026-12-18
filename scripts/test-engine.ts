@@ -1,0 +1,292 @@
+import assert from "node:assert/strict";
+import {
+  checkAndRecordRadarSighting,
+  resetLocalRadarStore,
+} from "../lib/radar-store";
+import { getFixtureById } from "../lib/seed-store";
+import {
+  isValidNafdacSyntax,
+  parseExpiryYearMonth,
+  verifyDrugPack,
+} from "../lib/verification-engine";
+
+async function runTests() {
+  let passed = 0;
+
+  // 1. Alert 042/2026 fabricated NRN fake antimalarial
+  const f1 = getFixtureById("alert_042")!;
+  const r1 = verifyDrugPack(f1.pack, { lga: "Ilorin South", reference_date: "2026-12" });
+  assert.equal(r1.verdict, "STOP_DO_NOT_TAKE");
+  assert.ok(r1.findings.some((f) => f.code === "NAFDAC_ALERT_042/2026"));
+  assert.equal(r1.next_actions.nafdac_report_packet?.email_to, "sf.alert@nafdac.gov.ng");
+  passed++;
+
+  // 2. Real Alert 023/2026 + Cloned Feroglobin B12 Reg No 04-6433 on Projeanil
+  const f2 = getFixtureById("cloned_04_6433")!;
+  const r2 = verifyDrugPack(f2.pack, { lga: "Ilorin South", reference_date: "2026-12" });
+  assert.equal(r2.verdict, "STOP_DO_NOT_TAKE");
+  assert.ok(r2.findings.some((f) => f.code === "NAFDAC_ALERT_023/2026"));
+  assert.ok(r2.findings.some((f) => f.code === "CLONED_GREENBOOK_REG_NO"));
+  passed++;
+
+  // 3. CRITICAL REGRESSION FIX: Genuine Feroglobin B12 (true owner of 04-6433) MUST NOT be flagged!
+  const f3 = getFixtureById("genuine_feroglobin")!;
+  const r3 = verifyDrugPack(f3.pack, { lga: "Ilorin South", reference_date: "2026-12" });
+  assert.equal(r3.verdict, "NO_ALERT_VERIFY_MAS");
+  assert.ok(!r3.findings.some((f) => f.code === "NAFDAC_ALERT_023/2026"));
+  assert.ok(r3.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
+  passed++;
+
+  // 4. Genuine Augmentin 625mg (04-1928) with NON-AC3N batch MUST NOT falsely trigger Alert 024/2026
+  const r4 = verifyDrugPack(
+    {
+      is_medicine_pack: true,
+      image_quality: "good",
+      nrn_panel_visible: true,
+      manufacturer_panel_visible: true,
+      is_small_blister_or_vial: false,
+      product_name: "Augmentin 625mg Tablets",
+      active_ingredient: "Amoxicillin/Clavulanic Acid",
+      strength: "625mg",
+      nafdac_reg_no: "04-1928",
+      batch_no: "GK9921",
+      mfg_date: "2026-01",
+      exp_date: "2028-01",
+      stated_manufacturer: "GlaxoSmithKline",
+      has_physical_factory_address: true,
+      has_mas_scratch_panel: true,
+      mas_vendor_hint: "Sproxil",
+      unreadable_fields: [],
+    },
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(r4.verdict, "NO_ALERT_VERIFY_MAS");
+  assert.ok(r4.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
+  passed++;
+
+  // 5. Real Counterfeit Augmentin 625mg Batch AC3N MUST trigger Alert 024/2026
+  const r5 = verifyDrugPack(
+    {
+      is_medicine_pack: true,
+      image_quality: "good",
+      nrn_panel_visible: true,
+      manufacturer_panel_visible: true,
+      is_small_blister_or_vial: false,
+      product_name: "Augmentin 625mg Tablets",
+      active_ingredient: "Amoxicillin/Clavulanic Acid",
+      strength: "625mg",
+      nafdac_reg_no: "04-1928",
+      batch_no: "AC3N",
+      mfg_date: "2025-02",
+      exp_date: "2027-02",
+      stated_manufacturer: "GlaxoSmithKline",
+      has_physical_factory_address: true,
+      has_mas_scratch_panel: false,
+      mas_vendor_hint: null,
+      unreadable_fields: [],
+    },
+    { lga: "Ilorin West", reference_date: "2026-12" }
+  );
+  assert.equal(r5.verdict, "STOP_DO_NOT_TAKE");
+  assert.ok(r5.findings.some((f) => f.code === "NAFDAC_ALERT_024/2026"));
+  passed++;
+
+  // 6. CRITICAL REGRESSION FIX: "Bliss Pharma Ltd" & "Fidson Healthcare Limited" MUST NOT falsely hit blacklist!
+  for (const safeMaker of ["Bliss Pharma Ltd", "Fidson Healthcare Limited", "Emzor Pharmaceutical Ltd"]) {
+    const rSafe = verifyDrugPack(
+      {
+        is_medicine_pack: true,
+        image_quality: "good",
+        nrn_panel_visible: true,
+        manufacturer_panel_visible: true,
+        is_small_blister_or_vial: false,
+        product_name: "Verified Generic Vitamin C",
+        active_ingredient: "Ascorbic Acid",
+        strength: "100mg",
+        nafdac_reg_no: "04-4053",
+        batch_no: "VC-100",
+        mfg_date: "2026-01",
+        exp_date: "2028-01",
+        stated_manufacturer: safeMaker,
+        has_physical_factory_address: true,
+        has_mas_scratch_panel: true,
+        mas_vendor_hint: null,
+        unreadable_fields: [],
+      },
+      { lga: "Offa", reference_date: "2026-12" }
+    );
+    assert.equal(rSafe.verdict, "NO_ALERT_VERIFY_MAS", `${safeMaker} should NOT be blacklisted`);
+    assert.ok(!rSafe.findings.some((f) => f.code === "BLACKLISTED_MANUFACTURER"));
+  }
+  passed++;
+
+  // 7. Blacklisted local marketer "Mofus Nig. Ltd" (Ayrtons Saunders UK) MUST trigger STOP
+  const r7 = verifyDrugPack(
+    {
+      is_medicine_pack: true,
+      image_quality: "good",
+      nrn_panel_visible: true,
+      manufacturer_panel_visible: true,
+      is_small_blister_or_vial: false,
+      product_name: "Imported Cough Mixture",
+      active_ingredient: "Diphenhydramine",
+      strength: null,
+      nafdac_reg_no: "A4-7777",
+      batch_no: "MOF-1",
+      mfg_date: "2026-01",
+      exp_date: "2027-12",
+      stated_manufacturer: "Mofus Nig. Ltd",
+      has_physical_factory_address: true,
+      has_mas_scratch_panel: false,
+      mas_vendor_hint: null,
+      unreadable_fields: [],
+    },
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(r7.verdict, "STOP_DO_NOT_TAKE");
+  assert.ok(r7.findings.some((f) => f.code === "BLACKLISTED_MANUFACTURER"));
+  passed++;
+
+  // 8. Real Greenbook NRN A11-0947 (Emzor Paracetamol Dispersible) & 04-9927 (Lonart DS)
+  assert.equal(isValidNafdacSyntax("A11-0947"), true);
+  assert.equal(isValidNafdacSyntax("04-9927"), true);
+  const fLonart = getFixtureById("clean_lonart_mas")!;
+  const r8 = verifyDrugPack(fLonart.pack, { lga: "Ilorin South", reference_date: "2026-12" });
+  assert.equal(r8.verdict, "NO_ALERT_VERIFY_MAS");
+  assert.equal(r8.next_actions.mas_sms_route?.shortcode, "38353");
+  assert.ok(r8.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
+  assert.ok(!/100%|guaranteed safe/i.test(r8.headline));
+  passed++;
+
+  // 9. Front-only photo (nrn_panel_visible: false) MUST prompt for back/side photo, NOT scream HIGH RISK
+  const r9 = verifyDrugPack(
+    {
+      is_medicine_pack: true,
+      image_quality: "good",
+      nrn_panel_visible: false,
+      manufacturer_panel_visible: false,
+      is_small_blister_or_vial: false,
+      product_name: "Emzor Paracetamol 500mg",
+      active_ingredient: "Paracetamol",
+      strength: "500mg",
+      nafdac_reg_no: null,
+      batch_no: null,
+      mfg_date: null,
+      exp_date: null,
+      stated_manufacturer: "Emzor Pharmaceutical Industries Ltd",
+      has_physical_factory_address: null,
+      has_mas_scratch_panel: null,
+      mas_vendor_hint: null,
+      unreadable_fields: ["nafdac_reg_no", "batch_no", "exp_date"],
+    },
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(r9.verdict, "INCOMPLETE_PHOTO");
+  assert.ok(r9.findings.some((f) => f.code === "NRN_PANEL_NOT_VISIBLE"));
+  passed++;
+
+  // 10. Real Nigerian expiry formats (AUG 2025, 08/25, 2025.08, 31/08/2025)
+  assert.equal(parseExpiryYearMonth("AUG 2025"), "2025-08");
+  assert.equal(parseExpiryYearMonth("08/25"), "2025-08");
+  assert.equal(parseExpiryYearMonth("2025.08"), "2025-08");
+  assert.equal(parseExpiryYearMonth("31/08/2025"), "2025-08");
+  const r10 = verifyDrugPack(
+    { ...fLonart.pack, exp_date: "AUG 2025" },
+    { lga: "Ilorin East", reference_date: "2026-12" }
+  );
+  assert.equal(r10.verdict, "STOP_DO_NOT_TAKE");
+  assert.ok(r10.findings.some((f) => f.code === "EXPIRED_PRODUCT"));
+  passed++;
+
+  // 11. Deterministic lookalike brand check (Forzigar mimicking Forxiga, zero LLM typo field)
+  const r11 = verifyDrugPack(
+    {
+      is_medicine_pack: true,
+      image_quality: "good",
+      nrn_panel_visible: true,
+      manufacturer_panel_visible: true,
+      is_small_blister_or_vial: false,
+      product_name: "Forzigar 10mg",
+      active_ingredient: "Dapagliflozin",
+      strength: "10mg",
+      nafdac_reg_no: "A4-9999",
+      batch_no: "NEW-999",
+      mfg_date: "2026-01",
+      exp_date: "2028-01",
+      stated_manufacturer: "Unknown Maker",
+      has_physical_factory_address: true,
+      has_mas_scratch_panel: false,
+      mas_vendor_hint: null,
+      unreadable_fields: [],
+    },
+    { lga: "Ilorin West", reference_date: "2026-12" }
+  );
+  assert.equal(r11.verdict, "CAUTION_CHECK_FURTHER");
+  assert.ok(r11.findings.some((f) => f.code === "LOOKALIKE_BRAND_NAME"));
+  passed++;
+
+  // 12. Real Shared LGA Radar: 1 device x3 MUST stay 1/3 (deduped); 3 unique devices -> CLUSTER ACTIVE!
+  resetLocalRadarStore();
+  const s1 = await checkAndRecordRadarSighting({
+    lga: "Ilorin South",
+    ward: "Tanke",
+    productName: "Unlabeled Amoxicillin 500mg",
+    activeIngredient: "Amoxicillin",
+    batchNo: "KW-8821",
+    hasAnomaly: true,
+    deviceId: "phone-alpha",
+  });
+  assert.equal(s1.unique_sightings_48h, 1);
+  assert.equal(s1.cluster_active, false);
+
+  const s1Dup = await checkAndRecordRadarSighting({
+    lga: "Ilorin South",
+    ward: "Tanke",
+    productName: "Unlabeled Amoxicillin 500mg",
+    activeIngredient: "Amoxicillin",
+    batchNo: "KW-8821",
+    hasAnomaly: true,
+    deviceId: "phone-alpha",
+  });
+  assert.equal(s1Dup.unique_sightings_48h, 1);
+  assert.equal(s1Dup.duplicate_suppressed, true);
+  assert.equal(s1Dup.cluster_active, false);
+
+  await checkAndRecordRadarSighting({
+    lga: "Ilorin South",
+    ward: "Fate Road",
+    productName: "Unlabeled Amoxicillin 500mg",
+    activeIngredient: "Amoxicillin",
+    batchNo: "KW-8821",
+    hasAnomaly: true,
+    deviceId: "phone-beta",
+  });
+  const s3 = await checkAndRecordRadarSighting({
+    lga: "Ilorin South",
+    ward: "Challenge",
+    productName: "Unlabeled Amoxicillin 500mg",
+    activeIngredient: "Amoxicillin",
+    batchNo: "KW-8821",
+    hasAnomaly: true,
+    deviceId: "phone-gamma",
+  });
+  assert.equal(s3.unique_sightings_48h, 3);
+  assert.equal(s3.cluster_active, true);
+
+  const r12 = verifyDrugPack(getFixtureById("radar_suspect_batch")!.pack, {
+    lga: "Ilorin South",
+    reference_date: "2026-12",
+    radar_summary: s3,
+  });
+  assert.equal(r12.verdict, "CAUTION_CHECK_FURTHER");
+  assert.ok(r12.findings.some((f) => f.code === "LOCAL_OUTBREAK_CLUSTER"));
+  resetLocalRadarStore();
+  passed++;
+
+  console.log(`ALL ${passed}/12 FACT-VERIFIED ENGINE & RADAR TESTS PASSED.`);
+}
+
+runTests().catch((err) => {
+  console.error("TEST FAILED:", err);
+  process.exit(1);
+});
