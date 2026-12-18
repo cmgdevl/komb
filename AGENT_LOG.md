@@ -82,3 +82,12 @@
     3. **Alert `036/2026` (Blurry 15KB Forzigar):** `1,414ms` $\rightarrow$ extracted `forzigar` $\rightarrow$ deterministic Levenshtein caught `forzigar` mimicking `Forxiga` $\rightarrow$ **`CAUTION_CHECK_FURTHER` (`LOOKALIKE_BRAND_NAME`)**.
     4. **Genuine Emzor Paracetamol 500mg:** `2,406ms` $\rightarrow$ extracted `Emzor Paracetamol`, `04-0411`, `Emzor Pharmaceutical Industries Limited` $\rightarrow$ **`NO_ALERT_VERIFY_MAS` (`GREENBOOK_RECORD_MATCHED`)**.
   * **Live Loop-1 AI Ingestion Agent (`npm run ingest:alert`):** Ran live on `ai_agent (gemini-3.1-flash-lite)`; Greenbook safety guardrail classified `04-6433` into `cloned_reg_numbers` (`fabricated_reg_numbers: []`).
+
+### Entry 5 — 1,003-Case Multi-Angle Exhaustive Suite, ADRs & Fast Parallel CI
+* **Timestamp:** 2026-12-18 15:35 WAT
+* **Command:** `npm run test:exhaustive`
+* **Real Production Bugs Caught Immediately by the 1,003-Case Suite:**
+  1. **`M&B` Short Alias Bug (`greenbook_matrix`):** `normalizeText("M&B")` split on `&` into two 1-letter tokens dropped by `length >= 2`, falsely flagging genuine *M & B Paracetamol (`04-0633`)* when manufacturer text was `"M&B"`. Fixed via compact-alphanumeric equality in `entityMatches()`.
+  2. **`M-Pedigree` (`1393`) & `Kezzler` (`20966`) Dead MAS Routing Bug (`mas_routing`):** Splitting vendor name on space and taking token `[0]` produced `"m"` (`length 1 < 3`), so `M-Pedigree` could never auto-route to `sms:1393`, and `"Kezzler"` could never match `"UBQ-t / Kezzler"`. Fixed to match any distinctive vendor token (`length >= 3`), compact vendor name, or shortcode.
+* **Result After Fixes:** **`ALL 1003 MULTI-ANGLE DETERMINISTIC & FUZZ TESTS PASSED (0 failures)` in `254 ms`.**
+* **Governance & CI:** Bootstrapped `docs/adr/` (5 ADRs) + fast 3-job parallel GitHub Actions CI (`.github/workflows/ci.yml` + `.github/actions/setup/action.yml`) + clinical daylight-readable UI redesign (`unslop` craft) + prioritized `docs/AI_TUNING_ROADMAP.md`.

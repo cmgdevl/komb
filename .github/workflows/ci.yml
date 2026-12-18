@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-and-assets:
+    name: Typecheck, Assets & Loop-1 Guardrail
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: setup
+        uses: ./.github/actions/setup
+
+      - id: typecheck
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        name: TypeScript strict check
+        run: npm run typecheck
+
+      - id: assets
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        name: Verify official pack assets
+        run: npm run test:vision
+
+      - id: ingest
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        name: Verify Loop-1 Greenbook cloned-NRN guardrail
+        run: npm run ingest:alert
+
+  deterministic-tests:
+    name: Deterministic Engine & 1000+ Fuzz Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: setup
+        uses: ./.github/actions/setup
+
+      - name: Run core 12-case engine & radar tests
+        run: npm run test:engine
+
+      - name: Run 1,000+ multi-angle exhaustive suite
+        run: npm run test:exhaustive
+
+  build-and-smoke:
+    name: Production Build & Live API Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - id: setup
+        uses: ./.github/actions/setup
+
+      - name: Next.js production build
+        run: npm run build
+
+      - name: Live production API & asset smoke tests
+        run: |
+          npx next start -p 3099 >/tmp/komb-ci-next.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3099/api/health >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          KOMB_BASE_URL=http://localhost:3099 npm run test:api || (cat /tmp/komb-ci-next.log && exit 1)
