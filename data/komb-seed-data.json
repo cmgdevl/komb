@@ -1,7 +1,7 @@
 {
-  "dataset_version": "sample-2026-12-19",
+  "dataset_version": "sample-2026-12-18",
   "sample_data": true,
-  "data_notice": "Sample data. Every medicine, company, registration number, batch and alert in this dataset is fictional. Each sample alert copies the pattern of a real 2026 NAFDAC public alert and links to it. No sample name or number matched any record in the live NAFDAC Greenbook search on 2026-12-19. Reporting contacts, MAS shortcodes and Kwara LGAs are real.",
+  "data_notice": "Sample data. Every medicine, company, registration number, batch and alert in this dataset is fictional. Each sample alert copies the pattern of a real 2026 NAFDAC public alert and links to it. No sample name or number matched any record in the live NAFDAC Greenbook search on 2026-12-18. Reporting contacts, MAS shortcodes and Kwara LGAs are real.",
   "source_labels": {
     "alert": "sample alert",
     "registry": "sample registry",

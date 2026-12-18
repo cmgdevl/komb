@@ -24,4 +24,4 @@ A single sequential CI job running install $\rightarrow$ typecheck $\rightarrow$
 
 - Verdict time equals the slowest single job (`e2e`), not the sum of all checks.
 - Live photo reading is not checked in CI: it needs a paid key and the model's output varies between runs. Run `npm run test:e2e` locally before a demo or a release.
-- `npm run verify:sources` needs the NAFDAC sites to be up, so it is a manual check, not a CI gate.
+- `npm run check:sample-data` needs the NAFDAC Greenbook to be up, so it is a manual check, not a CI gate.
