@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:engine": "tsx scripts/test-engine.ts",
     "test:api": "tsx scripts/test-api.ts",
+    "test:vision": "tsx scripts/test-vision-packs.ts",
     "ingest:alert": "tsx scripts/ingest-alert.ts"
   },
   "dependencies": {

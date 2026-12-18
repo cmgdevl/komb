@@ -20,6 +20,21 @@ async function main() {
     }
   });
 
+  for (const imgPath of [
+    "/demo-packs/alert-042-bppl.jpg",
+    "/demo-packs/alert-023-projeanil-front.jpg",
+    "/demo-packs/alert-023-projeanil-back.jpg",
+    "/demo-packs/alert-036-forzigar-pack.jpg",
+    "/demo-packs/genuine-emzor-paracetamol.jpg",
+  ]) {
+    await check(`GET ${imgPath}`, async () => {
+      const res = await fetch(`${BASE_URL}${imgPath}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const ct = res.headers.get("content-type") || "";
+      if (!ct.includes("image/jpeg")) throw new Error(`Unexpected content-type: ${ct}`);
+    });
+  }
+
   for (const [id, expected] of [
     ["alert_042", "STOP_DO_NOT_TAKE"],
     ["cloned_04_6433", "STOP_DO_NOT_TAKE"],
@@ -45,7 +60,7 @@ async function main() {
     });
   }
 
-  await check("POST /api/scan radar deduplication & 3-device cluster", async () => {
+  await check("POST /api/scan radar deduplication, 3-device cluster, & GET /api/radar", async () => {
     const uniqueBatch = `SMK-${Date.now().toString(36).toUpperCase()}`;
     const send = async (deviceId: string, ward: string) => {
       const res = await fetch(`${BASE_URL}/api/scan`, {
@@ -89,6 +104,14 @@ async function main() {
     ) {
       throw new Error("Expected 3rd unique device to activate LGA outbreak cluster");
     }
+
+    const radarRes = await fetch(`${BASE_URL}/api/radar`);
+    if (!radarRes.ok) throw new Error(`GET /api/radar HTTP ${radarRes.status}`);
+    const radarData = await radarRes.json();
+    const found = (radarData.items as Array<{ batch: string; cluster_active: boolean }>).find(
+      (i) => i.batch === uniqueBatch && i.cluster_active
+    );
+    if (!found) throw new Error("Expected active cluster to appear in GET /api/radar");
   });
 
   await check("POST /api/scan invalid mode -> 400", async () => {
@@ -114,7 +137,7 @@ async function main() {
     if (res.status !== 413) throw new Error(`Expected 413, got ${res.status}`);
   });
 
-  console.log("ALL API SMOKE TESTS PASSED.");
+  console.log("ALL API & ASSET SMOKE TESTS PASSED.");
 }
 
 main().catch((err) => {
