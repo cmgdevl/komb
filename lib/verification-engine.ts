@@ -215,15 +215,25 @@ function counterfeitNameTokens(alert: (typeof seedData.nafdac_alerts)[number]): 
   return getProductTokens(alert.product_name).filter((t) => t.length >= 5 && !KNOWN_GENUINE_TOKENS.has(t));
 }
 
+// A maker is often read together with its address ("T & K Pharma Nigeria PLC,
+// Plot 7, ..."), so the part before the first comma is compared too.
 export function entityMatches(input?: string | null, target?: string | null): boolean {
+  const head = input?.split(",")[0];
+  if (head && head !== input && entityMatchesWhole(head, target)) return true;
+  return entityMatchesWhole(input, target);
+}
+
+function entityMatchesWhole(input?: string | null, target?: string | null): boolean {
   const compactIn = normalizeText(input).replace(/\s+/g, "");
   const compactTarget = normalizeText(target).replace(/\s+/g, "");
   if (compactIn.length >= 2 && compactIn === compactTarget) {
     return true;
   }
 
-  const inputTokens = getCoreEntityTokens(input);
-  const targetTokens = getCoreEntityTokens(target);
+  // Unique words, so a maker read together with its address ("Kovira
+  // Pharmaceuticals Ltd, Plot 7, Kovira Industrial Layout") still matches.
+  const inputTokens = [...new Set(getCoreEntityTokens(input))];
+  const targetTokens = [...new Set(getCoreEntityTokens(target))];
   if (inputTokens.length === 0 || targetTokens.length === 0) return false;
 
   const targetSet = new Set(targetTokens);
@@ -338,10 +348,17 @@ function upgradeStatus(current: LayerStatus, next: LayerStatus): LayerStatus {
   return rank[next] > rank[current] ? next : current;
 }
 
-function matchesGreenbookRecord(
+// "product": the medicine on the pack is not the one registered to this number,
+// so the number is cloned. "maker": the medicine matches but the printed maker
+// is not the registered company, which also happens on genuine imports (the
+// registry lists the local importer, the pack the foreign factory) and on
+// contract-made packs, so it calls for a check rather than a stop.
+type RegistryComparison = "match" | "product" | "maker";
+
+function compareWithGreenbookRecord(
   pack: VisionExtractedPack,
   gbRecord: (typeof seedData.greenbook_registry)[number]
-): boolean {
+): RegistryComparison {
   const productName = pack.product_name ?? "";
   const activeIngredient = pack.active_ingredient ?? "";
   const statedMaker = pack.stated_manufacturer ?? "";
@@ -350,11 +367,11 @@ function matchesGreenbookRecord(
     (activeIngredient ? productTokensOverlap(activeIngredient, gbRecord.active_ingredient, 0.5) : false) ||
     (productName ? productTokensOverlap(productName, gbRecord.product_name, 0.5) : false);
 
-  if (!productOrIngredientMatches) return false;
-  if (!statedMaker) return true;
+  if (!productOrIngredientMatches) return "product";
+  if (!statedMaker) return "match";
 
   const makerCandidates = [gbRecord.manufacturer, ...(gbRecord.aliases ?? [])];
-  return makerCandidates.some((candidate) => entityMatches(statedMaker, candidate));
+  return makerCandidates.some((candidate) => entityMatches(statedMaker, candidate)) ? "match" : "maker";
 }
 
 /**
@@ -370,7 +387,7 @@ export function verifyDrugPack(
   let hasCautionSignal = false;
   let needsSecondPhoto = false;
   let stopReason: "alert" | "clone" | "blacklist" | "expired" | null = null;
-  let cautionReason: "cluster" | "lookalike" | "label" | "unclear" | null = null;
+  let cautionReason: "cluster" | "lookalike" | "label" | "unclear" | "maker" | null = null;
   let greenbookComparison: GreenbookComparison | undefined;
 
   const layerStatus: Record<LayerName, LayerStatus> = {
@@ -414,7 +431,7 @@ export function verifyDrugPack(
     const isClonedRegInAlert =
       regNo !== "" &&
       alert.cloned_reg_numbers.map(normalizeRegNo).includes(regNo);
-    const matchesGenuineOwner = gbRecord ? matchesGreenbookRecord(pack, gbRecord) : false;
+    const matchesGenuineOwner = gbRecord ? compareWithGreenbookRecord(pack, gbRecord) !== "product" : false;
     const clonedRegAlertMatch =
       isClonedRegInAlert && (!matchesGenuineOwner || batchMatch);
 
@@ -536,10 +553,12 @@ export function verifyDrugPack(
       source_url: seedData.nafdac_contacts.greenbook_url,
     });
   } else if (gbRecord) {
-    const matched = matchesGreenbookRecord(pack, gbRecord);
+    const comparison = compareWithGreenbookRecord(pack, gbRecord);
+    const matched = comparison === "match";
     greenbookComparison = {
       reg_no: regNo,
       match: matched,
+      mismatch: comparison === "match" ? null : comparison,
       scanned_product: productName || activeIngredient || "Unreadable product",
       scanned_manufacturer: statedMaker || "Not printed on this side",
       official_product: gbRecord.product_name,
@@ -548,7 +567,19 @@ export function verifyDrugPack(
       source_url: seedData.nafdac_contacts.greenbook_url,
     };
 
-    if (!matched) {
+    if (comparison === "maker") {
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "maker";
+      layerStatus.GREENBOOK_3WAY = "WARN";
+      findings.push({
+        layer: "GREENBOOK_3WAY",
+        severity: "WARNING",
+        code: "REGISTRY_MAKER_MISMATCH",
+        title: `${regNo} matches ${gbRecord.product_name}, but the maker differs`,
+        detail: `In the ${SOURCE.registry}, ${regNo} is ${gbRecord.product_name} by ${gbRecord.manufacturer}. This pack names ${statedMaker}. Genuine imports and contract-made packs can print a different factory, so this alone does not mean the pack is fake: check the pack also names ${gbRecord.manufacturer}, and scratch the MAS panel if there is one.`,
+        source_url: seedData.nafdac_contacts.greenbook_url,
+      });
+    } else if (!matched) {
       hasStopSignal = true;
       stopReason = stopReason ?? "clone";
       layerStatus.GREENBOOK_3WAY = "FAIL";
@@ -759,6 +790,8 @@ export function verifyDrugPack(
       headline = "Pause: this photo was too unclear to clear the pack";
     } else if (cautionReason === "lookalike") {
       headline = "Pause: this brand name closely mimics a counterfeited medicine";
+    } else if (cautionReason === "maker") {
+      headline = "Pause: the maker on this pack differs from the registry record";
     } else {
       headline = "Pause: important safety details on this pack need a closer check";
     }

@@ -451,6 +451,26 @@ async function runTests() {
   }
   passed++;
 
+  // 21. A live read of the genuine sample pack, photographed at an angle, came
+  // back with the factory address inside the maker field and was wrongly
+  // stopped as a cloned number. The exact read must now clear.
+  const tiltedGenuine = verifyDrugPack(
+    {
+      ...lonart,
+      product_name: "Kovipara",
+      active_ingredient: "Paracetamol",
+      strength: "500mg",
+      nafdac_reg_no: "C7-2041",
+      batch_no: "KP2611",
+      stated_manufacturer: "Kovira Pharmaceuticals Ltd, Plot 7, Kovira Industrial Layout, Ilorin, Kwara State, Nigeria.",
+      low_confidence_fields: [],
+    },
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(tiltedGenuine.verdict, "NO_ALERT_VERIFY_MAS", tiltedGenuine.findings.map((f) => f.code).join());
+  assert.ok(tiltedGenuine.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
+  passed++;
+
   console.log(`engine: ${passed} passed`);
 }
 

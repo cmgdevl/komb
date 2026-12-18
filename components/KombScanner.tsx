@@ -642,10 +642,13 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     <div
                       data-testid="greenbook-comparison"
                       data-match={String(gbComp.match)}
+                      data-mismatch={gbComp.mismatch ?? ""}
                       className={`mt-4 rounded-xl border p-3.5 ${
                         gbComp.match
                           ? "border-[#a7f3d0] bg-[#ffffff]"
-                          : "border-[#fecdca] bg-[#ffffff]"
+                          : gbComp.mismatch === "maker"
+                            ? "border-[#fedf89] bg-[#ffffff]"
+                            : "border-[#fecdca] bg-[#ffffff]"
                       }`}
                     >
                       <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -657,10 +660,16 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                           className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
                             gbComp.match
                               ? "bg-[#ecfdf5] text-[#0f5d46]"
-                              : "bg-[#fef3f2] text-[#b42318]"
+                              : gbComp.mismatch === "maker"
+                                ? "bg-[#fffaeb] text-[#93370d]"
+                                : "bg-[#fef3f2] text-[#b42318]"
                           }`}
                         >
-                          {gbComp.match ? "Matched official record" : "Cloned number mismatch"}
+                          {gbComp.match
+                            ? "Matches the record"
+                            : gbComp.mismatch === "maker"
+                              ? "Maker differs from the record"
+                              : "Number belongs to another medicine"}
                         </span>
                       </div>
                       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -675,7 +684,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                           className={`rounded-lg border p-2.5 text-xs ${
                             gbComp.match
                               ? "border-[#a7f3d0] bg-[#ecfdf5]/50"
-                              : "border-[#fecdca] bg-[#fef3f2]/70"
+                              : gbComp.mismatch === "maker"
+                                ? "border-[#fedf89] bg-[#fffaeb]/70"
+                                : "border-[#fecdca] bg-[#fef3f2]/70"
                           }`}
                         >
                           <p className="text-[11px] text-[#6b727c]">

@@ -175,6 +175,8 @@ export interface VerificationFinding {
 export interface GreenbookComparison {
   reg_no: string;
   match: boolean;
+  // Why it did not match: a different medicine (cloned number) or only a different maker.
+  mismatch: "product" | "maker" | null;
   scanned_product: string;
   scanned_manufacturer: string;
   official_product: string;

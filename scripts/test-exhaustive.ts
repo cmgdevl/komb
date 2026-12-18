@@ -170,8 +170,10 @@ async function main() {
       });
     }
 
-    // 1f. Cloned NRN with completely unrelated manufacturer
-    runCase("greenbook_matrix", `cloned maker on ${record.nafdac_reg_no}`, () => {
+    // 1f. Right medicine and number, different maker: a Pause, not a STOP.
+    // Genuine imports print the foreign factory while the registry lists the
+    // local importer, so a maker-only difference is a reason to check.
+    runCase("greenbook_matrix", `maker-only mismatch on ${record.nafdac_reg_no}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
           product_name: record.product_name,
@@ -182,8 +184,26 @@ async function main() {
         }),
         { lga: "Ilorin South", reference_date: REF_DATE }
       );
-      assert.equal(res.verdict, "STOP_DO_NOT_TAKE");
-      assert.ok(res.findings.some((f) => f.code === "CLONED_GREENBOOK_REG_NO"));
+      assert.equal(res.verdict, "CAUTION_CHECK_FURTHER");
+      assert.ok(res.findings.some((f) => f.code === "REGISTRY_MAKER_MISMATCH"));
+      assert.ok(!res.findings.some((f) => f.code === "CLONED_GREENBOOK_REG_NO"));
+      assert.equal(res.greenbook_comparison?.mismatch, "maker");
+    });
+
+    // 1g. The maker read together with its factory address still matches
+    runCase("greenbook_matrix", `maker with address on ${record.nafdac_reg_no}`, () => {
+      const res = verifyDrugPack(
+        makeCleanPack({
+          product_name: record.product_name,
+          active_ingredient: record.active_ingredient,
+          nafdac_reg_no: record.nafdac_reg_no,
+          batch_no: "ADDR-1",
+          stated_manufacturer: `${record.manufacturer}, Plot 7, ${record.manufacturer.split(" ")[0]} Industrial Layout, Ilorin, Kwara State, Nigeria.`,
+        }),
+        { lga: "Ilorin South", reference_date: REF_DATE }
+      );
+      assert.ok(res.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"), res.findings.map((f) => f.code).join());
+      assert.equal(res.greenbook_comparison?.mismatch, null);
     });
   }
 
