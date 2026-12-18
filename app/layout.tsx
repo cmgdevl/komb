@@ -1,10 +1,25 @@
 import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 
+const plexSans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-sans",
+  display: "swap",
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Komb — Fake Drug Scanner & Outbreak Radar",
+  title: "Komb — Medicine Pre-Purchase Screener & Kwara LGA Radar",
   description:
-    "AI reads the label. Hard deterministic rules check NAFDAC alerts, blacklists, cloned Greenbook numbers, and local LGA clusters offline.",
+    "Two-photo pharmaceutical label extraction paired with deterministic NAFDAC alert, blacklist, Greenbook, and shared 48-hour LGA outbreak verification.",
   manifest: "/manifest.json",
   icons: {
     icon: "/icon.svg",
@@ -13,7 +28,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0b",
+  themeColor: "#f6f5f0",
   width: "device-width",
   initialScale: 1,
 };
@@ -24,10 +39,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-[#0a0a0b] text-[#e4e4e7]">
-        {children}
-      </body>
+    <html lang="en" className={`${plexSans.variable} ${plexMono.variable}`}>
+      <body className="min-h-screen bg-[#f6f5f0] text-[#15181c]">{children}</body>
     </html>
   );
 }
