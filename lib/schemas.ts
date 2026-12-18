@@ -161,8 +161,20 @@ export interface VerificationFinding {
   layer: LayerName;
   severity: "CRITICAL" | "WARNING" | "INFO";
   code: string;
+  title: string;
   detail: string;
   source_url?: string;
+}
+
+export interface GreenbookComparison {
+  reg_no: string;
+  match: boolean;
+  scanned_product: string;
+  scanned_manufacturer: string;
+  official_product: string;
+  official_ingredient: string;
+  official_manufacturer: string;
+  source_url: string;
 }
 
 export interface MasProvider {
@@ -192,6 +204,7 @@ export interface VerificationResult {
     status: LayerStatus;
   }>;
   findings: VerificationFinding[];
+  greenbook_comparison?: GreenbookComparison;
   radar?: RadarSummary;
   next_actions: {
     mas_sms_route?: {
@@ -237,6 +250,7 @@ export interface ScanResponse {
   scanned_at: string;
   mode_used: "live_vision" | "fixture" | "manual" | "offline_local";
   model_used?: string;
+  vision_cache_hit?: boolean;
   timings_ms: {
     vision_ms: number;
     rules_ms: number;

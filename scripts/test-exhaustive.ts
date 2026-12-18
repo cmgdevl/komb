@@ -15,6 +15,7 @@ import {
   entityMatches,
   isValidNafdacSyntax,
   levenshteinDistance,
+  normalizeRegNo,
   parseExpiryYearMonth,
   verifyDrugPack,
 } from "../lib/verification-engine";
@@ -428,7 +429,7 @@ async function main() {
   const invalidNrns = [
     "D4-1234", "E4-1234", "F4-1234", "Z9-1234", "00-1234", "20-1234",
     "A0-1234", "A20-1234", "B0-1234", "C25-1234", "04-123", "04-1234567",
-    "041234", "04--1234", "04-12AB", "NAFDAC-04-1234", "", "-", "04-", "-1234",
+    "041234", "04--1234", "04-12AB", "XYZ-04-1234", "", "-", "04-", "-1234",
     "'; DROP TABLE--", "<script>alert(1)</script>", "04-1234LL", "100-1234",
   ];
   for (const bad of invalidNrns) {
@@ -800,14 +801,57 @@ async function main() {
   });
 
   // =========================================================================
-  // 11. HONESTY, REPORT PACKET & BUILD-RESPONSE INVARIANTS
+  // 11. HONESTY, WARM ANSWER CONSISTENCY, OCR NORMALIZATION & GREENBOOK COMPARATOR
   // =========================================================================
+  for (const [raw, expected] of [
+    ["O4-0411", "04-0411"],
+    ["04—0411", "04-0411"],
+    ["NAFDAC REG NO: 04-0411", "04-0411"],
+    ["NAFDAC-04-1234", "04-1234"],
+    ["04-643O", "04-6430"],
+    ["A11 – 0947", "A11-0947"],
+    ["O4-643I", "04-6431"],
+  ] as const) {
+    runCase("ocr_normalization", `normalize "${raw}" -> "${expected}"`, () => {
+      assert.equal(normalizeRegNo(raw), expected);
+    });
+  }
+
+  runCase("greenbook_comparison", "cloned 04-6433 emits mismatch comparison object", () => {
+    const res = verifyDrugPack(
+      makeCleanPack({
+        product_name: "PROJEANIL",
+        active_ingredient: "Proguanil",
+        nafdac_reg_no: "04-6433",
+        batch_no: "BN600",
+        stated_manufacturer: "APPLE KING INDUSTRY PVC",
+      }),
+      { lga: "Ilorin South", reference_date: REF_DATE }
+    );
+    assert.equal(res.greenbook_comparison?.reg_no, "04-6433");
+    assert.equal(res.greenbook_comparison?.match, false);
+    assert.equal(res.greenbook_comparison?.official_product, "Feroglobin B12 Capsules");
+  });
+
+  runCase("greenbook_comparison", "genuine 04-0411 emits matched comparison object", () => {
+    const res = verifyDrugPack(makeCleanPack(), {
+      lga: "Ilorin South",
+      reference_date: REF_DATE,
+    });
+    assert.equal(res.greenbook_comparison?.reg_no, "04-0411");
+    assert.equal(res.greenbook_comparison?.match, true);
+  });
+
   for (const fixture of seedData.demo_fixtures) {
-    runCase("honesty_invariants", `fixture ${fixture.id} never claims 100% safe`, () => {
+    runCase("honesty_invariants", `fixture ${fixture.id} warm, honest, consistent answer`, () => {
       const pack = fixture.pack as VisionExtractedPack;
       const res = verifyDrugPack(pack, { lga: fixture.default_lga, reference_date: REF_DATE });
       assert.ok(!/100%|guaranteed safe|chemically genuine/i.test(res.headline));
       assert.ok(!/100%|guaranteed safe|chemically genuine/i.test(res.next_step_summary));
+      assert.ok(!/!/.test(res.headline), "Headlines must remain calm with zero exclamation marks");
+      for (const f of res.findings) {
+        assert.ok(f.title && f.title.length >= 8, `Finding ${f.code} missing plain-English title`);
+      }
       assert.equal(res.next_actions.adr_sms_route.shortcode, "20543");
       if (res.verdict === "STOP_DO_NOT_TAKE" || res.verdict === "CAUTION_CHECK_FURTHER") {
         assert.equal(res.next_actions.nafdac_report_packet?.email_to, "sf.alert@nafdac.gov.ng");

@@ -1,5 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  computeImagesFingerprint,
+  getCachedOcr,
+  setCachedOcr,
+} from "@/lib/ocr-cache";
 import { checkAndRecordRadarSighting } from "@/lib/radar-store";
 import { buildScanResponse } from "@/lib/scan-record";
 import {
@@ -18,7 +23,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_RAW_BYTES = 3.5 * 1024 * 1024; // Safety ceiling below Vercel's 4.5 MB body limit
+const MAX_RAW_BYTES = 3.5 * 1024 * 1024;
 
 function makeScanId(): string {
   return `KMB-${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -98,6 +103,7 @@ export async function POST(req: NextRequest) {
   let extracted: VisionExtractedPack;
   let modeUsed: ScanResponse["mode_used"];
   let modelUsed: string | undefined;
+  let visionCacheHit = false;
   let visionMs = 0;
 
   if (reqData.mode === "fixture") {
@@ -147,32 +153,43 @@ export async function POST(req: NextRequest) {
           ];
 
     const visionStart = performance.now();
-    try {
-      const visionRes = await extractPackFromImages(images);
-      extracted = visionRes.pack;
-      modelUsed = visionRes.model_used;
-    } catch (err) {
-      if (err instanceof VisionExtractorError) {
-        const status =
-          err.code === "RATE_LIMITED"
-            ? 429
-            : err.code === "TIMEOUT"
-              ? 504
-              : 502;
+    const fingerprint = computeImagesFingerprint(images);
+    const cached = await getCachedOcr(fingerprint);
+
+    if (cached) {
+      extracted = cached.pack;
+      modelUsed = cached.model_used;
+      visionCacheHit = true;
+    } else {
+      try {
+        const visionRes = await extractPackFromImages(images);
+        extracted = visionRes.pack;
+        modelUsed = visionRes.model_used;
+        await setCachedOcr(fingerprint, extracted, modelUsed);
+      } catch (err) {
+        if (err instanceof VisionExtractorError) {
+          const status =
+            err.code === "RATE_LIMITED"
+              ? 429
+              : err.code === "TIMEOUT"
+                ? 504
+                : 502;
+          return NextResponse.json(
+            { error_code: err.code, message: err.message },
+            { status }
+          );
+        }
         return NextResponse.json(
-          { error_code: err.code, message: err.message },
-          { status }
+          {
+            error_code: "VISION_UNAVAILABLE",
+            message: "Unexpected error during image extraction.",
+          },
+          { status: 502 }
         );
       }
-      return NextResponse.json(
-        {
-          error_code: "VISION_UNAVAILABLE",
-          message: "Unexpected error during image extraction.",
-        },
-        { status: 502 }
-      );
     }
-    visionMs = Math.round(performance.now() - visionStart);
+
+    visionMs = Math.max(0, Math.round(performance.now() - visionStart));
     modeUsed = "live_vision";
 
     if (!extracted.is_medicine_pack) {
@@ -195,7 +212,7 @@ export async function POST(req: NextRequest) {
         {
           error_code: "IMAGE_UNREADABLE",
           message:
-            "Photo is too blurry or glared to read key fields. Retake in better lighting or switch to Manual Entry.",
+            "Photo is too blurry or glared to read key fields. Retake in better lighting or enter the details manually.",
         },
         { status: 422 }
       );
@@ -204,7 +221,6 @@ export async function POST(req: NextRequest) {
 
   const rulesStart = performance.now();
 
-  // Pass 1: Determine base anomaly status without radar
   const baseCheck = verifyDrugPack(extracted, {
     lga: reqData.lga,
     ward: reqData.ward,
@@ -214,7 +230,6 @@ export async function POST(req: NextRequest) {
     baseCheck.verdict === "STOP_DO_NOT_TAKE" ||
     baseCheck.verdict === "CAUTION_CHECK_FURTHER";
 
-  // Shared 48h LGA Outbreak Radar (server-side, deduplicated per unique device)
   const radarSummary = await checkAndRecordRadarSighting({
     lga: reqData.lga,
     ward: reqData.ward,
@@ -225,7 +240,6 @@ export async function POST(req: NextRequest) {
     deviceId: deriveDeviceKey(req, reqData.device_id),
   });
 
-  // Pass 2: Combine all 5 layers with real shared radar state
   const verification = verifyDrugPack(extracted, {
     lga: reqData.lga,
     ward: reqData.ward,
@@ -239,6 +253,7 @@ export async function POST(req: NextRequest) {
     scanId: makeScanId(),
     modeUsed,
     modelUsed,
+    visionCacheHit,
     lga: reqData.lga,
     ward: reqData.ward,
     visionMs,

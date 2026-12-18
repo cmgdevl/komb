@@ -12,6 +12,7 @@ export function buildScanResponse(params: {
   scanId: string;
   modeUsed: ScanResponse["mode_used"];
   modelUsed?: string;
+  visionCacheHit?: boolean;
   lga: string;
   ward?: string;
   visionMs: number;
@@ -22,8 +23,8 @@ export function buildScanResponse(params: {
 }): ScanResponse {
   const scannedAt = new Date().toISOString();
   const topFlag =
-    params.verification.findings.find((f) => f.severity === "CRITICAL")?.code ??
-    params.verification.findings.find((f) => f.severity === "WARNING")?.code ??
+    params.verification.findings.find((f) => f.severity === "CRITICAL")?.title ??
+    params.verification.findings.find((f) => f.severity === "WARNING")?.title ??
     null;
 
   const hasAnomaly =
@@ -50,6 +51,7 @@ export function buildScanResponse(params: {
     scanned_at: scannedAt,
     mode_used: params.modeUsed,
     model_used: params.modelUsed,
+    vision_cache_hit: params.visionCacheHit,
     timings_ms: {
       vision_ms: params.visionMs,
       rules_ms: params.rulesMs,

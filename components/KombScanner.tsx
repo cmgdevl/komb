@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   Camera,
   CheckCircle2,
   ChevronDown,
@@ -15,6 +16,7 @@ import {
   Mail,
   MapPin,
   MessageSquare,
+  Pencil,
   Phone,
   Radio,
   RefreshCw,
@@ -101,6 +103,10 @@ function getOrCreateDeviceId(): string {
   }
 }
 
+/**
+ * Compresses pack photos to <=1280px JPEG with mild contrast enhancement
+ * so low-contrast carton print and foil-embossed batch numbers read cleanly.
+ */
 function compressImageToJpeg(file: Blob): Promise<{
   base64: string;
   mime_type: "image/jpeg";
@@ -128,8 +134,9 @@ function compressImageToJpeg(file: Blob): Promise<{
           reject(new Error("Canvas unavailable for image compression"));
           return;
         }
+        ctx.filter = "contrast(1.08) brightness(1.02)";
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
         const base64 = dataUrl.split(",")[1] || "";
         resolve({ base64, mime_type: "image/jpeg", previewUrl: dataUrl });
       };
@@ -156,7 +163,7 @@ function verdictPalette(verdict: VerdictLevel) {
         stripe: "bg-[#b54708]",
         badge: "bg-[#b54708] text-white",
         heading: "text-[#93370d]",
-        label: "Caution — verify further",
+        label: "Pause — check closely",
         Icon: AlertTriangle,
       };
     case "INCOMPLETE_PHOTO":
@@ -165,7 +172,7 @@ function verdictPalette(verdict: VerdictLevel) {
         stripe: "bg-[#1d4ed8]",
         badge: "bg-[#1d4ed8] text-white",
         heading: "text-[#1e40af]",
-        label: "Incomplete photo",
+        label: "Need back or side photo",
         Icon: ImagePlus,
       };
     default:
@@ -174,7 +181,7 @@ function verdictPalette(verdict: VerdictLevel) {
         stripe: "bg-[#0f5d46]",
         badge: "bg-[#0f5d46] text-white",
         heading: "text-[#0b4a37]",
-        label: "No active alert — verify MAS",
+        label: "No NAFDAC warning on file",
         Icon: ShieldCheck,
       };
   }
@@ -182,35 +189,15 @@ function verdictPalette(verdict: VerdictLevel) {
 
 function layerStatusStyle(status: LayerStatus) {
   if (status === "FAIL") {
-    return {
-      dot: "bg-[#b42318]",
-      text: "text-[#b42318]",
-      label: "Flagged",
-      Icon: XCircle,
-    };
+    return { dot: "bg-[#b42318]", text: "text-[#b42318]", label: "Flagged", Icon: XCircle };
   }
   if (status === "WARN") {
-    return {
-      dot: "bg-[#b54708]",
-      text: "text-[#b54708]",
-      label: "Review",
-      Icon: AlertTriangle,
-    };
+    return { dot: "bg-[#b54708]", text: "text-[#b54708]", label: "Needs check", Icon: AlertTriangle };
   }
   if (status === "PASS") {
-    return {
-      dot: "bg-[#0f5d46]",
-      text: "text-[#0f5d46]",
-      label: "Clear",
-      Icon: CheckCircle2,
-    };
+    return { dot: "bg-[#0f5d46]", text: "text-[#0f5d46]", label: "Clear", Icon: CheckCircle2 };
   }
-  return {
-    dot: "bg-[#6b727c]",
-    text: "text-[#4b525b]",
-    label: "Note",
-    Icon: Clock,
-  };
+  return { dot: "bg-[#6b727c]", text: "text-[#4b525b]", label: "Note", Icon: Clock };
 }
 
 function csvEscape(val: string | number | boolean | null | undefined): string {
@@ -240,6 +227,15 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const [frontPhoto, setFrontPhoto] = useState<CapturedPhoto | null>(null);
   const [backPhoto, setBackPhoto] = useState<CapturedPhoto | null>(null);
 
+  // Inline correction state (instant deterministic re-check with zero extra AI call)
+  const [editingRead, setEditingRead] = useState<boolean>(false);
+  const [editProduct, setEditProduct] = useState("");
+  const [editNrn, setEditNrn] = useState("");
+  const [editBatch, setEditBatch] = useState("");
+  const [editExp, setEditExp] = useState("");
+  const [editMaker, setEditMaker] = useState("");
+
+  // Manual cut-strip / offline form
   const [manualName, setManualName] = useState("");
   const [manualIngredient, setManualIngredient] = useState("");
   const [manualRegNo, setManualRegNo] = useState("");
@@ -293,6 +289,15 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       window.removeEventListener("offline", onOffline);
     };
   }, [refreshRadarFeed]);
+
+  function syncInlineEditor(scanRes: ScanResponse) {
+    setEditingRead(false);
+    setEditProduct(scanRes.extracted.product_name || "");
+    setEditNrn(scanRes.extracted.nafdac_reg_no || "");
+    setEditBatch(scanRes.extracted.batch_no || "");
+    setEditExp(scanRes.extracted.exp_date || "");
+    setEditMaker(scanRes.extracted.stated_manufacturer || "");
+  }
 
   function persistLog(record: ClientLogRecord) {
     setLogs((prev) => {
@@ -366,12 +371,14 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
       const scanRes = data as ScanResponse;
       setResult(scanRes);
+      syncInlineEditor(scanRes);
       persistLog(scanRes.record_for_client_log);
       void refreshRadarFeed();
     } catch {
       if (offlineFallback) {
         const localRes = offlineFallback();
         setResult(localRes);
+        syncInlineEditor(localRes);
         persistLog(localRes.record_for_client_log);
       } else {
         setErrorMsg(
@@ -441,6 +448,38 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       mode: "image",
       images: selected.map((p) => ({ base64: p.base64, mime_type: p.mime_type })),
     });
+  }
+
+  async function handleInlineRecheck(e: React.FormEvent) {
+    e.preventDefault();
+    if (!result) return;
+    const correctedPack = {
+      product_name: editProduct.trim() || null,
+      active_ingredient: result.extracted.active_ingredient,
+      strength: result.extracted.strength,
+      nafdac_reg_no: editNrn.trim() || null,
+      batch_no: editBatch.trim() || null,
+      exp_date: editExp.trim() || null,
+      stated_manufacturer: editMaker.trim() || null,
+      has_physical_factory_address: result.extracted.has_physical_factory_address,
+      has_mas_scratch_panel: result.extracted.has_mas_scratch_panel,
+      mas_vendor_hint: result.extracted.mas_vendor_hint,
+      is_small_blister_or_vial: result.extracted.is_small_blister_or_vial,
+    };
+
+    await callScanApi(
+      { mode: "manual", manual_pack: correctedPack },
+      () =>
+        runOfflineLocal({
+          ...correctedPack,
+          is_medicine_pack: true,
+          image_quality: "good",
+          nrn_panel_visible: true,
+          manufacturer_panel_visible: true,
+          mfg_date: result.extracted.mfg_date,
+          unreadable_fields: [],
+        })
+    );
   }
 
   async function handleFixture(fixtureId: string) {
@@ -545,10 +584,11 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const vStyle = result ? verdictPalette(result.verification.verdict) : null;
   const VerdictIcon = vStyle?.Icon ?? ShieldCheck;
   const photoCount = (frontPhoto ? 1 : 0) + (backPhoto ? 1 : 0);
+  const gbComp = result?.verification.greenbook_comparison;
 
   return (
     <div className="min-h-screen bg-[#f6f5f0] text-[#15181c]">
-      {/* Quiet Clinical Top Bar */}
+      {/* Clinical Top Bar */}
       <header className="border-b border-[#e2dfd6] bg-[#ffffff]">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -559,71 +599,406 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               <div className="flex items-baseline gap-2">
                 <h1 className="text-base font-semibold tracking-tight text-[#15181c]">Komb</h1>
                 <span className="font-mono-tabular text-xs text-[#6b727c]">
-                  NAFDAC dataset {catalog.dataset_version}
+                  NAFDAC {catalog.dataset_version}
                 </span>
               </div>
               <p className="text-xs text-[#4b525b]">
-                Pre-purchase medicine screener and Kwara LGA outbreak radar
+                Check any medicine pack before taking it
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                isOnline
-                  ? "border-[#e2dfd6] bg-[#f6f5f0] text-[#15181c]"
-                  : "border-[#fedf89] bg-[#fffaeb] text-[#93370d]"
-              }`}
-            >
-              {isOnline ? (
-                <Wifi className="h-3.5 w-3.5 text-[#0f5d46]" strokeWidth={1.5} />
-              ) : (
-                <WifiOff className="h-3.5 w-3.5 text-[#b54708]" strokeWidth={1.5} />
-              )}
-              <span>{isOnline ? "Online" : "Offline manual mode"}</span>
-            </span>
-          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+              isOnline
+                ? "border-[#e2dfd6] bg-[#f6f5f0] text-[#15181c]"
+                : "border-[#fedf89] bg-[#fffaeb] text-[#93370d]"
+            }`}
+          >
+            {isOnline ? (
+              <Wifi className="h-3.5 w-3.5 text-[#0f5d46]" strokeWidth={1.5} />
+            ) : (
+              <WifiOff className="h-3.5 w-3.5 text-[#b54708]" strokeWidth={1.5} />
+            )}
+            <span>{isOnline ? "Online" : "Offline manual mode"}</span>
+          </span>
         </div>
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-        {/* Quiet Scope Distinction Strip (Why Komb != Chekkit or RxAll) */}
-        <div className="mb-6 grid gap-2 rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-4 sm:grid-cols-3 sm:gap-4">
-          <div>
-            <p className="text-xs font-medium text-[#15181c]">No enrolled codes needed</p>
-            <p className="mt-0.5 text-xs text-[#4b525b]">
-              Screens any carton or blister strip before purchase, then hands off to MAS SMS
-            </p>
-          </div>
-          <div className="border-t border-[#e2dfd6] pt-2 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-            <p className="text-xs font-medium text-[#15181c]">Zero LLM verdict authority</p>
-            <p className="mt-0.5 text-xs text-[#4b525b]">
-              Vision only transcribes labels; hard rules verify alerts, blacklists, and cloned NRNs
-            </p>
-          </div>
-          <div className="border-t border-[#e2dfd6] pt-2 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-            <p className="text-xs font-medium text-[#15181c]">Deduplicated 48h LGA radar</p>
-            <p className="mt-0.5 text-xs text-[#4b525b]">
-              3 unique devices flagging the same batch in 48 hours raise a Kwara LGA alert
-            </p>
-          </div>
-        </div>
-
         {!isOnline && (
           <div className="mb-6 rounded-xl border border-[#fedf89] bg-[#fffaeb] px-4 py-3 text-xs text-[#93370d]">
-            Offline mode active. Manual entry and all 5 deterministic NAFDAC checks continue to run
-            locally; camera OCR and cross-device LGA radar resume when network returns.
+            You are offline. Manual entry and all 5 NAFDAC rule checks still work on this device;
+            camera OCR and the live Kwara LGA radar will reconnect automatically.
           </div>
         )}
 
-        {/* Two-Column Workbench on Desktop, Single Reading Flow on Mobile */}
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-          {/* LEFT COLUMN (7 cols): Capture Workbench & Active Triage Verdict Slip */}
+          {/* LEFT COLUMN (7 cols): Inspection Workbench & Human Verdict Slip */}
           <div className="space-y-6 lg:col-span-7">
+            {/* Active Triage Verdict Slip (Positioned at Top When Ready so Answer is Immediate) */}
+            {result && vStyle && (
+              <section className={`overflow-hidden rounded-2xl border ${vStyle.card}`}>
+                <div className={`h-1.5 w-full ${vStyle.stripe}`} />
+                <div className="p-5">
+                  {/* 1. Clear, Warm Human Decision */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <VerdictIcon
+                        className={`mt-0.5 h-5 w-5 shrink-0 ${vStyle.heading}`}
+                        strokeWidth={1.75}
+                      />
+                      <div>
+                        <span
+                          className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${vStyle.badge}`}
+                        >
+                          {vStyle.label}
+                        </span>
+                        <h2 className={`mt-2 text-base font-semibold leading-snug ${vStyle.heading}`}>
+                          {result.verification.headline}
+                        </h2>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#4b525b]">
+                          {result.verification.next_step_summary}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-mono-tabular shrink-0 text-[11px] text-[#6b727c]">
+                      {result.scan_id}
+                    </span>
+                  </div>
+
+                  {/* 2. Live 2-Stage Split Proof (Efficiency & Architecture SEEN, Not Sold) */}
+                  <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#e2dfd6] bg-[#ffffff] px-3.5 py-2.5 text-[11px] text-[#4b525b]">
+                    <span className="font-medium text-[#15181c]">
+                      1. Label read (
+                      <span className="font-mono-tabular">
+                        {result.mode_used === "live_vision"
+                          ? result.vision_cache_hit
+                            ? `cached · ${result.timings_ms.vision_ms}ms`
+                            : `${(result.timings_ms.vision_ms / 1000).toFixed(2)}s`
+                          : result.mode_used.replace("_", " ")}
+                      </span>
+                      )
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-[#6b727c]" strokeWidth={1.5} />
+                    <span className="font-medium text-[#15181c]">
+                      2. 5 NAFDAC deterministic rules (
+                      <span className="font-mono-tabular">{result.timings_ms.rules_ms}ms</span>)
+                    </span>
+                    {result.model_used && (
+                      <span className="font-mono-tabular ml-auto text-[#6b727c]">
+                        {result.model_used}
+                      </span>
+                    )}
+                  </div>
+
+                  {result.verification.verdict === "INCOMPLETE_PHOTO" && (
+                    <button
+                      type="button"
+                      onClick={() => backInputRef.current?.click()}
+                      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#1d4ed8] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1e40af]"
+                    >
+                      <ImagePlus className="h-4 w-4" strokeWidth={1.5} />
+                      Add back or side photo
+                    </button>
+                  )}
+
+                  {/* 3. Side-by-Side NAFDAC Greenbook Comparator (Visual Proof of Cloned vs Genuine) */}
+                  {gbComp && (
+                    <div
+                      className={`mt-4 rounded-xl border p-3.5 ${
+                        gbComp.match
+                          ? "border-[#a7f3d0] bg-[#ffffff]"
+                          : "border-[#fecdca] bg-[#ffffff]"
+                      }`}
+                    >
+                      <div className="mb-2.5 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#15181c]">
+                          Greenbook 3-way check ·{" "}
+                          <span className="font-mono-tabular">{gbComp.reg_no}</span>
+                        </span>
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                            gbComp.match
+                              ? "bg-[#ecfdf5] text-[#0f5d46]"
+                              : "bg-[#fef3f2] text-[#b42318]"
+                          }`}
+                        >
+                          {gbComp.match ? "Matched official record" : "Cloned number mismatch"}
+                        </span>
+                      </div>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <div className="rounded-lg border border-[#e2dfd6] bg-[#f6f5f0] p-2.5 text-xs">
+                          <p className="text-[11px] text-[#6b727c]">Printed on this pack</p>
+                          <p className="mt-1 font-medium text-[#15181c]">{gbComp.scanned_product}</p>
+                          <p className="mt-0.5 text-[11px] text-[#4b525b]">
+                            {gbComp.scanned_manufacturer}
+                          </p>
+                        </div>
+                        <div
+                          className={`rounded-lg border p-2.5 text-xs ${
+                            gbComp.match
+                              ? "border-[#a7f3d0] bg-[#ecfdf5]/50"
+                              : "border-[#fecdca] bg-[#fef3f2]/70"
+                          }`}
+                        >
+                          <p className="text-[11px] text-[#6b727c]">
+                            Official NAFDAC Greenbook owner
+                          </p>
+                          <p className="mt-1 font-medium text-[#15181c]">
+                            {gbComp.official_product}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#4b525b]">
+                            {gbComp.official_manufacturer}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4. What Was Read — With 1-Tap Inline Correction + Instant Rule Re-Check */}
+                  <div className="mt-4 rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3.5">
+                    <div className="mb-2.5 flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#15181c]">
+                        Read from packaging
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingRead((v) => !v)}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0f5d46] hover:text-[#0b4a37]"
+                      >
+                        <Pencil className="h-3 w-3" strokeWidth={1.5} />
+                        {editingRead ? "Cancel edit" : "Correct a misread digit"}
+                      </button>
+                    </div>
+
+                    {editingRead ? (
+                      <form onSubmit={handleInlineRecheck} className="space-y-2.5">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <input
+                            value={editProduct}
+                            onChange={(e) => setEditProduct(e.target.value)}
+                            placeholder="Product name"
+                            className="rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-2.5 py-1.5 text-xs text-[#15181c] outline-none focus:border-[#0f5d46] focus:bg-[#ffffff]"
+                          />
+                          <input
+                            value={editNrn}
+                            onChange={(e) => setEditNrn(e.target.value)}
+                            placeholder="NAFDAC reg no"
+                            className="font-mono-tabular rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-2.5 py-1.5 text-xs text-[#15181c] outline-none focus:border-[#0f5d46] focus:bg-[#ffffff]"
+                          />
+                          <input
+                            value={editBatch}
+                            onChange={(e) => setEditBatch(e.target.value)}
+                            placeholder="Batch no"
+                            className="font-mono-tabular rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-2.5 py-1.5 text-xs text-[#15181c] outline-none focus:border-[#0f5d46] focus:bg-[#ffffff]"
+                          />
+                          <input
+                            value={editExp}
+                            onChange={(e) => setEditExp(e.target.value)}
+                            placeholder="Expiry (e.g. AUG 2027)"
+                            className="font-mono-tabular rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-2.5 py-1.5 text-xs text-[#15181c] outline-none focus:border-[#0f5d46] focus:bg-[#ffffff]"
+                          />
+                          <input
+                            value={editMaker}
+                            onChange={(e) => setEditMaker(e.target.value)}
+                            placeholder="Manufacturer"
+                            className="sm:col-span-2 rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-2.5 py-1.5 text-xs text-[#15181c] outline-none focus:border-[#0f5d46] focus:bg-[#ffffff]"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="w-full rounded-lg bg-[#0f5d46] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0b4a37] disabled:opacity-50"
+                        >
+                          Re-check rules instantly (no extra AI call)
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
+                        <div className="col-span-2 sm:col-span-3">
+                          <span className="text-[11px] text-[#6b727c]">Medicine</span>
+                          <p className="font-medium text-[#15181c]">
+                            {result.extracted.product_name || "Unreadable"}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-[#6b727c]">NAFDAC reg no</span>
+                          <p className="font-mono-tabular font-medium text-[#15181c]">
+                            {result.extracted.nafdac_reg_no || "Not visible"}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-[#6b727c]">Batch no</span>
+                          <p className="font-mono-tabular font-medium text-[#15181c]">
+                            {result.extracted.batch_no || "Not visible"}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-[#6b727c]">Expiry</span>
+                          <p className="font-mono-tabular font-medium text-[#15181c]">
+                            {result.extracted.exp_date || "Unreadable"}
+                          </p>
+                        </div>
+                        <div className="col-span-2 sm:col-span-3 border-t border-[#efede6] pt-2">
+                          <span className="text-[11px] text-[#6b727c]">Stated manufacturer</span>
+                          <p className="text-[#15181c]">
+                            {result.extracted.stated_manufacturer || "Unreadable"}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 5. Plain-English Findings & 5-Layer Status Ledger */}
+                  <div className="mt-4 rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3.5">
+                    <p className="mb-2 text-xs font-medium text-[#15181c]">What we checked</p>
+                    <div className="divide-y divide-[#efede6]">
+                      {result.verification.layers_checked.map((layer) => {
+                        const st = layerStatusStyle(layer.status);
+                        return (
+                          <div
+                            key={layer.layer}
+                            className="flex items-center justify-between py-2 text-xs"
+                          >
+                            <span className="text-[#15181c]">{layer.label}</span>
+                            <span className={`inline-flex items-center gap-1.5 font-medium ${st.text}`}>
+                              <span className={`h-2 w-2 rounded-full ${st.dot}`} />
+                              {st.label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <ul className="mt-4 space-y-2">
+                    {result.verification.findings.map((f, idx) => (
+                      <li
+                        key={`${f.code}-${idx}`}
+                        className="rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3.5 text-xs"
+                      >
+                        <p className="font-medium text-[#15181c]">{f.title}</p>
+                        <p className="mt-1 leading-relaxed text-[#4b525b]">{f.detail}</p>
+                        {f.source_url && (
+                          <a
+                            href={f.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1.5 inline-block text-[11px] font-medium text-[#0f5d46] underline underline-offset-2 hover:text-[#0b4a37]"
+                          >
+                            Read official NAFDAC source
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* 6. Warm, Direct Action Handoffs */}
+                  <div className="mt-4 space-y-3 border-t border-[#e2dfd6] pt-4">
+                    {result.verification.next_actions.mas_sms_route && (
+                      <div className="rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3.5">
+                        <p className="text-xs font-semibold text-[#15181c]">
+                          Confirm this physical pack with MAS SMS (
+                          {result.verification.next_actions.mas_sms_route.vendor})
+                        </p>
+                        <p className="mt-1 text-xs text-[#4b525b]">
+                          {result.verification.next_actions.mas_sms_route.instruction}
+                        </p>
+                        {result.verification.next_actions.mas_sms_route.sms_uri ? (
+                          <a
+                            href={result.verification.next_actions.mas_sms_route.sms_uri}
+                            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#0f5d46] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0b4a37]"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            Open SMS to {result.verification.next_actions.mas_sms_route.shortcode}
+                          </a>
+                        ) : (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {result.verification.next_actions.mas_sms_route.all_providers.map(
+                              (p) => (
+                                <a
+                                  key={p.shortcode}
+                                  href={`sms:${p.shortcode}`}
+                                  className="font-mono-tabular rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-2.5 py-1.5 text-xs text-[#15181c] transition-colors hover:border-[#0f5d46]"
+                                >
+                                  {p.vendor} {p.shortcode}
+                                </a>
+                              )
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {result.verification.next_actions.nafdac_report_packet && (
+                      <div className="rounded-xl border border-[#fecdca] bg-[#ffffff] p-3.5">
+                        <p className="text-xs font-semibold text-[#912018]">
+                          Send this pack report to NAFDAC
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyReport(
+                                `${result.verification.next_actions.nafdac_report_packet!.subject}\n\n${result.verification.next_actions.nafdac_report_packet!.body}`
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#b42318] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#912018]"
+                          >
+                            <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            {copiedReport ? "Report copied" : "Copy pre-filled report"}
+                          </button>
+                          <a
+                            href={`mailto:${result.verification.next_actions.nafdac_report_packet.email_to}?subject=${encodeURIComponent(
+                              result.verification.next_actions.nafdac_report_packet.subject
+                            )}&body=${encodeURIComponent(
+                              result.verification.next_actions.nafdac_report_packet.body
+                            )}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-3 py-2 text-xs font-medium text-[#15181c] transition-colors hover:border-[#15181c]"
+                          >
+                            <Mail className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            Email sf.alert
+                          </a>
+                          <a
+                            href={`tel:${result.verification.next_actions.nafdac_report_packet.phone_complaints}`}
+                            className="font-mono-tabular inline-flex items-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-3 py-2 text-xs font-medium text-[#15181c] transition-colors hover:border-[#15181c]"
+                          >
+                            <Phone className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            {result.verification.next_actions.nafdac_report_packet.phone_complaints}
+                          </a>
+                          <a
+                            href={result.verification.next_actions.nafdac_report_packet.med_safety_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-3 py-2 text-xs font-medium text-[#15181c] transition-colors hover:border-[#15181c]"
+                          >
+                            Med Safety portal
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
+                    <p className="text-[11px] leading-relaxed text-[#6b727c]">
+                      <span className="font-medium text-[#4b525b]">
+                        Already took a dose and feel unwell?
+                      </span>{" "}
+                      {result.verification.next_actions.adr_sms_route.instruction}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Error Banner */}
+            {errorMsg && (
+              <div className="rounded-xl border border-[#fecdca] bg-[#fef3f2] px-4 py-3 text-xs text-[#912018]">
+                {errorMsg}
+              </div>
+            )}
+
             {/* Location + 2-Photo Inspection Desk */}
             <section className="rounded-2xl border border-[#e2dfd6] bg-[#ffffff] p-5">
-              {/* Location Row */}
               <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[#4b525b]">
@@ -656,7 +1031,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 </div>
               </div>
 
-              {/* Hidden File Inputs */}
               <input
                 ref={frontInputRef}
                 type="file"
@@ -674,16 +1048,14 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 onChange={(e) => handlePhotoPick("back", e)}
               />
 
-              {/* 2-Photo Specimen Bay */}
               <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#15181c]">Pack inspection photos</h2>
+                <h2 className="text-sm font-semibold text-[#15181c]">Snap front and back of pack</h2>
                 <span className="font-mono-tabular text-xs text-[#6b727c]">
                   {photoCount}/2 loaded
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                {/* Slot 1: Front */}
                 <div>
                   {frontPhoto ? (
                     <div className="relative overflow-hidden rounded-xl border border-[#d6d2c7] bg-[#f6f5f0]">
@@ -718,7 +1090,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   )}
                 </div>
 
-                {/* Slot 2: Back / Side */}
                 <div>
                   {backPhoto ? (
                     <div className="relative overflow-hidden rounded-xl border border-[#d6d2c7] bg-[#f6f5f0]">
@@ -763,16 +1134,16 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
-                    Reading label and verifying 5 NAFDAC layers
+                    Reading label and verifying 5 NAFDAC rules
                   </>
                 ) : (
                   <>
                     <ShieldCheck className="h-4 w-4" strokeWidth={1.5} />
                     {photoCount === 2
-                      ? "Verify both photos"
+                      ? "Check both photos"
                       : photoCount === 1
-                        ? "Verify photo"
-                        : "Select pack photo to verify"}
+                        ? "Check photo"
+                        : "Select a pack photo to check"}
                   </>
                 )}
               </button>
@@ -781,9 +1152,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               <div className="mt-6 border-t border-[#e2dfd6] pt-4">
                 <div className="mb-2.5 flex items-baseline justify-between gap-2">
                   <h3 className="text-xs font-medium text-[#15181c]">
-                    Official 2026 NAFDAC and Emzor pack photos
+                    Try real 2026 NAFDAC and Emzor pack photos
                   </h3>
-                  <span className="text-[11px] text-[#6b727c]">Loads into live Vision OCR</span>
+                  <span className="text-[11px] text-[#6b727c]">Runs live Vision OCR</span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {catalog.sample_photos.map((sample) => (
@@ -814,9 +1185,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               <div className="mt-5 border-t border-[#e2dfd6] pt-4">
                 <div className="mb-2.5 flex items-baseline justify-between gap-2">
                   <h3 className="text-xs font-medium text-[#15181c]">
-                    Instant rule-engine scenarios
+                    Instant rule-engine test cases
                   </h3>
-                  <span className="text-[11px] text-[#6b727c]">Offline-safe</span>
+                  <span className="text-[11px] text-[#6b727c]">Works offline</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {catalog.fixtures.map((f) => (
@@ -916,253 +1287,16 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       disabled={loading}
                       className="w-full rounded-lg border border-[#15181c] bg-[#15181c] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#2c3138] disabled:opacity-50"
                     >
-                      Run deterministic NAFDAC check
+                      Check against NAFDAC rules
                     </button>
                   </form>
                 )}
               </div>
             </section>
-
-            {/* Error Banner */}
-            {errorMsg && (
-              <div className="rounded-xl border border-[#fecdca] bg-[#fef3f2] px-4 py-3 text-xs text-[#912018]">
-                {errorMsg}
-              </div>
-            )}
-
-            {/* Clinical Triage Inspection Slip (Verdict Card) */}
-            {result && vStyle && (
-              <section className={`overflow-hidden rounded-2xl border ${vStyle.card}`}>
-                <div className={`h-1.5 w-full ${vStyle.stripe}`} />
-                <div className="p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <VerdictIcon
-                        className={`mt-0.5 h-5 w-5 shrink-0 ${vStyle.heading}`}
-                        strokeWidth={1.75}
-                      />
-                      <div>
-                        <span
-                          className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${vStyle.badge}`}
-                        >
-                          {vStyle.label}
-                        </span>
-                        <h2 className={`mt-2 text-base font-semibold leading-snug ${vStyle.heading}`}>
-                          {result.verification.headline}
-                        </h2>
-                        <p className="mt-1 text-xs leading-relaxed text-[#4b525b]">
-                          {result.verification.next_step_summary}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="font-mono-tabular shrink-0 text-[11px] text-[#6b727c]">
-                      {result.scan_id}
-                    </span>
-                  </div>
-
-                  {result.verification.verdict === "INCOMPLETE_PHOTO" && (
-                    <button
-                      type="button"
-                      onClick={() => backInputRef.current?.click()}
-                      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#1d4ed8] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1e40af]"
-                    >
-                      <ImagePlus className="h-4 w-4" strokeWidth={1.5} />
-                      Add back or side photo
-                    </button>
-                  )}
-
-                  {/* Signature Specimen Ledger */}
-                  <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3.5 text-xs sm:grid-cols-3">
-                    <div className="col-span-2 sm:col-span-3">
-                      <span className="text-[11px] text-[#6b727c]">Product</span>
-                      <p className="font-medium text-[#15181c]">
-                        {result.extracted.product_name || "Unreadable"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-[11px] text-[#6b727c]">NAFDAC reg no</span>
-                      <p className="font-mono-tabular font-medium text-[#15181c]">
-                        {result.extracted.nafdac_reg_no || "Not visible"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-[11px] text-[#6b727c]">Batch no</span>
-                      <p className="font-mono-tabular font-medium text-[#15181c]">
-                        {result.extracted.batch_no || "Not visible"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-[11px] text-[#6b727c]">Expiry</span>
-                      <p className="font-mono-tabular font-medium text-[#15181c]">
-                        {result.extracted.exp_date || "Unreadable"}
-                      </p>
-                    </div>
-                    <div className="col-span-2 sm:col-span-3 border-t border-[#efede6] pt-2">
-                      <span className="text-[11px] text-[#6b727c]">Stated manufacturer</span>
-                      <p className="text-[#15181c]">
-                        {result.extracted.stated_manufacturer || "Unreadable"}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 5-Layer Telemetry Table */}
-                  <div className="mt-4 rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3.5">
-                    <div className="mb-2 flex items-center justify-between text-[11px] text-[#6b727c]">
-                      <span className="font-medium text-[#15181c]">
-                        5-layer deterministic verification
-                      </span>
-                      <span className="font-mono-tabular">
-                        {result.model_used ? `${result.model_used} · ` : ""}
-                        vision {result.timings_ms.vision_ms}ms · rules {result.timings_ms.rules_ms}ms
-                      </span>
-                    </div>
-                    <div className="divide-y divide-[#efede6]">
-                      {result.verification.layers_checked.map((layer) => {
-                        const st = layerStatusStyle(layer.status);
-                        return (
-                          <div
-                            key={layer.layer}
-                            className="flex items-center justify-between py-2 text-xs"
-                          >
-                            <span className="text-[#15181c]">{layer.label}</span>
-                            <span className={`inline-flex items-center gap-1.5 font-medium ${st.text}`}>
-                              <span className={`h-2 w-2 rounded-full ${st.dot}`} />
-                              {st.label}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Findings */}
-                  <ul className="mt-4 space-y-2">
-                    {result.verification.findings.map((f, idx) => (
-                      <li
-                        key={`${f.code}-${idx}`}
-                        className="rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3 text-xs"
-                      >
-                        <div className="mb-1 flex items-center justify-between gap-2">
-                          <span className="font-mono-tabular text-[11px] font-medium text-[#15181c]">
-                            {f.code}
-                          </span>
-                          <span className="text-[11px] text-[#6b727c]">{f.severity}</span>
-                        </div>
-                        <p className="leading-relaxed text-[#4b525b]">{f.detail}</p>
-                        {f.source_url && (
-                          <a
-                            href={f.source_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-1.5 inline-block text-[11px] font-medium text-[#0f5d46] underline underline-offset-2 hover:text-[#0b4a37]"
-                          >
-                            Official NAFDAC notice
-                          </a>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-
-                  {/* Action Handoffs */}
-                  <div className="mt-4 space-y-3 border-t border-[#e2dfd6] pt-4">
-                    {result.verification.next_actions.mas_sms_route && (
-                      <div className="rounded-xl border border-[#e2dfd6] bg-[#ffffff] p-3.5">
-                        <p className="text-xs font-semibold text-[#15181c]">
-                          MAS scratch-PIN verification (
-                          {result.verification.next_actions.mas_sms_route.vendor})
-                        </p>
-                        <p className="mt-1 text-xs text-[#4b525b]">
-                          {result.verification.next_actions.mas_sms_route.instruction}
-                        </p>
-                        {result.verification.next_actions.mas_sms_route.sms_uri ? (
-                          <a
-                            href={result.verification.next_actions.mas_sms_route.sms_uri}
-                            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#0f5d46] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0b4a37]"
-                          >
-                            <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.5} />
-                            Open SMS to {result.verification.next_actions.mas_sms_route.shortcode}
-                          </a>
-                        ) : (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {result.verification.next_actions.mas_sms_route.all_providers.map(
-                              (p) => (
-                                <a
-                                  key={p.shortcode}
-                                  href={`sms:${p.shortcode}`}
-                                  className="font-mono-tabular rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-2.5 py-1.5 text-xs text-[#15181c] transition-colors hover:border-[#0f5d46]"
-                                >
-                                  {p.vendor} {p.shortcode}
-                                </a>
-                              )
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {result.verification.next_actions.nafdac_report_packet && (
-                      <div className="rounded-xl border border-[#fecdca] bg-[#ffffff] p-3.5">
-                        <p className="text-xs font-semibold text-[#912018]">
-                          Report suspected substandard or falsified pack to NAFDAC
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copyReport(
-                                `${result.verification.next_actions.nafdac_report_packet!.subject}\n\n${result.verification.next_actions.nafdac_report_packet!.body}`
-                              )
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#b42318] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#912018]"
-                          >
-                            <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
-                            {copiedReport ? "Report copied" : "Copy NAFDAC report"}
-                          </button>
-                          <a
-                            href={`mailto:${result.verification.next_actions.nafdac_report_packet.email_to}?subject=${encodeURIComponent(
-                              result.verification.next_actions.nafdac_report_packet.subject
-                            )}&body=${encodeURIComponent(
-                              result.verification.next_actions.nafdac_report_packet.body
-                            )}`}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-3 py-2 text-xs font-medium text-[#15181c] transition-colors hover:border-[#15181c]"
-                          >
-                            <Mail className="h-3.5 w-3.5" strokeWidth={1.5} />
-                            Email sf.alert
-                          </a>
-                          <a
-                            href={`tel:${result.verification.next_actions.nafdac_report_packet.phone_complaints}`}
-                            className="font-mono-tabular inline-flex items-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-3 py-2 text-xs font-medium text-[#15181c] transition-colors hover:border-[#15181c]"
-                          >
-                            <Phone className="h-3.5 w-3.5" strokeWidth={1.5} />
-                            {result.verification.next_actions.nafdac_report_packet.phone_complaints}
-                          </a>
-                          <a
-                            href={result.verification.next_actions.nafdac_report_packet.med_safety_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-3 py-2 text-xs font-medium text-[#15181c] transition-colors hover:border-[#15181c]"
-                          >
-                            Med Safety portal
-                          </a>
-                        </div>
-                      </div>
-                    )}
-
-                    <p className="text-[11px] leading-relaxed text-[#6b727c]">
-                      <span className="font-medium text-[#4b525b]">
-                        PRASCOR {result.verification.next_actions.adr_sms_route.shortcode}:
-                      </span>{" "}
-                      {result.verification.next_actions.adr_sms_route.instruction}
-                    </p>
-                  </div>
-                </div>
-              </section>
-            )}
           </div>
 
           {/* RIGHT COLUMN (5 cols): Live Kwara 48h Outbreak Radar & Pharmacy Intake Ledger */}
           <aside className="space-y-6 lg:col-span-5">
-            {/* Live Kwara 48h LGA Outbreak Radar */}
             <section className="rounded-2xl border border-[#e2dfd6] bg-[#ffffff] p-5">
               <div className="mb-4 flex items-start justify-between gap-2">
                 <div>
@@ -1173,7 +1307,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     </h2>
                   </div>
                   <p className="mt-1 text-xs text-[#4b525b]">
-                    Shared cross-device sightings keyed by LGA, batch, and product
+                    Shared cross-device sightings · 3 unique phones trigger an LGA alert
                   </p>
                 </div>
                 <button
@@ -1190,7 +1324,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 </button>
               </div>
 
-              {/* Compact Radar Stats */}
               <div className="mb-4 grid grid-cols-2 gap-2.5">
                 <div className="rounded-xl border border-[#e2dfd6] bg-[#f6f5f0] p-3">
                   <p className="text-[11px] text-[#6b727c]">Active LGA clusters</p>
@@ -1209,7 +1342,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               {!radarFeed || radarFeed.items.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[#d6d2c7] bg-[#f6f5f0] p-4 text-center text-xs text-[#6b727c]">
                   No flagged batches recorded in the last 48 hours. Run Radar Batch Test across 3
-                  phones to trigger a live cluster.
+                  phones to watch a live Kwara LGA cluster form.
                 </div>
               ) : (
                 <ul className="space-y-2.5">
@@ -1242,7 +1375,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                             className={`font-mono-tabular shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${
                               item.cluster_active
                                 ? "bg-[#b42318] text-white"
-                                : "bg-[#ffffff] text-[#15181c] border border-[#e2dfd6]"
+                                : "border border-[#e2dfd6] bg-[#ffffff] text-[#15181c]"
                             }`}
                           >
                             {item.unique_sightings_48h}/{item.threshold}
@@ -1269,7 +1402,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 <div>
                   <h2 className="text-sm font-semibold text-[#15181c]">Pharmacy intake ledger</h2>
                   <p className="mt-1 text-xs text-[#4b525b]">
-                    <span className="font-mono-tabular">{logs.length}</span> scans stored on this
+                    <span className="font-mono-tabular">{logs.length}</span> checks saved on this
                     device
                   </p>
                 </div>
@@ -1297,7 +1430,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
               {logs.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[#d6d2c7] bg-[#f6f5f0] p-4 text-center text-xs text-[#6b727c]">
-                  No scans logged yet. Verified checks appear here for CSV carton audit export.
+                  No scans logged yet. Checked packs appear here for CSV carton audit export.
                 </div>
               ) : (
                 <ul className="max-h-80 divide-y divide-[#efede6] overflow-y-auto">
@@ -1330,7 +1463,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               )}
             </section>
 
-            {/* Verified Dataset Footer */}
             <footer className="rounded-xl border border-[#e2dfd6] bg-[#efede6] p-4 text-[11px] leading-relaxed text-[#4b525b]">
               <p className="font-medium text-[#15181c]">Verified offline regulatory subset</p>
               <p className="font-mono-tabular mt-1">
@@ -1339,8 +1471,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 {catalog.counts.mas_vendors} MAS shortcodes
               </p>
               <p className="mt-1.5 text-[#6b727c]">
-                Komb verifies packaging disclosures and official NAFDAC notices. It never certifies
-                chemical authenticity from a photograph.
+                Komb checks packaging disclosures and NAFDAC notices. It never certifies chemical
+                authenticity from a photo.
               </p>
             </footer>
           </aside>
