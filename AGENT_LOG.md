@@ -1,0 +1,59 @@
+# AGENT_LOG.md — Komb Engineering & Agent Oversight Log
+
+**Project:** Komb — Fake Drug Pre-Purchase Screener & Shared LGA Outbreak Radar  
+**Track:** Build (Agentic AI & Local Models)  
+**Core Principle:** Strict separation of AI perception (multimodal OCR + regulatory alert parsing) from deterministic medical safety decisions, verified against real NAFDAC records.
+
+---
+
+## 1. Real Architectural Overrides & Bugs Caught During Audit
+
+### Override #1: Stripping All Verdict & Typo Authority from the LLM
+* **Initial Failure Mode:** Early draft let the LLM judge `spelling_anomalies`, which directly triggered a `HIGH RISK` verdict. Unfamiliar legitimate Nigerian/Indian pharma brand names (*Lumartem*, *Juhel*, *Swipha*, *Afrab-Chem*) risked false alarms.
+* **Human Engineering Fix:**
+  1. Restricted `lib/vision-extractor.ts` strictly to observable text + physical panel visibility (`nrn_panel_visible`, `manufacturer_panel_visible`, `is_small_blister_or_vial`).
+  2. Replaced LLM typo guessing with deterministic Levenshtein edit-distance matching against known mimicked brands from NAFDAC alerts (e.g., `Forxiga` catches `Forzigar` / `Foziga`).
+  3. Replaced arbitrary `0–100` risk scores with 3 clear action verdicts (`STOP_DO_NOT_TAKE`, `CAUTION_CHECK_FURTHER`, `NO_ALERT_VERIFY_MAS`) plus `INCOMPLETE_PHOTO` when a front-only shot hides the NRN panel.
+
+### Override #2: Fixing Cloned-NRN & Batch-Specific False Positives on Genuine Medicines
+* **Critical Bugs Caught:**
+  1. Alert `023/2026` listed `04-6433` under `fake_reg_numbers`, causing **genuine Vitabiotics Feroglobin B12 (`04-6433`)** to trigger `CRITICAL: DO NOT TAKE`.
+  2. Alert `024/2026` (*Augmentin 625mg* counterfeit Batch `AC3N`) matched on product + manufacturer (`GlaxoSmithKline`), which risked falsely flagging genuine non-`AC3N` Augmentin packs.
+* **Human Engineering Fix:**
+  1. Split alert schema into `fabricated_reg_numbers` (non-existent NRNs like `02-3457`) vs `cloned_reg_numbers` (stolen real NRNs like `04-6433`). Cloned NRNs only trigger the alert when the scanned pack mismatches the genuine Greenbook owner or matches the counterfeit batch.
+  2. Enforced batch-specific matching on genuine-brand alerts (`024/2026`), emitting an `INFO` batch reminder if the batch isn't readable instead of a false `STOP`.
+  3. Built the same Greenbook conflict check directly into Loop-1 (`scripts/ingest-alert.ts`).
+
+### Override #3: Fixing Corporate-Stopword Blacklist Collisions & Missing Marketers
+* **Critical Bug Caught:** Naive token overlap against `"Ocean Plus Pharma Ltd"` and `"ACME Healthcare Limited"` falsely blacklisted legitimate 3-word companies like **`Bliss Pharma Ltd`** and **`Fidson Healthcare Limited`** (`2/3 = 0.667 >= 0.65`). Also caught that `Ayrtons Saunders Ltd` (UK) was missing its actual NAFDAC-named Nigerian marketer **`Mofus Nig. Ltd`**.
+* **Human Engineering Fix:** Added corporate-stopword stripping (`ltd`, `pharma`, `healthcare`, `laboratories`, etc.) in `entityMatches()`, added `Mofus Nig. Ltd`, and locked down regression tests.
+
+### Override #4: Replacing Synthetic Greenbook NRNs & Fixing NRN Regex + Expiry Parser
+* **Critical Bugs Caught:**
+  1. 4 of 5 initial Greenbook rows used invented NRNs (`04-1122`, `A4-1234`, `04-3891`, `04-5019`), risking false `CLONED_GREENBOOK_REG_NO` errors on real packs.
+  2. `isValidNafdacSyntax()` rejected valid multi-digit prefixes like `A11-` (used on real *Emzor Paracetamol Dispersible `A11-0947`*).
+  3. `parseYearMonth()` silently skipped real Nigerian date prints (`AUG 2025`, `08/25`, `31/08/2025`, `2025.08`).
+* **Human Engineering Fix:** Replaced all synthetic entries with **22 real Greenbook NRNs verified from `nafdac.gov.ng`** (`04-0411`, `A11-0947`, `04-9927`, `04-3275`, `04-1928`, `04-2481`, `04-0723`, `04-0005`, etc.), expanded the NRN regex, downgraded unknown syntax from `STOP` to `CAUTION`, and hardened expiry parsing.
+
+### Override #5: Turning "Outbreak Radar" from Single-Browser `localStorage` into a Real Shared Deduplicated Store
+* **Critical Bug Caught:** Earlier prototype echoed browser `localStorage` back to `/api/scan`, meaning 1 user scanning a pack 3 times hallucinated a "community outbreak" while other users saw nothing, and matching on `regNo` alone poisoned genuine drugs.
+* **Human Engineering Fix:** Built `lib/radar-store.ts` backed by **Upstash Redis REST API** (48h TTL, zero drivers, Vercel-ready) with automatic local server fallback. Sightings are keyed by `(lga, batch_no, product)` and deduplicated via SHA-256 hashed anonymous `device_id`.
+
+### Override #6: 2-Photo Box Capture + Automatic Fallback Model
+* **Failure Mode:** Single front-of-box photos miss side/back NAFDAC numbers and factory addresses; free-tier rate limits (`429`) break single-model demos.
+* **Human Engineering Fix:** Upgraded capture to 1–2 photos (Front + Back/Side), added `INCOMPLETE_PHOTO` guidance, and wired `GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite` as an automatic retry behind `gemini-4-hydrogen`.
+
+---
+
+## 2. Live Verification & Build Log (Dec 18, 2026)
+
+### Entry 1 — Automated Engine & Shared Radar Verification (`npm run test:engine`)
+* **Command:** `npm run test:engine`
+* **Status:** Pending execution after `npm install` completes (will log exact output below).
+
+### Entry 2 — Loop-1 AI Alert Ingestion Agent (`npm run ingest:alert`)
+* **Command:** `npm run ingest:alert`
+* **Status:** Pending execution (will log exact output below).
+
+### Entry 3 — Typecheck, Production Build & API Smoke Suite (`npm run typecheck`, `npm run build`, `npm run test:api`)
+* **Status:** Pending execution (will log exact output below).
