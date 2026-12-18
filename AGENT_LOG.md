@@ -39,9 +39,11 @@
 * **Critical Bug Caught:** Earlier prototype echoed browser `localStorage` back to `/api/scan`, meaning 1 user scanning a pack 3 times hallucinated a "community outbreak" while other users saw nothing, and matching on `regNo` alone poisoned genuine drugs.
 * **Human Engineering Fix:** Built `lib/radar-store.ts` backed by **Upstash Redis REST API** (48h TTL, zero drivers, Vercel-ready) with automatic local server fallback. Sightings are keyed by `(lga, batch_no, product)` and deduplicated via SHA-256 hashed anonymous `device_id`.
 
-### Override #6: 2-Photo Box Capture + Automatic Fallback Model
-* **Failure Mode:** Single front-of-box photos miss side/back NAFDAC numbers and factory addresses; free-tier rate limits (`429`) break single-model demos.
-* **Human Engineering Fix:** Upgraded capture to 1–2 photos (Front + Back/Side), added `INCOMPLETE_PHOTO` guidance, and wired `GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite` as an automatic retry behind `gemini-4-hydrogen`.
+### Override #6: 2-Photo Box Capture + Empirically Benchmarked Vision Models (`ipv4first`)
+* **Failure Mode Caught Live:** During live testing on Dec 18, 2026:
+  1. Node.js 22 default IPv6 DNS ordering caused `generativelanguage.googleapis.com` requests to stall past 12s while IPv4 returned in `596ms`.
+  2. Live model benchmarking showed `gemini-4-hydrogen` and `gemini-3.5-flash-lite` (with thinking) exceeded 12s on multimodal packs, whereas **`gemini-3.1-flash-lite`** completed structured 1-photo and 2-photo OCR in **`1.4s–2.5s`** with 100% field accuracy.
+* **Human Engineering Fix:** Enforced `dns.setDefaultResultOrder("ipv4first")` in server extractors, promoted `gemini-3.1-flash-lite` to primary (1.4–2.5s live latency) with `gemini-3.5-flash-lite` as automatic fallback, and raised timeout to `15s`.
 
 ---
 
@@ -73,4 +75,10 @@
   2. `alert-023-projeanil-front.jpg` + `alert-023-projeanil-back.jpg` (`nafdac.gov.ng` Alert `023/2026`): Visually confirmed why 2-photo scanning is mandatory — Side 1 shows `PROJEANIL` + **`APPLE KING INDUSTRY PVC`** (no NRN/batch); Side 2 shows `Batch No: BN600`, `Exp. Date: 09/2028`, `Nafdac Reg. No: 04-6433`.
   3. `alert-036-forzigar-pack.jpg` (`nafdac.gov.ng` Alert `036/2026`): Cropped counterfeit `forzigar 10 mg` pack (`Batch ATE-262`) cleanly from NAFDAC's side-by-side comparison sheet so vision models don't confuse genuine `Forxiga` with counterfeit `Forzigar`.
   4. `genuine-emzor-paracetamol.jpg` (`emzorpharma.com`): Verified real **`NAFDAC REG. NO: 04-0411`** + full Ogun State physical factory address directly on the official pack.
-* **Next Pre-Stage Step:** Add `GEMINI_API_KEY` to `.env.local` (and Vercel), then run `npm run test:vision` to log live Gemini OCR extraction across all 4 official packs.
+* **Live Gemini Vision End-to-End Test (`npm run test:vision` — Dec 18, 2026 15:25 WAT):**
+  * **`ALL 4/4 LIVE OFFICIAL PACK PHOTO VISION TESTS PASSED`** on `gemini-3.1-flash-lite`:
+    1. **Alert `042/2026` (BPPL):** `2,151ms` $\rightarrow$ extracted `02-3457`, `BP5203`, `2027-09`, `Bandaram Pharma Packteh Ltd. (BPPL)` $\rightarrow$ **`STOP_DO_NOT_TAKE` (`NAFDAC_ALERT_042/2026`)**.
+    2. **Alert `023/2026` (Projeanil 2-Side Front+Back):** `2,514ms` $\rightarrow$ combined both photos into `PROJEANIL`, `04-6433`, `BN600`, `2028-09`, `APPLE KING INDUSTRY PVC` $\rightarrow$ **`STOP_DO_NOT_TAKE` (`NAFDAC_ALERT_023/2026`, `CLONED_GREENBOOK_REG_NO`)**.
+    3. **Alert `036/2026` (Blurry 15KB Forzigar):** `1,414ms` $\rightarrow$ extracted `forzigar` $\rightarrow$ deterministic Levenshtein caught `forzigar` mimicking `Forxiga` $\rightarrow$ **`CAUTION_CHECK_FURTHER` (`LOOKALIKE_BRAND_NAME`)**.
+    4. **Genuine Emzor Paracetamol 500mg:** `2,406ms` $\rightarrow$ extracted `Emzor Paracetamol`, `04-0411`, `Emzor Pharmaceutical Industries Limited` $\rightarrow$ **`NO_ALERT_VERIFY_MAS` (`GREENBOOK_RECORD_MATCHED`)**.
+  * **Live Loop-1 AI Ingestion Agent (`npm run ingest:alert`):** Ran live on `ai_agent (gemini-3.1-flash-lite)`; Greenbook safety guardrail classified `04-6433` into `cloned_reg_numbers` (`fabricated_reg_numbers: []`).

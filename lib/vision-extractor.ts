@@ -1,4 +1,11 @@
+import { setDefaultResultOrder } from "node:dns";
 import { GoogleGenAI } from "@google/genai";
+
+try {
+  setDefaultResultOrder("ipv4first");
+} catch {
+  // Ignore on runtimes that do not expose DNS ordering
+}
 import {
   EXTRACTION_JSON_SCHEMA,
   ExtractionSchema,
@@ -120,7 +127,7 @@ async function callVisionModel(
         },
         store: false,
       }),
-      12_000
+      15_000
     );
 
     rawText = readInteractionText(interaction);
@@ -179,7 +186,7 @@ export async function extractPackFromImages(
     );
   }
 
-  const primaryModel = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
+  const primaryModel = process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite";
   const fallbackModel =
     process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite";
   const ai = new GoogleGenAI({ apiKey });

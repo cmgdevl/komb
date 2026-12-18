@@ -1,6 +1,28 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { setDefaultResultOrder } from "node:dns";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { GoogleGenAI } from "@google/genai";
+
+try {
+  setDefaultResultOrder("ipv4first");
+} catch {
+  // ignore
+}
+
+// Auto-load .env.local when run via CLI
+const localEnvPath = resolve(process.cwd(), ".env.local");
+if (existsSync(localEnvPath)) {
+  for (const line of readFileSync(localEnvPath, "utf8").split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) continue;
+    const eq = t.indexOf("=");
+    if (eq > 0) {
+      const k = t.slice(0, eq).trim();
+      const v = t.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+      if (!process.env[k] && v) process.env[k] = v;
+    }
+  }
+}
 import { z } from "zod";
 import seedData from "../data/komb-seed-data.json";
 import { normalizeRegNo, productTokensOverlap } from "../lib/verification-engine";
@@ -74,13 +96,13 @@ async function extractWithGemini(rawText: string): Promise<{ data: IngestedAlert
   if (!apiKey) {
     throw new Error("NO_API_KEY");
   }
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite";
   const ai = new GoogleGenAI({ apiKey });
 
   const interaction = await ai.interactions.create({
     model,
     system_instruction:
-      "You are a NAFDAC regulatory alert normalizer. Extract exact structured facts from raw NAFDAC Public Alert notices into the JSON schema. Use ISO YYYY-MM-DD for date_issued when possible. Put any brand name being imitated by a misspelled counterfeit into mimicked_brands.",
+      "You are a NAFDAC regulatory alert normalizer. Extract exact structured facts from raw NAFDAC Public Alert notices into the JSON schema. Use ISO YYYY-MM-DD for date_issued when possible. Put a brand name in mimicked_brands ONLY when the counterfeit's brand name spelling visually imitates a genuine brand (e.g. Forzigar mimicking Forxiga); leave mimicked_brands empty when an alert is only about a cloned registration number.",
     input: `Normalize this NAFDAC Public Alert notice into JSON:\n\n${rawText.slice(0, 12000)}`,
     generation_config: {
       thinking_level: "low",

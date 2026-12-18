@@ -40,7 +40,7 @@
 ### 2:00 – 2:40 | Engineering Honesty & Two-Loop AI Agents (Building with AI Agents — 25%)
 * Show `AGENT_LOG.md` (or mention the 3 real bugs caught during your audit):
   1. **Loop 1 (`scripts/ingest-alert.ts`):** AI normalizes raw NAFDAC alert notices and **deterministically cross-checks Greenbook** to separate *fabricated* NRNs (`02-3457`) from *cloned* NRNs (`04-6433`) before any dataset update.
-  2. **Loop 2 (`/api/scan`):** Gemini Vision (`gemini-4-hydrogen` with automatic `gemini-3.5-flash-lite` fallback) only transcribes visible text & panel visibility — **zero safety verdict authority**.
+  2. **Loop 2 (`/api/scan`):** Gemini Vision (`gemini-3.1-flash-lite` ~2s live OCR with automatic `gemini-3.5-flash-lite` fallback) only transcribes visible text & panel visibility — **zero safety verdict authority**.
   3. **Real overrides we caught:** Fixing genuine Feroglobin B12 false alerts, fixing corporate-suffix blacklist collisions (*Bliss Pharma Ltd* vs *Ocean Plus Pharma Ltd*), fixing `A11-` Greenbook prefixes (*Emzor Dispersible `A11-0947`*), and replacing synthetic demo NRNs with 22 verified real NAFDAC Greenbook records.
 
 ### 2:40 – 3:00 | Close & 90-Day Kwara Rollout (Presentation — 15%)

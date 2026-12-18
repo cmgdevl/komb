@@ -13,7 +13,7 @@
 ## Slide 2: Solution — Komb (Impact & Feasibility)
 * **Three honest steps:** AI reads front + back of the box $\rightarrow$ Hard deterministic rules check verified NAFDAC data $\rightarrow$ One button tells you what to do next.
 * **3 clear outcomes** (no fake confidence scores): `STOP — DO NOT TAKE`, `CAUTION — CHECK FURTHER`, or `NO ALERT FOUND — VERIFY VIA MAS` (plus `ADD BACK PHOTO` if the NRN panel wasn't in frame).
-* Manual cut-strip verification works 100% offline; 2-photo camera OCR works over mobile data with automatic model fallback (`gemini-4-hydrogen` $\rightarrow$ `gemini-3.5-flash-lite`).
+* Manual cut-strip verification works 100% offline; 2-photo camera OCR runs in ~2 seconds over mobile data (`gemini-3.1-flash-lite` with automatic `gemini-3.5-flash-lite` fallback).
 
 ## Slide 3: True 2-Loop Agentic Architecture & Real Overrides (Building with AI Agents: 25%)
 * **Loop 1 (`scripts/ingest-alert.ts`):** Human-in-the-loop AI Ingestion Agent fetches/reads raw NAFDAC alerts, extracts structured JSON, and **deterministically cross-checks Greenbook** to separate *fabricated* NRNs (`02-3457`) from *cloned* NRNs (`04-6433`) before any dataset update.

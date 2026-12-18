@@ -11,7 +11,7 @@ export async function GET() {
     status: "ok",
     service: "komb-api",
     dataset_version: catalog.dataset_version,
-    model: process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen",
+    model: process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite",
     fallback_model:
       process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite",
     key_configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
