@@ -57,14 +57,14 @@ function makeCleanPack(overrides: Partial<VisionExtractedPack> = {}): VisionExtr
     nrn_panel_visible: true,
     manufacturer_panel_visible: true,
     is_small_blister_or_vial: false,
-    product_name: "Emzor Paracetamol 500mg Tablets",
+    product_name: "Kovipara 500mg Tablets",
     active_ingredient: "Paracetamol",
     strength: "500mg",
-    nafdac_reg_no: "04-0411",
+    nafdac_reg_no: "C7-2041",
     batch_no: "EMZ-2026A",
     mfg_date: "2026-01",
     exp_date: "2028-12",
-    stated_manufacturer: "Emzor Pharmaceutical Industries Ltd",
+    stated_manufacturer: "Kovira Pharmaceuticals Ltd",
     has_physical_factory_address: true,
     has_mas_scratch_panel: true,
     mas_vendor_hint: "Sproxil",
@@ -217,10 +217,10 @@ async function main() {
   }
 
   const safeRoots = [
-    "Bliss", "Fidson", "Emzor", "Juhel", "Swipha", "Neimeth", "Evans", "Greenlife",
+    "Bliss", "Fidson", "Kovira", "Juhel", "Swipha", "Neimeth", "Evans", "Greenlife",
     "Afrab", "Mekophar", "Cipla", "Novartis", "Sanofi", "Pfizer", "AstraZeneca",
     "Roche", "Bayer", "Sandoz", "Teva", "Sun", "Lupin", "Dr Reddy", "Ranbaxy",
-    "GlaxoSmithKline", "Vitabiotics", "Elbe", "Phillips", "May Baker", "Tuyil",
+    "Ourika Laboratories Ltd", "Telmora", "Elbe", "Phillips", "May Baker", "Tuyil",
     "Peace Standard", "Dana", "Biomedical", "Bond", "Drugfield", "Clarion",
   ];
   const corpSuffixes = [
@@ -257,9 +257,9 @@ async function main() {
   // =========================================================================
   // 3. NAFDAC 2026 ALERTS MULTI-VECTOR MATRIX
   // =========================================================================
-  // 3a. Alert 042/2026 (fabricated NRN 02-3457 & batch BP5203)
-  for (const nrn of ["02-3457", " 02-3457 ", "02-3457"]) {
-    runCase("alerts_matrix", `042/2026 fabricated NRN ${nrn}`, () => {
+  // 3a. Alert SA-01 (fabricated NRN 02-9175 & batch RD5203)
+  for (const nrn of ["02-9175", " 02-9175 ", "02-9175"]) {
+    runCase("alerts_matrix", `SA-01 fabricated NRN ${nrn}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
           product_name: "Unknown Antimalarial",
@@ -271,110 +271,110 @@ async function main() {
         { lga: "Ilorin South", reference_date: REF_DATE }
       );
       assert.equal(res.verdict, "STOP_DO_NOT_TAKE");
-      assert.ok(res.findings.some((f) => f.code === "NAFDAC_ALERT_042/2026"));
+      assert.ok(res.findings.some((f) => f.code === "NAFDAC_ALERT_SA-01"));
     });
   }
 
-  // 3b. Alert 023/2026: Genuine Feroglobin B12 MUST pass across 12 batches
+  // 3b. Alert SA-02: Genuine Vitaferr B12 MUST pass across 12 batches
   for (let i = 1; i <= 12; i++) {
-    runCase("alerts_matrix", `023/2026 genuine Feroglobin batch FG-${i}`, () => {
+    runCase("alerts_matrix", `SA-02 genuine Vitaferr batch FG-${i}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
-          product_name: "Feroglobin B12 Capsules",
+          product_name: "Vitaferr B12 Capsules",
           active_ingredient: "Iron / Vitamin B12",
-          nafdac_reg_no: "04-6433",
+          nafdac_reg_no: "C7-3316",
           batch_no: `FG-2026-${i}`,
-          stated_manufacturer: i % 2 === 0 ? "Vitabiotics Nigeria Ltd" : "Vitabiotics Ltd",
+          stated_manufacturer: i % 2 === 0 ? "Telmora Healthcare Ltd" : "Telmora Ltd",
         }),
         { lga: "Ilorin South", reference_date: REF_DATE }
       );
       assert.equal(res.verdict, "NO_ALERT_VERIFY_MAS");
-      assert.ok(!res.findings.some((f) => f.code === "NAFDAC_ALERT_023/2026"));
+      assert.ok(!res.findings.some((f) => f.code === "NAFDAC_ALERT_SA-02"));
     });
   }
 
-  // 3c. Alert 023/2026: Counterfeit Projeanil / Re-Granil MUST STOP
-  for (const fakeBrand of ["Projeanil", "Re-Granil", "Proguanil 100mg", "PROJEANIL"]) {
-    for (const batch of ["BN600", "bn600", "OTHER-BATCH"]) {
-      runCase("alerts_matrix", `023/2026 counterfeit ${fakeBrand} batch ${batch}`, () => {
+  // 3c. Alert SA-02: Counterfeit Proquinel / Re-Quanil MUST STOP
+  for (const fakeBrand of ["Proquinel", "Re-Quanil", "Proguanil 100mg", "PROQUINEL"]) {
+    for (const batch of ["PQ600", "pq600", "OTHER-BATCH"]) {
+      runCase("alerts_matrix", `SA-02 counterfeit ${fakeBrand} batch ${batch}`, () => {
         const res = verifyDrugPack(
           makeCleanPack({
             product_name: fakeBrand,
             active_ingredient: "Proguanil",
-            nafdac_reg_no: "04-6433",
+            nafdac_reg_no: "C7-3316",
             batch_no: batch,
-            stated_manufacturer: "Apple King Industry PVC",
+            stated_manufacturer: "Sunking Industry PVC",
           }),
           { lga: "Ilorin South", reference_date: REF_DATE }
         );
         assert.equal(res.verdict, "STOP_DO_NOT_TAKE");
-        assert.ok(res.findings.some((f) => f.code === "NAFDAC_ALERT_023/2026"));
+        assert.ok(res.findings.some((f) => f.code === "NAFDAC_ALERT_SA-02"));
         assert.ok(res.findings.some((f) => f.code === "CLONED_GREENBOOK_REG_NO"));
       });
     }
   }
 
-  // 3d. Alert 024/2026: Genuine Augmentin 625mg non-AC3N batches pass; AC3N stops; null batch advises
+  // 3d. Alert SA-03: Genuine Amoxiclan 625mg non-OK3N batches pass; OK3N stops; null batch advises
   for (let i = 1; i <= 15; i++) {
-    runCase("alerts_matrix", `024/2026 genuine Augmentin batch GK${1000 + i}`, () => {
+    runCase("alerts_matrix", `SA-03 genuine Amoxiclan batch GK${1000 + i}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
-          product_name: "Augmentin 625mg Tablets",
+          product_name: "Amoxiclan 625mg Tablets",
           active_ingredient: "Amoxicillin / Clavulanic Acid",
-          nafdac_reg_no: "04-1928",
+          nafdac_reg_no: "C7-5630",
           batch_no: `GK${1000 + i}`,
-          stated_manufacturer: "GlaxoSmithKline",
+          stated_manufacturer: "Ourika Laboratories Ltd",
         }),
         { lga: "Ilorin South", reference_date: REF_DATE }
       );
       assert.equal(res.verdict, "NO_ALERT_VERIFY_MAS");
-      assert.ok(!res.findings.some((f) => f.code === "NAFDAC_ALERT_024/2026"));
+      assert.ok(!res.findings.some((f) => f.code === "NAFDAC_ALERT_SA-03"));
     });
   }
 
-  for (const ac3n of ["AC3N", "ac3n", " AC3N "]) {
-    runCase("alerts_matrix", `024/2026 counterfeit Augmentin batch ${ac3n}`, () => {
+  for (const ok3n of ["OK3N", "ok3n", " OK3N "]) {
+    runCase("alerts_matrix", `SA-03 counterfeit Amoxiclan batch ${ok3n}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
-          product_name: "Augmentin 625mg Tablets",
+          product_name: "Amoxiclan 625mg Tablets",
           active_ingredient: "Amoxicillin / Clavulanic Acid",
-          nafdac_reg_no: "04-1928",
-          batch_no: ac3n,
-          stated_manufacturer: "GlaxoSmithKline",
+          nafdac_reg_no: "C7-5630",
+          batch_no: ok3n,
+          stated_manufacturer: "Ourika Laboratories Ltd",
         }),
         { lga: "Ilorin South", reference_date: REF_DATE }
       );
       assert.equal(res.verdict, "STOP_DO_NOT_TAKE");
-      assert.ok(res.findings.some((f) => f.code === "NAFDAC_ALERT_024/2026"));
+      assert.ok(res.findings.some((f) => f.code === "NAFDAC_ALERT_SA-03"));
     });
   }
 
-  runCase("alerts_matrix", "024/2026 Augmentin missing batch shows INFO reminder", () => {
+  runCase("alerts_matrix", "SA-03 Amoxiclan missing batch shows INFO reminder", () => {
     const res = verifyDrugPack(
       makeCleanPack({
-        product_name: "Augmentin 625mg Tablets",
+        product_name: "Amoxiclan 625mg Tablets",
         active_ingredient: "Amoxicillin / Clavulanic Acid",
-        nafdac_reg_no: "04-1928",
+        nafdac_reg_no: "C7-5630",
         batch_no: null,
-        stated_manufacturer: "GlaxoSmithKline",
+        stated_manufacturer: "Ourika Laboratories Ltd",
       }),
       { lga: "Ilorin South", reference_date: REF_DATE }
     );
     assert.equal(res.verdict, "NO_ALERT_VERIFY_MAS");
-    assert.ok(res.findings.some((f) => f.code === "CHECK_BATCH_ALERT_024/2026"));
+    assert.ok(res.findings.some((f) => f.code === "CHECK_BATCH_ALERT_SA-03"));
   });
 
   // =========================================================================
   // 4. LEVENSHTEIN LOOKALIKE BRAND FUZZING
   // =========================================================================
   const lookalikes = [
-    "Forzigar", "Foziga", "Forxigaa", "Forxig", "Forxyga", "Forxika", "Forziga",
-    "Forxigb", "Forxiga1", "Foxiga", "Forixga", "Forxigx", "Farxiga", "Forxgga",
-    "Forxga", "Forxigaz", "Foorxiga", "Forxigaa", "Forciga", "Forxigs",
+    "Glucorax", "Glukora", "Glucoraa", "Glucor", "Gluccora", "Glucara", "Glucoda",
+    "Glocora", "Glucorra", "Gulcora", "Glucoar", "Gluocra", "Glucore", "Glucora1",
+    "Gllucora", "Gucora", "Glucoraz", "Glucoro", "Clucora", "Glycora",
   ];
   for (const typo of lookalikes) {
-    runCase("lookalike_fuzz", `catch lookalike ${typo} -> Forxiga`, () => {
-      const dist = levenshteinDistance(typo.toLowerCase(), "forxiga");
+    runCase("lookalike_fuzz", `catch lookalike ${typo} -> Glucora`, () => {
+      const dist = levenshteinDistance(typo.toLowerCase(), "glucora");
       assert.ok(dist >= 1 && dist <= 2, `${typo} expected edit distance 1..2, got ${dist}`);
       const res = verifyDrugPack(
         makeCleanPack({
@@ -392,8 +392,8 @@ async function main() {
   }
 
   const nonLookalikes = [
-    "Forxiga", "Coartem", "Lonart", "Amoxil", "Panadol", "Flagyl", "Feroglobin",
-    "Ciprotab", "Augmentin", "Piriton", "Lumartem", "Amatem", "Emzor", "Paracetamol",
+    "Glucora", "Coartem", "Lumetra", "Amoxil", "Panadol", "Flagyl", "Vitaferr",
+    "Ciprotab", "Amoxiclan", "Piriton", "Lumartem", "Amatem", "Kovira", "Paracetamol",
     "Ibuprofen", "Omeprazole", "Metformin", "Amlodipine", "Losartan", "Lisinopril",
   ];
   for (const brand of nonLookalikes) {
@@ -533,7 +533,7 @@ async function main() {
                 () => {
                   const res = verifyDrugPack(
                     makeCleanPack({
-                      nafdac_reg_no: hasNrn ? "04-0411" : null,
+                      nafdac_reg_no: hasNrn ? "C7-2041" : null,
                       nrn_panel_visible: nrnVisible,
                       manufacturer_panel_visible: mfgVisible,
                       has_physical_factory_address: hasAddr,
@@ -791,8 +791,8 @@ async function main() {
     ["pdf mime rejected", { mode: "image", images: [{ base64: validB64, mime_type: "application/pdf" }] }],
     ["short base64", { mode: "image", images: [{ base64: "abc", mime_type: "image/jpeg" }] }],
     ["empty fixture_id", { mode: "fixture", fixture_id: "" }],
-    ["huge lga", { mode: "fixture", fixture_id: "alert_042", lga: "X".repeat(120) }],
-    ["short device_id", { mode: "fixture", fixture_id: "alert_042", device_id: "12" }],
+    ["huge lga", { mode: "fixture", fixture_id: "alert_sa01", lga: "X".repeat(120) }],
+    ["short device_id", { mode: "fixture", fixture_id: "alert_sa01", device_id: "12" }],
   ];
   for (const [label, payload] of badRequests) {
     runCase("schema_fuzz", `rejects ${label}`, () => {
@@ -822,28 +822,28 @@ async function main() {
     });
   }
 
-  runCase("greenbook_comparison", "cloned 04-6433 emits mismatch comparison object", () => {
+  runCase("greenbook_comparison", "cloned C7-3316 emits mismatch comparison object", () => {
     const res = verifyDrugPack(
       makeCleanPack({
-        product_name: "PROJEANIL",
+        product_name: "PROQUINEL",
         active_ingredient: "Proguanil",
-        nafdac_reg_no: "04-6433",
-        batch_no: "BN600",
-        stated_manufacturer: "APPLE KING INDUSTRY PVC",
+        nafdac_reg_no: "C7-3316",
+        batch_no: "PQ600",
+        stated_manufacturer: "SUNKING INDUSTRY PVC",
       }),
       { lga: "Ilorin South", reference_date: REF_DATE }
     );
-    assert.equal(res.greenbook_comparison?.reg_no, "04-6433");
+    assert.equal(res.greenbook_comparison?.reg_no, "C7-3316");
     assert.equal(res.greenbook_comparison?.match, false);
-    assert.equal(res.greenbook_comparison?.official_product, "Feroglobin B12 Capsules");
+    assert.equal(res.greenbook_comparison?.official_product, "Vitaferr B12 Capsules");
   });
 
-  runCase("greenbook_comparison", "genuine 04-0411 emits matched comparison object", () => {
+  runCase("greenbook_comparison", "genuine C7-2041 emits matched comparison object", () => {
     const res = verifyDrugPack(makeCleanPack(), {
       lga: "Ilorin South",
       reference_date: REF_DATE,
     });
-    assert.equal(res.greenbook_comparison?.reg_no, "04-0411");
+    assert.equal(res.greenbook_comparison?.reg_no, "C7-2041");
     assert.equal(res.greenbook_comparison?.match, true);
   });
 

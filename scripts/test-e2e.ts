@@ -229,7 +229,7 @@ async function main() {
     });
 
     // ---------- Browser: first load ----------
-    await step("Page loads with no console errors, shows Online, empty ledger and radar", async () => {
+    await step("Page loads with no console errors, shows Online, the sample-data notice, empty ledger and radar", async () => {
       const context = await browser.newContext();
       const page = await context.newPage();
       const errors: string[] = [];
@@ -237,6 +237,8 @@ async function main() {
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(base, { waitUntil: "networkidle" });
       expect((await page.getByTestId("online-status").innerText()).trim() === "Online", "online badge");
+      const notice = await page.getByTestId("sample-data-notice").innerText();
+      expect(notice.startsWith("Sample data.") && notice.includes("fictional"), `sample notice: ${notice}`);
       expect((await ledgerCount(page)) === 0, "ledger not empty");
       expect((await page.getByTestId("radar-active-clusters").innerText()).trim() === "0", "radar not empty");
       expect(errors.length === 0, `console errors:\n${errors.join("\n")}`);
@@ -259,43 +261,45 @@ async function main() {
     // ---------- Browser: rule-engine scenarios through the UI ----------
     const { context: mainCtx, page } = await newPage(browser, base);
 
-    await step("Alert 042/2026 pack: STOP, cites the NAFDAC alert page", async () => {
-      const v = await scan(page, () => page.getByTestId("fixture-alert_042").click());
+    await step("Sample alert SA-01 pack: STOP, links the real NAFDAC alert it copies", async () => {
+      const v = await scan(page, () => page.getByTestId("fixture-alert_sa01").click());
       expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}${readOf(page)}`);
-      expect(v.codes.includes("NAFDAC_ALERT_042/2026"), `findings ${v.codes}`);
-      const href = await page
-        .locator('[data-testid="finding"][data-code="NAFDAC_ALERT_042/2026"] a')
-        .getAttribute("href");
-      expect(href === alertUrl("042/2026"), `source link ${href}`);
+      expect(v.codes.includes("NAFDAC_ALERT_SA-01"), `findings ${v.codes}`);
+      const link = page.locator('[data-testid="finding"][data-code="NAFDAC_ALERT_SA-01"] a');
+      const href = await link.getAttribute("href");
+      expect(href === alertUrl("SA-01"), `source link ${href}`);
+      const linkText = (await link.innerText()).trim();
+      expect(linkText === "Real NAFDAC alert this sample copies", `link text ${linkText}`);
+      expect(v.headline.includes("safety alert") && !v.headline.includes("NAFDAC"), `headline ${v.headline}`);
     });
 
-    await step("Projeanil on cloned 04-6433: STOP, comparator names Feroglobin B12 by Vitabiotics", async () => {
-      const v = await scan(page, () => page.getByTestId("fixture-cloned_04_6433").click());
+    await step("Proquinel on cloned C7-3316: STOP, comparator names Vitaferr B12 by Telmora", async () => {
+      const v = await scan(page, () => page.getByTestId("fixture-cloned_c7_3316").click());
       expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}${readOf(page)}`);
-      expect(v.codes.includes("NAFDAC_ALERT_023/2026"), `findings ${v.codes}`);
+      expect(v.codes.includes("NAFDAC_ALERT_SA-02"), `findings ${v.codes}`);
       expect(v.codes.includes("CLONED_GREENBOOK_REG_NO"), `findings ${v.codes}`);
       const cmp = page.getByTestId("greenbook-comparison");
       expect((await cmp.getAttribute("data-match")) === "false", "comparator says match");
       const text = await cmp.innerText();
-      expect(text.includes("Feroglobin B12 Capsules") && text.includes("Vitabiotics Nigeria Ltd"), text);
+      expect(text.includes("Vitaferr B12 Capsules") && text.includes("Telmora Healthcare Ltd"), text);
     });
 
-    await step("Genuine Feroglobin B12 (true owner of 04-6433): no alert, Greenbook match", async () => {
-      const v = await scan(page, () => page.getByTestId("fixture-genuine_feroglobin").click());
+    await step("Genuine Vitaferr B12 (true owner of C7-3316): no alert, sample registry match", async () => {
+      const v = await scan(page, () => page.getByTestId("fixture-genuine_vitaferr").click());
       expect(v.verdict === "NO_ALERT_VERIFY_MAS", `verdict ${v.verdict}${readOf(page)}`);
-      expect(!v.codes.includes("NAFDAC_ALERT_023/2026"), "genuine owner hit alert 023");
+      expect(!v.codes.includes("NAFDAC_ALERT_SA-02"), "genuine owner hit alert SA-02");
       expect((await page.getByTestId("greenbook-comparison").getAttribute("data-match")) === "true", "no match");
     });
 
-    await step("Genuine Lonart DS with Sproxil MAS: no alert, SMS link goes to 38353", async () => {
-      const v = await scan(page, () => page.getByTestId("fixture-clean_lonart_mas").click());
+    await step("Genuine Lumetra DS with Sproxil MAS: no alert, SMS link goes to 38353", async () => {
+      const v = await scan(page, () => page.getByTestId("fixture-clean_lumetra_mas").click());
       expect(v.verdict === "NO_ALERT_VERIFY_MAS", `verdict ${v.verdict}${readOf(page)}`);
       expect((await page.locator('a[href="sms:38353"]').count()) === 1, "no sms:38353 link");
     });
 
-    await step("Inline correction: changing Lonart's NRN to 04-6433 re-checks to a cloned-number STOP", async () => {
+    await step("Inline correction: changing Lumetra's NRN to C7-3316 re-checks to a cloned-number STOP", async () => {
       await page.getByRole("button", { name: "Correct a misread digit" }).first().click();
-      await page.getByPlaceholder("NAFDAC reg no", { exact: true }).fill("04-6433");
+      await page.getByPlaceholder("NAFDAC reg no", { exact: true }).fill("C7-3316");
       const v = await scan(page, () =>
         page.getByRole("button", { name: "Re-check rules instantly (no extra AI call)" }).click()
       );
@@ -304,38 +308,38 @@ async function main() {
       expect(v.mode === "manual", `mode ${v.mode}`);
     });
 
-    await step("Manual entry: genuine Augmentin 04-1928 passes; batch AC3N hits Alert 024/2026", async () => {
+    await step("Manual entry: genuine Amoxiclan C7-5630 passes; batch OK3N hits Alert SA-03", async () => {
       await page.getByRole("button", { name: /Enter pack details manually/ }).click();
-      await page.getByPlaceholder("Product name", { exact: true }).fill("Augmentin 625mg Tablets");
-      await page.getByPlaceholder("NAFDAC reg no (e.g. 04-0411)").fill("04-1928");
-      await page.getByPlaceholder("Manufacturer or marketer").fill("GlaxoSmithKline");
-      await page.getByPlaceholder("Batch no (e.g. BN600)").fill("GK9921");
+      await page.getByPlaceholder("Product name", { exact: true }).fill("Amoxiclan 625mg Tablets");
+      await page.getByPlaceholder("NAFDAC reg no (e.g. C7-2041)").fill("C7-5630");
+      await page.getByPlaceholder("Manufacturer or marketer").fill("Ourika Laboratories Ltd");
+      await page.getByPlaceholder("Batch no (e.g. PQ600)").fill("GK9921");
       const ok = await scan(page, () => page.getByRole("button", { name: "Check against NAFDAC rules" }).click());
       expect(ok.verdict === "NO_ALERT_VERIFY_MAS", `genuine batch verdict ${ok.verdict}`);
-      expect(!ok.codes.some((c) => c.includes("024/2026")), `genuine batch findings ${ok.codes}`);
+      expect(!ok.codes.some((c) => c.includes("SA-03")), `genuine batch findings ${ok.codes}`);
 
-      await page.getByPlaceholder("Batch no (e.g. BN600)").fill("AC3N");
+      await page.getByPlaceholder("Batch no (e.g. PQ600)").fill("OK3N");
       const bad = await scan(page, () => page.getByRole("button", { name: "Check against NAFDAC rules" }).click());
-      expect(bad.verdict === "STOP_DO_NOT_TAKE", `AC3N verdict ${bad.verdict}`);
-      expect(bad.codes.includes("NAFDAC_ALERT_024/2026"), `AC3N findings ${bad.codes}`);
+      expect(bad.verdict === "STOP_DO_NOT_TAKE", `OK3N verdict ${bad.verdict}`);
+      expect(bad.codes.includes("NAFDAC_ALERT_SA-03"), `OK3N findings ${bad.codes}`);
     });
 
-    await step("Manual entry: fabricated NRN 02-3457 hits Alert 042/2026", async () => {
-      await page.getByPlaceholder("Product name", { exact: true }).fill("BPPL Artemether/Lumefantrine");
-      await page.getByPlaceholder("NAFDAC reg no (e.g. 04-0411)").fill("02-3457");
+    await step("Manual entry: fabricated NRN 02-9175 hits Alert SA-01", async () => {
+      await page.getByPlaceholder("Product name", { exact: true }).fill("Rendamal Artemether/Lumefantrine");
+      await page.getByPlaceholder("NAFDAC reg no (e.g. C7-2041)").fill("02-9175");
       await page.getByPlaceholder("Manufacturer or marketer").fill("");
-      await page.getByPlaceholder("Batch no (e.g. BN600)").fill("");
+      await page.getByPlaceholder("Batch no (e.g. PQ600)").fill("");
       const v = await scan(page, () => page.getByRole("button", { name: "Check against NAFDAC rules" }).click());
       expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}${readOf(page)}`);
-      expect(v.codes.includes("NAFDAC_ALERT_042/2026"), `findings ${v.codes}`);
+      expect(v.codes.includes("NAFDAC_ALERT_SA-01"), `findings ${v.codes}`);
     });
     await mainCtx.close();
 
     // ---------- Browser: ledger persistence ----------
     await step("Saved-checks ledger counts scans, survives reload, and clears", async () => {
       const { context, page: p } = await newPage(browser, base);
-      await scan(p, () => p.getByTestId("fixture-alert_042").click());
-      await scan(p, () => p.getByTestId("fixture-genuine_feroglobin").click());
+      await scan(p, () => p.getByTestId("fixture-alert_sa01").click());
+      await scan(p, () => p.getByTestId("fixture-genuine_vitaferr").click());
       expect((await ledgerCount(p)) === 2, `count ${await ledgerCount(p)}`);
       await p.reload({ waitUntil: "networkidle" });
       expect((await ledgerCount(p)) === 2, `after reload ${await ledgerCount(p)}`);
@@ -383,17 +387,17 @@ async function main() {
       await context.setOffline(true);
       await p.getByText("Offline manual mode").waitFor({ timeout: 5_000 });
       expect(await p.getByRole("button", { name: /Front panel/ }).isDisabled(), "camera button enabled offline");
-      const v = await scan(p, () => p.getByTestId("fixture-alert_042").click());
+      const v = await scan(p, () => p.getByTestId("fixture-alert_sa01").click());
       expect(v.mode === "offline_local", `mode ${v.mode}`);
       expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}${readOf(p)}`);
 
       await p.getByRole("button", { name: /Enter pack details manually/ }).click();
-      await p.getByPlaceholder("Product name", { exact: true }).fill("Augmentin 625mg Tablets");
-      await p.getByPlaceholder("NAFDAC reg no (e.g. 04-0411)").fill("04-1928");
-      await p.getByPlaceholder("Batch no (e.g. BN600)").fill("AC3N");
+      await p.getByPlaceholder("Product name", { exact: true }).fill("Amoxiclan 625mg Tablets");
+      await p.getByPlaceholder("NAFDAC reg no (e.g. C7-2041)").fill("C7-5630");
+      await p.getByPlaceholder("Batch no (e.g. PQ600)").fill("OK3N");
       const typed = await scan(p, () => p.getByRole("button", { name: "Check against NAFDAC rules" }).click());
       expect(typed.mode === "offline_local", `typed mode ${typed.mode}`);
-      expect(typed.codes.includes("NAFDAC_ALERT_024/2026"), `typed findings ${typed.codes}`);
+      expect(typed.codes.includes("NAFDAC_ALERT_SA-03"), `typed findings ${typed.codes}`);
 
       const radarRefetch = p.waitForRequest((r) => r.url().endsWith("/api/radar"), { timeout: 10_000 });
       await context.setOffline(false);
@@ -410,7 +414,7 @@ async function main() {
       await p.reload({ waitUntil: "networkidle" });
       await context.setOffline(true);
       await p.reload({ waitUntil: "load" });
-      const v = await scan(p, () => p.getByTestId("fixture-alert_042").click(), 10_000);
+      const v = await scan(p, () => p.getByTestId("fixture-alert_sa01").click(), 10_000);
       expect(v.mode === "offline_local", `mode ${v.mode}`);
       expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}${readOf(p)}`);
       await context.close();
@@ -449,41 +453,41 @@ async function main() {
         return v;
       };
 
-      await step("Live: Alert 042 seizure photo reads 02-3457 and stops", async () => {
+      await step("Live: Alert 042 seizure photo reads 02-9175 and stops", async () => {
         const v = await scanSample("photo_bppl_042");
         expect(v.mode === "live_vision", `mode ${v.mode}`);
         expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}${readOf(p)}`);
-        expect(v.codes.includes("NAFDAC_ALERT_042/2026"), `findings ${v.codes}`);
+        expect(v.codes.includes("NAFDAC_ALERT_SA-01"), `findings ${v.codes}`);
       });
 
-      await step("Live: Projeanil front+back photos combine to the cloned 04-6433 STOP", async () => {
+      await step("Live: Proquinel front+back photos combine to the cloned C7-3316 STOP", async () => {
         const v = await scanSample("photo_projeanil_023");
         expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}${readOf(p)}`);
-        expect(v.codes.includes("NAFDAC_ALERT_023/2026"), `findings ${v.codes}`);
+        expect(v.codes.includes("NAFDAC_ALERT_SA-02"), `findings ${v.codes}`);
         const text = await p.getByTestId("greenbook-comparison").innerText();
-        expect(text.includes("Feroglobin B12 Capsules"), text);
+        expect(text.includes("Vitaferr B12 Capsules"), text);
       });
 
-      await step("Live: blurry Forzigar photo is never cleared through the UI", async () => {
-        const v = await scanSample("photo_forzigar_036");
+      await step("Live: blurry Glucorax photo is never cleared through the UI", async () => {
+        const v = await scanSample("photo_glucorax_036");
         expect(v.verdict !== "NO_ALERT_VERIFY_MAS", `verdict ${v.verdict}${readOf(p)}`);
       });
 
       // The model reads this photo differently from run to run, so one pass
       // proves little. Bytes appended after the JPEG end marker leave the
       // pixels untouched but defeat the OCR cache, so each read is fresh.
-      await step(`Live: ${FORZIGAR_READS} fresh reads of the Forzigar photo never come back green`, async () => {
-        const forzigar = readFileSync(resolve(ROOT, "public/demo-packs/alert-036-forzigar-pack.jpg"));
+      await step(`Live: ${FORZIGAR_READS} fresh reads of the Glucorax photo never come back green`, async () => {
+        const glucorax = readFileSync(resolve(ROOT, "public/demo-packs/alert-036-glucorax-pack.jpg"));
         const reads = await Promise.all(
           Array.from({ length: FORZIGAR_READS }, async (_, i) => {
-            const bytes = Buffer.concat([forzigar, Buffer.from(`komb-e2e-${Date.now()}-${i}`)]);
+            const bytes = Buffer.concat([glucorax, Buffer.from(`komb-e2e-${Date.now()}-${i}`)]);
             const res = await fetch(`${base}/api/scan`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 mode: "image",
                 lga: "Ilorin South",
-                device_id: `e2e-forzigar-${i}`,
+                device_id: `e2e-glucorax-${i}`,
                 images: [{ base64: bytes.toString("base64"), mime_type: "image/jpeg" }],
               }),
             });
@@ -502,12 +506,12 @@ async function main() {
         expect(green.length === 0, `${green.length} of ${FORZIGAR_READS} reads were cleared: ${green.map((d) => JSON.stringify(d.extracted)).join(" | ")}`);
       });
 
-      await step("Live: genuine Emzor pack reads 04-0411 and matches Greenbook", async () => {
+      await step("Live: genuine Kovira pack reads C7-2041 and matches Greenbook", async () => {
         const v = await scanSample("photo_emzor_genuine");
         expect(v.verdict === "NO_ALERT_VERIFY_MAS", `verdict ${v.verdict}${readOf(p)}`);
         expect(v.codes.includes("GREENBOOK_RECORD_MATCHED"), `findings ${v.codes}`);
         const text = await p.getByTestId("greenbook-comparison").innerText();
-        expect(text.includes("Emzor Paracetamol 500mg Tablets"), text);
+        expect(text.includes("Kovipara 500mg Tablets"), text);
       });
 
       await step("Live: the same photo again is served from the OCR cache", async () => {

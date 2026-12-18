@@ -112,17 +112,16 @@ async function extractWithGemini(rawText: string): Promise<{ data: IngestedAlert
   return { data: parsed, model };
 }
 
-
-
-
+// A fictional notice in the shape of a real NAFDAC public alert (it copies the
+// pattern of Alert 023/2026). The product, number and batch are sample data.
 const SAMPLE_ALERT = `
-Public Alert No. 023/2026 - Alert on Counterfeit Brands of Proguanil (Projeanil and Re-Granil Tablet B.P. 100mg) with Fake NAFDAC Registration Number 04-6433 Found in Nigeria
+Sample Alert SA-02 - Alert on Counterfeit Brands of Proguanil (Proquinel and Re-Quanil Tablet B.P. 100mg) with a Registration Number Belonging to Another Product
 Released: 2026-03-25
-Product Name: Projeanil / Re-Granil (Proguanil 100mg)
+Product Name: Proquinel / Re-Quanil (Proguanil 100mg)
 Active Ingredient: Proguanil
-Purported Manufacturer: Apple King Industry PVT / Jamila Export LAB PVT LTD
-NAFDAC Registration Number: 04-6433 (belongs to Feroglobin B12 Capsules by Vitabiotics)
-Batch Number: BN600
+Purported Manufacturer: Sunking Industry PVC
+Registration Number: C7-3316 (belongs to Vitaferr B12 Capsules by Telmora Healthcare)
+Batch Number: PQ600
 `;
 
 async function main() {

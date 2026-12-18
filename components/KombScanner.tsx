@@ -51,6 +51,8 @@ import { verifyDrugPack } from "@/lib/verification-engine";
 interface CatalogProps {
   dataset_version: string;
   data_notice: string;
+  sample_data: boolean;
+  source_labels: { alert: string; registry: string; blacklist: string };
   counts: {
     nafdac_alerts: number;
     blacklisted_manufacturers: number;
@@ -152,7 +154,7 @@ function verdictPalette(verdict: VerdictLevel) {
         stripe: "bg-[#0f5d46]",
         badge: "bg-[#0f5d46] text-white",
         heading: "text-[#0b4a37]",
-        label: "No NAFDAC warning on file",
+        label: "No warning on file",
         Icon: ShieldCheck,
       };
   }
@@ -508,7 +510,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               <div className="flex items-baseline gap-2">
                 <h1 className="text-base font-semibold tracking-tight text-[#15181c]">Komb</h1>
                 <span className="font-mono-tabular text-xs text-[#6b727c]">
-                  NAFDAC {catalog.dataset_version}
+                  {catalog.sample_data ? "Sample data" : `NAFDAC ${catalog.dataset_version}`}
                 </span>
               </div>
               <p className="text-xs text-[#4b525b]">
@@ -536,10 +538,22 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+        {catalog.sample_data && (
+          <div
+            data-testid="sample-data-notice"
+            className="mb-6 rounded-xl border border-[#e2dfd6] bg-[#f6f5f0] px-4 py-3 text-xs leading-relaxed text-[#4b525b]"
+          >
+            <span className="font-semibold text-[#15181c]">Sample data.</span> Every medicine,
+            company, registration number, batch and alert here is fictional, copied from the
+            patterns of real 2026 NAFDAC alerts. The NAFDAC reporting contacts and MAS shortcodes
+            are real.
+          </div>
+        )}
         {!isOnline && (
           <div className="mb-6 rounded-xl border border-[#fedf89] bg-[#fffaeb] px-4 py-3 text-xs text-[#93370d]">
-            You are offline. Manual entry and all 5 NAFDAC rule checks still work on this device;
-            camera OCR and the live Kwara LGA radar will reconnect automatically.
+            You are offline. Typed-in checks against the alert list, blacklist, registry and label
+            rules still work on this device. Photo reading and the Kwara LGA radar come back when
+            you reconnect.
           </div>
         )}
 
@@ -623,7 +637,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     </button>
                   )}
 
-                  {/* 3. Side-by-Side NAFDAC Greenbook Comparator (Visual Proof of Cloned vs Genuine) */}
+                  {/* 3. Side-by-side registry comparator (cloned vs genuine owner) */}
                   {gbComp && (
                     <div
                       data-testid="greenbook-comparison"
@@ -636,7 +650,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     >
                       <div className="mb-2.5 flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-[#15181c]">
-                          Greenbook 3-way check ·{" "}
+                          Registry 3-way check ·{" "}
                           <span className="font-mono-tabular">{gbComp.reg_no}</span>
                         </span>
                         <span
@@ -665,7 +679,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                           }`}
                         >
                           <p className="text-[11px] text-[#6b727c]">
-                            Official NAFDAC Greenbook owner
+                            Registered owner in the {catalog.source_labels.registry}
                           </p>
                           <p className="mt-1 font-medium text-[#15181c]">
                             {gbComp.official_product}
@@ -831,7 +845,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                             rel="noreferrer"
                             className="mt-1.5 inline-block text-[11px] font-medium text-[#0f5d46] underline underline-offset-2 hover:text-[#0b4a37]"
                           >
-                            Read official NAFDAC source
+                            {catalog.sample_data
+                              ? "Real NAFDAC alert this sample copies"
+                              : "Read official NAFDAC source"}
                           </a>
                         )}
                       </li>
@@ -1189,13 +1205,13 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       <input
                         value={manualRegNo}
                         onChange={(e) => setManualRegNo(e.target.value)}
-                        placeholder="NAFDAC reg no (e.g. 04-0411)"
+                        placeholder="NAFDAC reg no (e.g. C7-2041)"
                         className="font-mono-tabular rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-3 py-2 text-xs text-[#15181c] placeholder:text-[#6b727c] outline-none focus:border-[#0f5d46] focus:bg-[#ffffff]"
                       />
                       <input
                         value={manualBatchNo}
                         onChange={(e) => setManualBatchNo(e.target.value)}
-                        placeholder="Batch no (e.g. BN600)"
+                        placeholder="Batch no (e.g. PQ600)"
                         className="font-mono-tabular rounded-lg border border-[#d6d2c7] bg-[#f6f5f0] px-3 py-2 text-xs text-[#15181c] placeholder:text-[#6b727c] outline-none focus:border-[#0f5d46] focus:bg-[#ffffff]"
                       />
                       <input
@@ -1424,15 +1440,17 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
             </section>
 
             <footer className="rounded-xl border border-[#e2dfd6] bg-[#efede6] p-4 text-[11px] leading-relaxed text-[#4b525b]">
-              <p className="font-medium text-[#15181c]">Verified offline regulatory subset</p>
+              <p className="font-medium text-[#15181c]">
+                {catalog.sample_data ? "Sample dataset (fictional records)" : "Offline regulatory subset"}
+              </p>
               <p className="font-mono-tabular mt-1">
                 {catalog.counts.nafdac_alerts} alerts · {catalog.counts.blacklisted_manufacturers}{" "}
-                blacklisted firms · {catalog.counts.greenbook_records} real Greenbook NRNs ·{" "}
+                blacklisted firms · {catalog.counts.greenbook_records} registry records ·{" "}
                 {catalog.counts.mas_vendors} MAS shortcodes
               </p>
               <p className="mt-1.5 text-[#6b727c]">
-                Komb checks packaging disclosures and NAFDAC notices. It never certifies chemical
-                authenticity from a photo.
+                Komb checks packaging disclosures against safety alerts and registry records. It
+                never certifies chemical authenticity from a photo.
               </p>
             </footer>
           </aside>

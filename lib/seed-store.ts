@@ -60,6 +60,8 @@ export function getCatalogSummary() {
   return {
     dataset_version: seedData.dataset_version,
     data_notice: seedData.data_notice,
+    sample_data: seedData.sample_data,
+    source_labels: seedData.source_labels,
     counts: {
       nafdac_alerts: seedData.nafdac_alerts.length,
       blacklisted_manufacturers: seedData.blacklisted_manufacturers.length,

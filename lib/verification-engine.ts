@@ -132,7 +132,7 @@ export function normalizeRegNo(reg?: string | null): string {
     .replace(/[^A-Z0-9-]/g, "")
     .trim();
 
-  // Correct classic OCR confusion on NAFDAC prefix (e.g. O4-0411 -> 04-0411) and numeric serial
+  // Correct classic OCR confusion on NAFDAC prefix (e.g. O4-1234 -> 04-1234) and numeric serial
   const nrnParts = cleaned.match(/^([A-Z0-9]{2,3})-([A-Z0-9]{4,7})$/);
   if (nrnParts) {
     let prefix = nrnParts[1];
@@ -160,11 +160,17 @@ export function normalizeText(str?: string | null): string {
     .trim();
 }
 
-function getCoreEntityTokens(name?: string | null): string[] {
+export function getCoreEntityTokens(name?: string | null): string[] {
   return normalizeText(name)
     .split(" ")
     .filter((t) => t.length >= 2 && !CORPORATE_STOPWORDS.has(t));
 }
+
+// Where each record came from, worded by the dataset itself: "sample alert" in
+// the demo's fictional data, "NAFDAC public alert" in a real NAFDAC dataset.
+const SOURCE = seedData.source_labels;
+const IS_SAMPLE_DATA = seedData.sample_data;
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const UNCERTAIN_READ_FIELDS = [
   ["product_name", "medicine name"],
@@ -177,7 +183,7 @@ function joinLabels(labels: string[]): string {
   return labels.length <= 1 ? labels.join("") : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
 }
 
-function getProductTokens(text?: string | null): string[] {
+export function getProductTokens(text?: string | null): string[] {
   return normalizeText(text)
     .split(" ")
     .filter(
@@ -203,8 +209,8 @@ const KNOWN_GENUINE_TOKENS = new Set<string>([
   ]),
 ]);
 
-// Names NAFDAC printed for the counterfeit itself, e.g. "Forzigar" and
-// "Foziga" in Alert 036/2026.
+// Names an alert printed for the counterfeit itself, e.g. "Glucorax" and
+// "Glukora" in sample alert SA-04 (copying the pattern of NAFDAC Alert 036/2026).
 function counterfeitNameTokens(alert: (typeof seedData.nafdac_alerts)[number]): string[] {
   return getProductTokens(alert.product_name).filter((t) => t.length >= 5 && !KNOWN_GENUINE_TOKENS.has(t));
 }
@@ -388,7 +394,7 @@ export function verifyDrugPack(
     : undefined;
 
   // =========================================================================
-  // LAYER 1: NAFDAC Public Alerts & Recalls Cross-Check
+  // LAYER 1: Safety alerts and recalls cross-check
   // =========================================================================
   for (const alert of seedData.nafdac_alerts) {
     const fabricatedMatch =
@@ -430,8 +436,8 @@ export function verifyDrugPack(
         layer: "ALERT_DB",
         severity: "CRITICAL",
         code: `NAFDAC_ALERT_${alert.alert_id}`,
-        title: `Matched NAFDAC Public Alert ${alert.alert_id}`,
-        detail: `NAFDAC issued a ${alert.severity.toLowerCase()} safety alert on ${alert.date_issued} for this product: ${alert.red_flags.join(". ")}.`,
+        title: `Matched ${SOURCE.alert} ${alert.alert_id}`,
+        detail: `${capitalize(SOURCE.alert)} ${alert.alert_id} (${alert.severity.toLowerCase()}, issued ${alert.date_issued}) covers this product: ${alert.red_flags.join(". ")}.`,
         source_url: alert.source_url,
       });
     } else if (
@@ -445,7 +451,7 @@ export function verifyDrugPack(
         severity: "INFO",
         code: `CHECK_BATCH_ALERT_${alert.alert_id}`,
         title: `Check batch number against Alert ${alert.alert_id}`,
-        detail: `NAFDAC has an active counterfeit alert on ${alert.product_name} Batch ${alert.affected_batches.join(", ")}. Because no batch number was read from your photo, please check the pack directly to confirm it is not ${alert.affected_batches.join(" or ")}.`,
+        detail: `There is an active ${SOURCE.alert} on counterfeit ${alert.product_name} Batch ${alert.affected_batches.join(", ")}. Because no batch number was read from your photo, please check the pack directly to confirm it is not ${alert.affected_batches.join(" or ")}.`,
         source_url: alert.source_url,
       });
     }
@@ -467,8 +473,8 @@ export function verifyDrugPack(
           layer: "BLACKLIST",
           severity: "CRITICAL",
           code: "BLACKLISTED_MANUFACTURER",
-          title: "Manufacturer or marketer is blacklisted by NAFDAC",
-          detail: `"${statedMaker}" matches NAFDAC's banned company list (${banned.manufacturer_name} / ${banned.local_marketer}, listed ${banned.date_listed}): ${banned.reason}.`,
+          title: `Manufacturer or marketer is on the ${SOURCE.blacklist}`,
+          detail: `"${statedMaker}" matches the ${SOURCE.blacklist} (${banned.manufacturer_name} / ${banned.local_marketer}, listed ${banned.date_listed}): ${banned.reason}.`,
           source_url: banned.source_url,
         });
       }
@@ -526,7 +532,7 @@ export function verifyDrugPack(
       severity: "WARNING",
       code: "UNRECOGNIZED_NRN_FORMAT",
       title: `Unusual NAFDAC number format (${regNo})`,
-      detail: `Standard Nigerian drug numbers look like 04-0411, A4-4845, B4-7310, or A11-0947. Check whether a digit was misread above. You can correct it inline and re-check immediately.`,
+      detail: `Standard Nigerian drug numbers look like 04-1234, A4-1234, B4-1234, or A11-1234. Check whether a digit was misread above. You can correct it inline and re-check immediately.`,
       source_url: seedData.nafdac_contacts.greenbook_url,
     });
   } else if (gbRecord) {
@@ -551,7 +557,7 @@ export function verifyDrugPack(
         severity: "CRITICAL",
         code: "CLONED_GREENBOOK_REG_NO",
         title: `Registration number ${regNo} belongs to a different medicine`,
-        detail: `In NAFDAC Greenbook, ${regNo} is registered to ${gbRecord.product_name} (${gbRecord.active_ingredient}) by ${gbRecord.manufacturer}, not ${productName || "this product"} by ${statedMaker || "this manufacturer"}.`,
+        detail: `In the ${SOURCE.registry}, ${regNo} is registered to ${gbRecord.product_name} (${gbRecord.active_ingredient}) by ${gbRecord.manufacturer}, not ${productName || "this product"} by ${statedMaker || "this manufacturer"}.`,
         source_url: seedData.nafdac_contacts.greenbook_url,
       });
     } else {
@@ -561,7 +567,7 @@ export function verifyDrugPack(
         layer: "GREENBOOK_3WAY",
         severity: "INFO",
         code: "GREENBOOK_RECORD_MATCHED",
-        title: `Registration ${regNo} matches NAFDAC Greenbook`,
+        title: `Registration ${regNo} matches the ${SOURCE.registry}`,
         detail: statedMaker
           ? `Confirmed ${gbRecord.product_name} by ${gbRecord.manufacturer}. Because counterfeiters can still imitate valid boxes, scratch the silver MAS panel if present to verify this exact unit.`
           : `${regNo} is registered to ${gbRecord.product_name}, which matches the name on this pack. The manufacturer wasn't readable in this photo, so check the pack names ${gbRecord.manufacturer}.`,
@@ -664,11 +670,11 @@ export function verifyDrugPack(
         severity: "WARNING",
         code: "LOOKALIKE_BRAND_NAME",
         title: hit.isCounterfeitName
-          ? `Brand spelling "${hit.token}" matches a counterfeit named in NAFDAC Alert ${alert.alert_id}`
+          ? `Brand spelling "${hit.token}" matches a counterfeit named in ${SOURCE.alert} ${alert.alert_id}`
           : `Brand spelling "${hit.token}" closely mimics "${hit.target}"`,
         detail: hit.isCounterfeitName
-          ? `NAFDAC Alert ${alert.alert_id} names ${alert.product_name} as counterfeit${imitated ? `, imitating genuine ${imitated}` : ""}. Inspect the batch number and ask a licensed pharmacist before taking.`
-          : `Counterfeiters flagged in NAFDAC Alert ${alert.alert_id} used near-identical spellings to imitate genuine ${hit.target}. Inspect the batch number and ask a licensed pharmacist before taking.`,
+          ? `${capitalize(SOURCE.alert)} ${alert.alert_id} names ${alert.product_name} as counterfeit${imitated ? `, imitating genuine ${imitated}` : ""}. Inspect the batch number and ask a licensed pharmacist before taking.`
+          : `Counterfeiters flagged in ${SOURCE.alert} ${alert.alert_id} used near-identical spellings to imitate genuine ${hit.target}. Inspect the batch number and ask a licensed pharmacist before taking.`,
         source_url: alert.source_url,
       });
     }
@@ -688,7 +694,7 @@ export function verifyDrugPack(
       severity: "WARNING",
       code: "UNCLEAR_READ",
       title: "This photo was too unclear to clear the pack",
-      detail: `The ${joinLabels(uncertainFields)} could not be read with confidence, so a misread could hide a NAFDAC match. Retake the photo in good light, or tap "Correct a misread digit" and type what the pack says.`,
+      detail: `The ${joinLabels(uncertainFields)} could not be read with confidence, so a misread could hide a match. Retake the photo in good light, or tap "Correct a misread digit" and type what the pack says.`,
     });
   }
 
@@ -728,18 +734,18 @@ export function verifyDrugPack(
   // Warm, Calm, Consistent Verdict & Next-Step Copy
   // =========================================================================
   let verdict: VerdictLevel = "NO_ALERT_VERIFY_MAS";
-  let headline = "No NAFDAC warnings found: confirm the physical pack before taking";
+  let headline = "No warnings found: confirm the physical pack before taking";
   let nextStepSummary =
-    "Nothing on this label matched a NAFDAC alert, blacklist, or cloned registration number. Because a photo cannot test the medicine inside, scratch the silver MAS panel if present or confirm on Greenbook before taking.";
+    "Nothing on this label matched an alert, the blacklist, or a cloned registration number. Because a photo cannot test the medicine inside, scratch the silver MAS panel if present or confirm on Greenbook before taking.";
 
   if (hasStopSignal) {
     verdict = "STOP_DO_NOT_TAKE";
     if (stopReason === "alert") {
-      headline = "Do not take this pack: it matches an active NAFDAC safety alert";
+      headline = "Do not take this pack: it matches an active safety alert";
     } else if (stopReason === "clone") {
       headline = "Do not take this pack: its NAFDAC number belongs to another medicine";
     } else if (stopReason === "blacklist") {
-      headline = "Do not take this pack: the listed company is blacklisted by NAFDAC";
+      headline = "Do not take this pack: the listed company is blacklisted";
     } else {
       headline = "Do not take this pack: it is past its expiry date";
     }
@@ -764,10 +770,10 @@ export function verifyDrugPack(
     nextStepSummary =
       "No alert appeared on the front label, but the NAFDAC Registration Number wasn't in view. Add a quick photo of the back or side panel, or type the NRN inline below, to complete your check.";
   } else if (greenbookVerified) {
-    headline = "No NAFDAC warnings found: registration matches Greenbook";
+    headline = `No warnings found: registration matches the ${SOURCE.registry}`;
     nextStepSummary = statedMaker
-      ? "The registration number, medicine name, and manufacturer all match verified NAFDAC Greenbook records. Scratch the silver MAS panel if present to confirm this exact physical pack."
-      : `The registration number and medicine name match NAFDAC Greenbook. The manufacturer wasn't readable, so check the pack names ${gbRecord?.manufacturer ?? "the registered company"}, then scratch the silver MAS panel if present.`;
+      ? `The registration number, medicine name, and manufacturer all match the ${SOURCE.registry}. Scratch the silver MAS panel if present to confirm this exact physical pack.`
+      : `The registration number and medicine name match the ${SOURCE.registry}. The manufacturer wasn't readable, so check the pack names ${gbRecord?.manufacturer ?? "the registered company"}, then scratch the silver MAS panel if present.`;
   }
 
   // MAS routing supports all 5 official vendors, including M-Pedigree (1393) and Kezzler (20966)
@@ -817,9 +823,11 @@ export function verifyDrugPack(
           phone_enquiries: seedData.nafdac_contacts.enquiries_line,
           reforms_email: seedData.nafdac_contacts.reforms_email,
           med_safety_url: seedData.nafdac_contacts.med_safety_url,
-          subject: `[Komb Alert] Suspected Falsified/Substandard Pack: ${productName || "Unknown"} (Batch: ${batchNo || "N/A"})`,
+          subject: `${IS_SAMPLE_DATA ? "[SAMPLE DATA TEST, NOT A REAL REPORT] " : ""}[Komb Alert] Suspected Falsified/Substandard Pack: ${productName || "Unknown"} (Batch: ${batchNo || "N/A"})`,
           body: [
-            "Suspected substandard/falsified medicine flagged via Komb.",
+            IS_SAMPLE_DATA
+              ? "SAMPLE DATA TEST: this pack and its details are fictional. Do not action this report."
+              : "Suspected substandard/falsified medicine flagged via Komb.",
             `Verdict: ${verdict}`,
             `Product: ${productName || "Unreadable"}`,
             `Active Ingredient: ${activeIngredient || "Unreadable"}`,
@@ -841,9 +849,9 @@ export function verifyDrugPack(
     headline,
     next_step_summary: nextStepSummary,
     layers_checked: [
-      { layer: "ALERT_DB", label: "NAFDAC public alerts", status: layerStatus.ALERT_DB },
+      { layer: "ALERT_DB", label: "Safety alerts", status: layerStatus.ALERT_DB },
       { layer: "BLACKLIST", label: "Blacklisted companies", status: layerStatus.BLACKLIST },
-      { layer: "GREENBOOK_3WAY", label: "Greenbook 3-way check", status: layerStatus.GREENBOOK_3WAY },
+      { layer: "GREENBOOK_3WAY", label: "Registry 3-way check", status: layerStatus.GREENBOOK_3WAY },
       { layer: "STATUTORY_AUDIT", label: "Expiry & label compliance", status: layerStatus.STATUTORY_AUDIT },
       { layer: "LGA_RADAR", label: "48h Kwara LGA radar", status: layerStatus.LGA_RADAR },
     ],

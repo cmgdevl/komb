@@ -5,6 +5,7 @@ import {
 } from "../lib/radar-store";
 import { classifyAlertWithGuardrails, parseOfflineFallback } from "../lib/alert-ingest";
 import { checkVisionBudget, resetLocalRateLimit } from "../lib/rate-limit";
+import seedData from "../data/komb-seed-data.json";
 import { getFixtureById } from "../lib/seed-store";
 import {
   isValidNafdacSyntax,
@@ -15,31 +16,31 @@ import {
 async function runTests() {
   let passed = 0;
 
-  // 1. Alert 042/2026 fabricated NRN fake antimalarial
-  const f1 = getFixtureById("alert_042")!;
+  // 1. Alert SA-01 fabricated NRN fake antimalarial
+  const f1 = getFixtureById("alert_sa01")!;
   const r1 = verifyDrugPack(f1.pack, { lga: "Ilorin South", reference_date: "2026-12" });
   assert.equal(r1.verdict, "STOP_DO_NOT_TAKE");
-  assert.ok(r1.findings.some((f) => f.code === "NAFDAC_ALERT_042/2026"));
+  assert.ok(r1.findings.some((f) => f.code === "NAFDAC_ALERT_SA-01"));
   assert.equal(r1.next_actions.nafdac_report_packet?.email_to, "sf.alert@nafdac.gov.ng");
   passed++;
 
-  // 2. Real Alert 023/2026 + Cloned Feroglobin B12 Reg No 04-6433 on Projeanil
-  const f2 = getFixtureById("cloned_04_6433")!;
+  // 2. Real Alert SA-02 + Cloned Vitaferr B12 Reg No C7-3316 on Proquinel
+  const f2 = getFixtureById("cloned_c7_3316")!;
   const r2 = verifyDrugPack(f2.pack, { lga: "Ilorin South", reference_date: "2026-12" });
   assert.equal(r2.verdict, "STOP_DO_NOT_TAKE");
-  assert.ok(r2.findings.some((f) => f.code === "NAFDAC_ALERT_023/2026"));
+  assert.ok(r2.findings.some((f) => f.code === "NAFDAC_ALERT_SA-02"));
   assert.ok(r2.findings.some((f) => f.code === "CLONED_GREENBOOK_REG_NO"));
   passed++;
 
-  // 3. CRITICAL REGRESSION FIX: Genuine Feroglobin B12 (true owner of 04-6433) MUST NOT be flagged!
-  const f3 = getFixtureById("genuine_feroglobin")!;
+  // 3. CRITICAL REGRESSION FIX: Genuine Vitaferr B12 (true owner of C7-3316) MUST NOT be flagged!
+  const f3 = getFixtureById("genuine_vitaferr")!;
   const r3 = verifyDrugPack(f3.pack, { lga: "Ilorin South", reference_date: "2026-12" });
   assert.equal(r3.verdict, "NO_ALERT_VERIFY_MAS");
-  assert.ok(!r3.findings.some((f) => f.code === "NAFDAC_ALERT_023/2026"));
+  assert.ok(!r3.findings.some((f) => f.code === "NAFDAC_ALERT_SA-02"));
   assert.ok(r3.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
   passed++;
 
-  // 4. Genuine Augmentin 625mg (04-1928) with NON-AC3N batch MUST NOT falsely trigger Alert 024/2026
+  // 4. Genuine Amoxiclan 625mg (C7-5630) with NON-OK3N batch MUST NOT falsely trigger Alert SA-03
   const r4 = verifyDrugPack(
     {
       is_medicine_pack: true,
@@ -47,14 +48,14 @@ async function runTests() {
       nrn_panel_visible: true,
       manufacturer_panel_visible: true,
       is_small_blister_or_vial: false,
-      product_name: "Augmentin 625mg Tablets",
+      product_name: "Amoxiclan 625mg Tablets",
       active_ingredient: "Amoxicillin/Clavulanic Acid",
       strength: "625mg",
-      nafdac_reg_no: "04-1928",
+      nafdac_reg_no: "C7-5630",
       batch_no: "GK9921",
       mfg_date: "2026-01",
       exp_date: "2028-01",
-      stated_manufacturer: "GlaxoSmithKline",
+      stated_manufacturer: "Ourika Laboratories Ltd",
       has_physical_factory_address: true,
       has_mas_scratch_panel: true,
       mas_vendor_hint: "Sproxil",
@@ -67,7 +68,7 @@ async function runTests() {
   assert.ok(r4.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
   passed++;
 
-  // 5. Real Counterfeit Augmentin 625mg Batch AC3N MUST trigger Alert 024/2026
+  // 5. Real Counterfeit Amoxiclan 625mg Batch OK3N MUST trigger Alert SA-03
   const r5 = verifyDrugPack(
     {
       is_medicine_pack: true,
@@ -75,14 +76,14 @@ async function runTests() {
       nrn_panel_visible: true,
       manufacturer_panel_visible: true,
       is_small_blister_or_vial: false,
-      product_name: "Augmentin 625mg Tablets",
+      product_name: "Amoxiclan 625mg Tablets",
       active_ingredient: "Amoxicillin/Clavulanic Acid",
       strength: "625mg",
-      nafdac_reg_no: "04-1928",
-      batch_no: "AC3N",
+      nafdac_reg_no: "C7-5630",
+      batch_no: "OK3N",
       mfg_date: "2025-02",
       exp_date: "2027-02",
-      stated_manufacturer: "GlaxoSmithKline",
+      stated_manufacturer: "Ourika Laboratories Ltd",
       has_physical_factory_address: true,
       has_mas_scratch_panel: false,
       mas_vendor_hint: null,
@@ -92,11 +93,11 @@ async function runTests() {
     { lga: "Ilorin West", reference_date: "2026-12" }
   );
   assert.equal(r5.verdict, "STOP_DO_NOT_TAKE");
-  assert.ok(r5.findings.some((f) => f.code === "NAFDAC_ALERT_024/2026"));
+  assert.ok(r5.findings.some((f) => f.code === "NAFDAC_ALERT_SA-03"));
   passed++;
 
   // 6. CRITICAL REGRESSION FIX: "Bliss Pharma Ltd" & "Fidson Healthcare Limited" MUST NOT falsely hit blacklist!
-  for (const safeMaker of ["Bliss Pharma Ltd", "Fidson Healthcare Limited", "Emzor Pharmaceutical Ltd"]) {
+  for (const safeMaker of ["Bliss Pharma Ltd", "Fidson Healthcare Limited", "Kovira Pharmaceutical Ltd"]) {
     const rSafe = verifyDrugPack(
       {
         is_medicine_pack: true,
@@ -125,7 +126,7 @@ async function runTests() {
   }
   passed++;
 
-  // 7. Blacklisted local marketer "Mofus Nig. Ltd" (Ayrtons Saunders UK) MUST trigger STOP
+  // 7. Blacklisted local marketer "Dafus Nig. Ltd" (Crestwood Saunders UK) MUST trigger STOP
   const r7 = verifyDrugPack(
     {
       is_medicine_pack: true,
@@ -140,7 +141,7 @@ async function runTests() {
       batch_no: "MOF-1",
       mfg_date: "2026-01",
       exp_date: "2027-12",
-      stated_manufacturer: "Mofus Nig. Ltd",
+      stated_manufacturer: "Dafus Nig. Ltd",
       has_physical_factory_address: true,
       has_mas_scratch_panel: false,
       mas_vendor_hint: null,
@@ -153,11 +154,11 @@ async function runTests() {
   assert.ok(r7.findings.some((f) => f.code === "BLACKLISTED_MANUFACTURER"));
   passed++;
 
-  // 8. Real Greenbook NRN A11-0947 (Emzor Paracetamol Dispersible) & 04-9927 (Lonart DS)
-  assert.equal(isValidNafdacSyntax("A11-0947"), true);
-  assert.equal(isValidNafdacSyntax("04-9927"), true);
-  const fLonart = getFixtureById("clean_lonart_mas")!;
-  const r8 = verifyDrugPack(fLonart.pack, { lga: "Ilorin South", reference_date: "2026-12" });
+  // 8. Real Greenbook NRN A11-7083 (Kovipara Dispersible) & C7-4520 (Lumetra DS)
+  assert.equal(isValidNafdacSyntax("A11-7083"), true);
+  assert.equal(isValidNafdacSyntax("C7-4520"), true);
+  const fLumetra = getFixtureById("clean_lumetra_mas")!;
+  const r8 = verifyDrugPack(fLumetra.pack, { lga: "Ilorin South", reference_date: "2026-12" });
   assert.equal(r8.verdict, "NO_ALERT_VERIFY_MAS");
   assert.equal(r8.next_actions.mas_sms_route?.shortcode, "38353");
   assert.ok(r8.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
@@ -172,14 +173,14 @@ async function runTests() {
       nrn_panel_visible: false,
       manufacturer_panel_visible: false,
       is_small_blister_or_vial: false,
-      product_name: "Emzor Paracetamol 500mg",
+      product_name: "Kovipara 500mg",
       active_ingredient: "Paracetamol",
       strength: "500mg",
       nafdac_reg_no: null,
       batch_no: null,
       mfg_date: null,
       exp_date: null,
-      stated_manufacturer: "Emzor Pharmaceutical Industries Ltd",
+      stated_manufacturer: "Kovira Pharmaceuticals Ltd",
       has_physical_factory_address: null,
       has_mas_scratch_panel: null,
       mas_vendor_hint: null,
@@ -198,14 +199,14 @@ async function runTests() {
   assert.equal(parseExpiryYearMonth("2025.08"), "2025-08");
   assert.equal(parseExpiryYearMonth("31/08/2025"), "2025-08");
   const r10 = verifyDrugPack(
-    { ...fLonart.pack, exp_date: "AUG 2025" },
+    { ...fLumetra.pack, exp_date: "AUG 2025" },
     { lga: "Ilorin East", reference_date: "2026-12" }
   );
   assert.equal(r10.verdict, "STOP_DO_NOT_TAKE");
   assert.ok(r10.findings.some((f) => f.code === "EXPIRED_PRODUCT"));
   passed++;
 
-  // 11. Deterministic lookalike brand check (Forzigar mimicking Forxiga, zero LLM typo field)
+  // 11. Deterministic lookalike brand check (Glucorax mimicking Glucora, zero LLM typo field)
   const r11 = verifyDrugPack(
     {
       is_medicine_pack: true,
@@ -213,7 +214,7 @@ async function runTests() {
       nrn_panel_visible: true,
       manufacturer_panel_visible: true,
       is_small_blister_or_vial: false,
-      product_name: "Forzigar 10mg",
+      product_name: "Glucorax 10mg",
       active_ingredient: "Dapagliflozin",
       strength: "10mg",
       nafdac_reg_no: "A4-9999",
@@ -293,29 +294,29 @@ async function runTests() {
 
   // 13. A Greenbook match with no readable manufacturer must not claim the manufacturer matched
   const r13 = verifyDrugPack(
-    { ...getFixtureById("clean_lonart_mas")!.pack, stated_manufacturer: null },
+    { ...getFixtureById("clean_lumetra_mas")!.pack, stated_manufacturer: null },
     { lga: "Ilorin South", reference_date: "2026-12" }
   );
   assert.equal(r13.verdict, "NO_ALERT_VERIFY_MAS");
   assert.ok(!r13.next_step_summary.includes("manufacturer all match"));
-  assert.ok(r13.next_step_summary.includes("Greenlife") || r13.next_step_summary.includes("Bliss GVS"));
+  assert.ok(r13.next_step_summary.includes("Ilemed Laboratories Ltd"));
   const gb13 = r13.findings.find((f) => f.code === "GREENBOOK_RECORD_MATCHED");
   assert.ok(gb13 && !gb13.detail.startsWith("Confirmed"));
   passed++;
 
-  // 14. NITIN Lifesciences is blacklisted in its own right, not as ACME's marketer
+  // 14. Nitara Lifesciences is blacklisted in its own right, not as Arkon's marketer
   const nitin = verifyDrugPack(
-    { ...getFixtureById("clean_lonart_mas")!.pack, stated_manufacturer: "Nitin Lifesciences Ltd, India" },
+    { ...getFixtureById("clean_lumetra_mas")!.pack, stated_manufacturer: "Nitara Lifesciences Ltd, India" },
     { lga: "Ilorin South", reference_date: "2026-12" }
   );
   const nitinHit = nitin.findings.find((f) => f.code === "BLACKLISTED_MANUFACTURER");
   assert.ok(nitinHit);
-  assert.ok(!nitinHit.detail.includes("ACME"));
+  assert.ok(!nitinHit.detail.includes("Arkon"));
   passed++;
 
   // 15. A past expiry read with low confidence asks for a check instead of a hard STOP
   const blurryExpired = {
-    ...getFixtureById("clean_lonart_mas")!.pack,
+    ...getFixtureById("clean_lumetra_mas")!.pack,
     exp_date: "2025-06",
     low_confidence_fields: ["exp_date"],
   };
@@ -371,30 +372,30 @@ async function runTests() {
     ].join("\n");
   const src = "file://test";
   const cloned = classifyAlertWithGuardrails(
-    parseOfflineFallback(notice("Projeanil (Proguanil 100mg)", "Proguanil", "04-6433", "BN600")),
+    parseOfflineFallback(notice("Proquinel (Proguanil 100mg)", "Proguanil", "C7-3316", "PQ600")),
     src
   ).normalizedRecord;
-  assert.deepEqual(cloned.cloned_reg_numbers, ["04-6433"]);
+  assert.deepEqual(cloned.cloned_reg_numbers, ["C7-3316"]);
   assert.deepEqual(cloned.fabricated_reg_numbers, []);
-  assert.deepEqual(cloned.affected_batches, ["BN600"]);
+  assert.deepEqual(cloned.affected_batches, ["PQ600"]);
   const fabricated = classifyAlertWithGuardrails(
-    parseOfflineFallback(notice("BPPL Artemether/Lumefantrine", "Artemether/Lumefantrine", "02-3457", "BP5203")),
+    parseOfflineFallback(notice("Rendamal Artemether/Lumefantrine", "Artemether/Lumefantrine", "02-9175", "RD5203")),
     src
   ).normalizedRecord;
-  assert.deepEqual(fabricated.fabricated_reg_numbers, ["02-3457"]);
+  assert.deepEqual(fabricated.fabricated_reg_numbers, ["02-9175"]);
   assert.deepEqual(fabricated.cloned_reg_numbers, []);
   const genuineTarget = classifyAlertWithGuardrails(
-    parseOfflineFallback(notice("Augmentin 625mg Tablets", "Amoxicillin/Clavulanic Acid", "04-1928", "AC3N")),
+    parseOfflineFallback(notice("Amoxiclan 625mg Tablets", "Amoxicillin/Clavulanic Acid", "C7-5630", "OK3N")),
     src
   ).normalizedRecord;
   assert.deepEqual(genuineTarget.fabricated_reg_numbers, []);
   assert.deepEqual(genuineTarget.cloned_reg_numbers, []);
-  assert.deepEqual(genuineTarget.affected_batches, ["AC3N"]);
+  assert.deepEqual(genuineTarget.affected_batches, ["OK3N"]);
   passed++;
 
   // 18. A green result needs a confident read: an unsure NRN, name, batch or
   // maker turns "no warning" into CAUTION, and a typed correction clears it
-  const lonart = getFixtureById("clean_lonart_mas")!.pack;
+  const lonart = getFixtureById("clean_lumetra_mas")!.pack;
   assert.equal(verifyDrugPack(lonart, { lga: "Ilorin South" }).verdict, "NO_ALERT_VERIFY_MAS");
   for (const field of ["product_name", "nafdac_reg_no", "batch_no", "stated_manufacturer"]) {
     const r18 = verifyDrugPack({ ...lonart, low_confidence_fields: [field] }, { lga: "Ilorin South" });
@@ -405,19 +406,48 @@ async function runTests() {
   assert.equal(unsureDateOnly.verdict, "NO_ALERT_VERIFY_MAS");
   passed++;
 
-  // 19. Misreads of a counterfeit's own name are still caught (the blurry
-  // Forzigar photo can come back "orzigar", 3 edits from Forxiga), while
-  // genuine products sharing the generic name are not flagged
+  // 19. Misreads of a counterfeit's own name are still caught. A blurry photo
+  // can drop faint letters ("ucorax" for Glucorax): 3 edits from the genuine
+  // Glucora, beyond the lookalike rule, but 2 from the counterfeit name.
+  // Genuine products and generic names (Proguanil) are not flagged.
   const lookalike = (name: string) =>
     verifyDrugPack(
       { ...lonart, product_name: name, nafdac_reg_no: null, stated_manufacturer: null, low_confidence_fields: [] },
       { lga: "Ilorin South" }
     ).findings.some((f) => f.code === "LOOKALIKE_BRAND_NAME");
-  for (const fake of ["orzigar 10 mg", "Forzigar", "foziga", "Projeanil 100mg"]) {
+  for (const fake of ["ucorax 10 mg", "Glucorax", "glukora", "Proquinel 100mg", "Re-Quanil"]) {
     assert.ok(lookalike(fake), fake);
   }
-  for (const genuine of ["Forxiga 10mg", "Paludrine Proguanil 100mg", "Augmentin 625mg", "Coartem 80/480"]) {
+  for (const genuine of ["Glucora 10mg", "Paludrine Proguanil 100mg", "Amoxiclan 625mg", "Lumetra DS Tablets", "Kovipara 500mg"]) {
     assert.ok(!lookalike(genuine), genuine);
+  }
+  passed++;
+
+  // 20. Sample data never claims to be a NAFDAC record. Every verdict built from
+  // the fictional dataset names its source as a sample, each sample alert links
+  // to the real alert it copies, and the report packet is marked as a test.
+  assert.equal(seedData.sample_data, true);
+  for (const a of seedData.nafdac_alerts) {
+    assert.match(a.pattern_of, /^NAFDAC Public Alert \d{3}\/2026$/, a.alert_id);
+    assert.ok(a.source_url.startsWith("https://nafdac.gov.ng/"), a.alert_id);
+  }
+  for (const b of seedData.blacklisted_manufacturers) assert.equal(b.source_url, "", b.manufacturer_name);
+  const NAFDAC_CLAIM = /NAFDAC (issued|has|public alert|alert|greenbook|blacklist)|blacklisted by NAFDAC|NAFDAC's/i;
+  const sampleRuns = [
+    ...seedData.demo_fixtures.map((f) => verifyDrugPack(getFixtureById(f.id)!.pack, { lga: f.default_lga, reference_date: "2026-12" })),
+    verifyDrugPack({ ...lonart, stated_manufacturer: "Crestwood Saunders Ltd" }, { lga: "Ilorin South", reference_date: "2026-12" }),
+    verifyDrugPack({ ...lonart, product_name: "Amoxiclan 625mg", nafdac_reg_no: "C7-5630", batch_no: "OK3N", stated_manufacturer: "Ourika Laboratories Ltd" }, { lga: "Ilorin South", reference_date: "2026-12" }),
+  ];
+  const verdictsSeen = new Set(sampleRuns.map((r) => r.verdict));
+  for (const v of ["STOP_DO_NOT_TAKE", "NO_ALERT_VERIFY_MAS", "CAUTION_CHECK_FURTHER"]) assert.ok(verdictsSeen.has(v as never), v);
+  for (const r of sampleRuns) {
+    const texts = [r.headline, r.next_step_summary, ...r.findings.flatMap((f) => [f.title, f.detail])];
+    for (const t of texts) assert.ok(!NAFDAC_CLAIM.test(t), `claims a NAFDAC record: ${t}`);
+    const packet = r.next_actions.nafdac_report_packet;
+    if (packet) {
+      assert.ok(packet.subject.startsWith("[SAMPLE DATA TEST, NOT A REAL REPORT]"), packet.subject);
+      assert.ok(packet.body.startsWith("SAMPLE DATA TEST"), packet.body.slice(0, 60));
+    }
   }
   passed++;
 
