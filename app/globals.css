@@ -56,3 +56,13 @@ body {
   font-family: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
+
+/* iOS Safari zooms the whole page when a form field under 16px gets focus. Keep fields at 16px on
+   phones; the compact sizes return from the sm breakpoint up. Unlayered, so it beats utilities. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
