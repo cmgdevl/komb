@@ -40,6 +40,23 @@ Wired into the app: `app/favicon.ico` (16/32/48), `app/icon.svg`, `app/apple-ico
 `public/icon.svg`, `public/icons/icon-{192,512}.png`, `public/icons/icon-maskable-512.png`
 (manifest), and `public/og.jpg` (Open Graph / X card, declared in `app/layout.tsx`).
 
+## Icons: Lucide at stroke 1.5
+
+The app uses [Lucide](https://lucide.dev) (`lucide-react`). Chosen after comparing nine libraries
+(Lucide, Phosphor, Tabler, Carbon, Material Symbols, Heroicons, Remix Icon, Iconoir) against the logo:
+it covers all the app's icons cleanly, stays neutral next to IBM Plex and needs no extra package.
+
+Rules:
+
+- Always `strokeWidth={1.5}`, at every size. Don't mix weights.
+- Sizes: `h-3.5 w-3.5` inline with small text, `h-4 w-4` in buttons and inputs, `h-5 w-5` for the
+  verdict icon. Nothing larger inside the UI.
+- Colour comes from the text it sits with (`currentColor`), or `text-brand` for status icons such as
+  Online and the radar. Verdict icons take their verdict colour.
+- Icons that stand alone (the trash button, for example) need an `aria-label` on their button.
+- Don't use Lucide's check marks to suggest a pack is genuine. A tick means "this rule found nothing",
+  never "this medicine is real".
+
 ## Colour
 
 Every colour is a token in `app/globals.css` (`@theme`), used as Tailwind classes such as `bg-brand`,
