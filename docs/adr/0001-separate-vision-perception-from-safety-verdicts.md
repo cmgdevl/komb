@@ -17,4 +17,4 @@ We deliberately reject LLM verdict fields, LLM typo lists, and arbitrary 0–100
 ## Consequences
 
 - Any new safety rule must live in `lib/verification-engine.ts`, never in the system prompt.
-- Pinned by `scripts/test-exhaustive.ts` (1,000+ deterministic invariant cases) and `scripts/test-vision-packs.ts` (4 live official pack photos).
+- Pinned by `scripts/test-exhaustive.ts` (deterministic rule matrix) and the live tier of `scripts/test-e2e.ts` (the 4 official pack photos read by Gemini through the real UI).

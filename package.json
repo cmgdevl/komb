@@ -8,12 +8,14 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "check:effects": "tsx scripts/check-no-effects.ts",
+    "check:em-dash": "tsx scripts/check-no-em-dash.ts",
     "test:engine": "tsx scripts/test-engine.ts",
     "test:exhaustive": "tsx scripts/test-exhaustive.ts",
-    "test:api": "tsx scripts/test-api.ts",
-    "test:vision": "tsx scripts/test-vision-packs.ts",
-    "ingest:alert": "tsx scripts/ingest-alert.ts",
-    "check:em-dash": "tsx scripts/check-no-em-dash.ts"
+    "test:e2e": "next build && tsx scripts/test-e2e.ts",
+    "test": "npm run typecheck && npm run check:effects && npm run check:em-dash && npm run test:engine && npm run test:exhaustive && npm run test:e2e",
+    "verify:sources": "tsx scripts/verify-sources.ts",
+    "ingest:alert": "tsx scripts/ingest-alert.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",
@@ -28,6 +30,7 @@
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "playwright": "^1.66.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.19.2",
     "typescript": "^5.8.2"
