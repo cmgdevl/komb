@@ -407,7 +407,8 @@
         "has_physical_factory_address": true,
         "has_mas_scratch_panel": false,
         "mas_vendor_hint": null,
-        "unreadable_fields": []
+        "unreadable_fields": [],
+        "low_confidence_fields": []
       }
     },
     {
@@ -432,7 +433,8 @@
         "has_physical_factory_address": true,
         "has_mas_scratch_panel": false,
         "mas_vendor_hint": null,
-        "unreadable_fields": []
+        "unreadable_fields": [],
+        "low_confidence_fields": []
       }
     },
     {
@@ -457,7 +459,8 @@
         "has_physical_factory_address": true,
         "has_mas_scratch_panel": false,
         "mas_vendor_hint": null,
-        "unreadable_fields": []
+        "unreadable_fields": [],
+        "low_confidence_fields": []
       }
     },
     {
@@ -482,7 +485,8 @@
         "has_physical_factory_address": true,
         "has_mas_scratch_panel": true,
         "mas_vendor_hint": "Sproxil",
-        "unreadable_fields": []
+        "unreadable_fields": [],
+        "low_confidence_fields": []
       }
     },
     {
@@ -507,7 +511,8 @@
         "has_physical_factory_address": false,
         "has_mas_scratch_panel": false,
         "mas_vendor_hint": null,
-        "unreadable_fields": []
+        "unreadable_fields": [],
+        "low_confidence_fields": []
       }
     }
   ]

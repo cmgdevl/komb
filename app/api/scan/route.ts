@@ -6,6 +6,7 @@ import {
   setCachedOcr,
 } from "@/lib/ocr-cache";
 import { checkAndRecordRadarSighting } from "@/lib/radar-store";
+import { checkVisionRateLimit } from "@/lib/rate-limit";
 import { buildScanResponse } from "@/lib/scan-record";
 import {
   ScanRequestSchema,
@@ -139,6 +140,7 @@ export async function POST(req: NextRequest) {
       has_mas_scratch_panel: m.has_mas_scratch_panel ?? null,
       mas_vendor_hint: m.mas_vendor_hint ?? null,
       unreadable_fields: [],
+      low_confidence_fields: [],
     };
     modeUsed = "manual";
   } else {
@@ -161,6 +163,19 @@ export async function POST(req: NextRequest) {
       modelUsed = cached.model_used;
       visionCacheHit = true;
     } else {
+      const rl = await checkVisionRateLimit(deriveDeviceKey(req, reqData.device_id));
+      if (!rl.allowed) {
+        return NextResponse.json(
+          {
+            error_code: "VISION_RATE_LIMITED",
+            message: `Too many live photo scans from this device. Try again in ${rl.retry_after_seconds}s or use Manual entry (unlimited & instant).`,
+          },
+          {
+            status: 429,
+            headers: { "Retry-After": String(rl.retry_after_seconds) },
+          }
+        );
+      }
       try {
         const visionRes = await extractPackFromImages(images);
         extracted = visionRes.pack;

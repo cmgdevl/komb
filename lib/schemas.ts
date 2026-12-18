@@ -33,6 +33,7 @@ export const ExtractionSchema = z.object({
   has_mas_scratch_panel: z.boolean().nullable(),
   mas_vendor_hint: z.string().nullable(),
   unreadable_fields: z.array(z.string()),
+  low_confidence_fields: z.array(z.string()).default([]),
 });
 
 export type VisionExtractedPack = z.infer<typeof ExtractionSchema>;
@@ -67,6 +68,10 @@ export const EXTRACTION_JSON_SCHEMA = {
       type: "array",
       items: { type: "string" },
     },
+    low_confidence_fields: {
+      type: "array",
+      items: { type: "string" },
+    },
   },
   required: [
     "is_medicine_pack",
@@ -86,6 +91,7 @@ export const EXTRACTION_JSON_SCHEMA = {
     "has_mas_scratch_panel",
     "mas_vendor_hint",
     "unreadable_fields",
+    "low_confidence_fields",
   ],
 } as const;
 

@@ -5,6 +5,10 @@ import {
   listActiveRadarItems,
   resetLocalRadarStore,
 } from "../lib/radar-store";
+import {
+  checkVisionRateLimit,
+  resetLocalRateLimit,
+} from "../lib/rate-limit";
 import { buildScanResponse } from "../lib/scan-record";
 import {
   ExtractionSchema,
@@ -65,6 +69,7 @@ function makeCleanPack(overrides: Partial<VisionExtractedPack> = {}): VisionExtr
     has_mas_scratch_panel: true,
     mas_vendor_hint: "Sproxil",
     unreadable_fields: [],
+    low_confidence_fields: [],
     ...overrides,
   };
 }
@@ -840,6 +845,26 @@ async function main() {
     });
     assert.equal(res.greenbook_comparison?.reg_no, "04-0411");
     assert.equal(res.greenbook_comparison?.match, true);
+  });
+
+  await runCaseAsync("rate_limiter", "blocks after limit and resets after window", async () => {
+    resetLocalRateLimit();
+    const t0 = 1_800_000_000_000;
+    for (let i = 1; i <= 5; i++) {
+      const dec = await checkVisionRateLimit("rl-client-1", t0 + i * 1000, 5);
+      assert.equal(dec.allowed, true);
+      assert.equal(dec.remaining, 5 - i);
+    }
+    const blocked = await checkVisionRateLimit("rl-client-1", t0 + 10_000, 5);
+    assert.equal(blocked.allowed, false);
+    assert.ok(blocked.retry_after_seconds > 0);
+    // Different client remains unaffected
+    const other = await checkVisionRateLimit("rl-client-2", t0 + 10_000, 5);
+    assert.equal(other.allowed, true);
+    // Original client allowed again after 10m window expires
+    const reset = await checkVisionRateLimit("rl-client-1", t0 + 601_000, 5);
+    assert.equal(reset.allowed, true);
+    resetLocalRateLimit();
   });
 
   for (const fixture of seedData.demo_fixtures) {

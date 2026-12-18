@@ -478,6 +478,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           manufacturer_panel_visible: true,
           mfg_date: result.extracted.mfg_date,
           unreadable_fields: [],
+          low_confidence_fields: [],
         })
     );
   }
@@ -519,6 +520,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           manufacturer_panel_visible: true,
           mfg_date: null,
           unreadable_fields: [],
+          low_confidence_fields: [],
         })
     );
   }
@@ -771,6 +773,26 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                         {editingRead ? "Cancel edit" : "Correct a misread digit"}
                       </button>
                     </div>
+
+                    {!editingRead &&
+                      result.extracted.low_confidence_fields &&
+                      result.extracted.low_confidence_fields.length > 0 && (
+                        <div className="mb-3 rounded-lg border border-[#fedf89] bg-[#fffaeb] px-3 py-2 text-[11px] text-[#93370d]">
+                          Glare or blur made{" "}
+                          <span className="font-mono-tabular font-medium">
+                            {result.extracted.low_confidence_fields.join(", ")}
+                          </span>{" "}
+                          hard to read clearly. Check those characters on the box and tap{" "}
+                          <button
+                            type="button"
+                            onClick={() => setEditingRead(true)}
+                            className="font-medium underline underline-offset-2"
+                          >
+                            Correct a misread digit
+                          </button>{" "}
+                          if needed.
+                        </div>
+                      )}
 
                     {editingRead ? (
                       <form onSubmit={handleInlineRecheck} className="space-y-2.5">

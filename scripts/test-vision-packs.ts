@@ -99,6 +99,7 @@ async function main() {
       batch_no: pack.batch_no,
       exp_date: pack.exp_date,
       stated_manufacturer: pack.stated_manufacturer,
+      low_confidence_fields: pack.low_confidence_fields,
     }));
     console.log("  Verdict:", result.verdict, "| Findings:", result.findings.map((f) => f.code).join(", "));
 

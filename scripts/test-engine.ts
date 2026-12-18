@@ -57,6 +57,7 @@ async function runTests() {
       has_mas_scratch_panel: true,
       mas_vendor_hint: "Sproxil",
       unreadable_fields: [],
+      low_confidence_fields: [],
     },
     { lga: "Ilorin South", reference_date: "2026-12" }
   );
@@ -84,6 +85,7 @@ async function runTests() {
       has_mas_scratch_panel: false,
       mas_vendor_hint: null,
       unreadable_fields: [],
+      low_confidence_fields: [],
     },
     { lga: "Ilorin West", reference_date: "2026-12" }
   );
@@ -112,6 +114,7 @@ async function runTests() {
         has_mas_scratch_panel: true,
         mas_vendor_hint: null,
         unreadable_fields: [],
+      low_confidence_fields: [],
       },
       { lga: "Offa", reference_date: "2026-12" }
     );
@@ -140,6 +143,7 @@ async function runTests() {
       has_mas_scratch_panel: false,
       mas_vendor_hint: null,
       unreadable_fields: [],
+      low_confidence_fields: [],
     },
     { lga: "Ilorin South", reference_date: "2026-12" }
   );
@@ -178,6 +182,7 @@ async function runTests() {
       has_mas_scratch_panel: null,
       mas_vendor_hint: null,
       unreadable_fields: ["nafdac_reg_no", "batch_no", "exp_date"],
+      low_confidence_fields: [],
     },
     { lga: "Ilorin South", reference_date: "2026-12" }
   );
@@ -218,6 +223,7 @@ async function runTests() {
       has_mas_scratch_panel: false,
       mas_vendor_hint: null,
       unreadable_fields: [],
+      low_confidence_fields: [],
     },
     { lga: "Ilorin West", reference_date: "2026-12" }
   );
