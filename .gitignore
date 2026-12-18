@@ -10,5 +10,6 @@ coverage/
 *.log
 *.tsbuildinfo
 next-env.d.ts
+CLAUDE_HANDOFF.md
 .DS_Store
 Thumbs.db
