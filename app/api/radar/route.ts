@@ -5,7 +5,16 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const feed = await listActiveRadarItems();
+  let feed: Awaited<ReturnType<typeof listActiveRadarItems>>;
+  try {
+    feed = await listActiveRadarItems();
+  } catch (err) {
+    console.error("[radar] feed unavailable", err);
+    return NextResponse.json(
+      { error_code: "RADAR_UNAVAILABLE", message: "Radar store could not be read." },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
+    );
+  }
   return NextResponse.json({
     backend: feed.backend,
     window_hours: 48,

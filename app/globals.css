@@ -1,21 +1,53 @@
 @import "tailwindcss";
 
+/*
+ * Komb colour tokens — the only place colours are defined.
+ * Each token becomes a Tailwind utility: --color-brand → bg-brand, text-brand, border-brand, bg-brand/50 …
+ * Rule: green ("safe") only ever means "no NAFDAC warning found". Brand actions use Indigo.
+ * Full table with roles and contrast: docs/BRAND.md
+ */
+@theme {
+  /* Brand — Komb Indigo */
+  --color-brand: #2f3a8f;
+  --color-brand-hover: #252e72;
+
+  /* Ink (text) */
+  --color-ink: #15181c;
+  --color-ink-2: #4b525b;
+  --color-ink-3: #5f6670;
+
+  /* Surfaces and lines */
+  --color-canvas: #f6f5f0;
+  --color-card: #ffffff;
+  --color-line: #e2dfd6;
+  --color-line-strong: #d6d2c7;
+
+  /* Verdict: Stop — do not take */
+  --color-stop: #b42318;
+  --color-stop-tint: #fef3f2;
+  --color-stop-line: #fecdca;
+
+  /* Verdict: Pause — check closely */
+  --color-caution: #b54708;
+  --color-caution-tint: #fffaeb;
+  --color-caution-line: #fedf89;
+
+  /* Verdict: No NAFDAC warning on file (and nothing else) */
+  --color-safe: #0f5d46;
+  --color-safe-tint: #ecfdf5;
+  --color-safe-line: #a7f3d0;
+
+  /* Verdict: Need back or side photo */
+  --color-info: #475467;
+}
+
 :root {
   color-scheme: light;
-  --surface-canvas: #f6f5f0;
-  --surface-card: #ffffff;
-  --surface-subtle: #efede6;
-  --border-hairline: #e2dfd6;
-  --ink-primary: #15181c;
-  --ink-secondary: #4b525b;
-  --ink-muted: #6b727c;
-  --accent-primary: #0f5d46;
-  --accent-hover: #0b4a37;
 }
 
 body {
-  background-color: var(--surface-canvas);
-  color: var(--ink-primary);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
   font-family: var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -23,4 +55,14 @@ body {
 .font-mono-tabular {
   font-family: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* iOS Safari zooms the whole page when a form field under 16px gets focus. Keep fields at 16px on
+   phones; the compact sizes return from the sm breakpoint up. Unlayered, so it beats utilities. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
