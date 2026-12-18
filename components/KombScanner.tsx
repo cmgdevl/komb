@@ -173,7 +173,7 @@ function verdictPalette(verdict: VerdictLevel) {
         card: "border-stop-line bg-stop-tint",
         stripe: "bg-stop",
         badge: "bg-stop text-white",
-        heading: "text-stop-deep",
+        heading: "text-stop",
         label: "Stop — do not take",
         Icon: ShieldAlert,
       };
@@ -182,16 +182,16 @@ function verdictPalette(verdict: VerdictLevel) {
         card: "border-caution-line bg-caution-tint",
         stripe: "bg-caution",
         badge: "bg-caution text-white",
-        heading: "text-caution-deep",
+        heading: "text-caution",
         label: "Pause — check closely",
         Icon: AlertTriangle,
       };
     case "INCOMPLETE_PHOTO":
       return {
-        card: "border-info-line bg-info-tint",
+        card: "border-line-strong bg-card",
         stripe: "bg-info",
         badge: "bg-info text-white",
-        heading: "text-info-deep",
+        heading: "text-info",
         label: "Need back or side photo",
         Icon: ImagePlus,
       };
@@ -200,7 +200,7 @@ function verdictPalette(verdict: VerdictLevel) {
         card: "border-safe-line bg-safe-tint",
         stripe: "bg-safe",
         badge: "bg-safe text-white",
-        heading: "text-safe-deep",
+        heading: "text-safe",
         label: "No NAFDAC warning on file",
         Icon: ShieldCheck,
       };
@@ -755,7 +755,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
               isOnline
                 ? "border-line bg-canvas text-ink"
-                : "border-caution-line bg-caution-tint text-caution-deep"
+                : "border-caution-line bg-caution-tint text-caution"
             }`}
           >
             {isOnline ? (
@@ -770,7 +770,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
         {!isOnline && (
-          <div className="mb-6 rounded-xl border border-caution-line bg-caution-tint px-4 py-3 text-xs text-caution-deep">
+          <div className="mb-6 rounded-xl border border-caution-line bg-caution-tint px-4 py-3 text-xs text-caution">
             You are offline. Manual entry and all 5 NAFDAC rule checks still work on this device;
             camera OCR and the live Kwara LGA radar will reconnect automatically.
           </div>
@@ -849,7 +849,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     <button
                       type="button"
                       onClick={() => backInputRef.current?.click()}
-                      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-info px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-info-deep"
+                      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-info px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-info/90"
                     >
                       <ImagePlus className="h-4 w-4" strokeWidth={1.5} />
                       Add back or side photo
@@ -928,7 +928,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     {!editingRead &&
                       result.extracted.low_confidence_fields &&
                       result.extracted.low_confidence_fields.length > 0 && (
-                        <div className="mb-3 rounded-lg border border-caution-line bg-caution-tint px-3 py-2 text-[11px] text-caution-deep">
+                        <div className="mb-3 rounded-lg border border-caution-line bg-caution-tint px-3 py-2 text-[11px] text-caution">
                           Glare or blur made{" "}
                           <span className="font-mono-tabular font-medium">
                             {result.extracted.low_confidence_fields.join(", ")}
@@ -1013,7 +1013,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                             {result.extracted.exp_date || "Unreadable"}
                           </p>
                         </div>
-                        <div className="col-span-2 sm:col-span-3 border-t border-subtle pt-2">
+                        <div className="col-span-2 sm:col-span-3 border-t border-line pt-2">
                           <span className="text-[11px] text-ink-3">Stated manufacturer</span>
                           <p className="text-ink">
                             {result.extracted.stated_manufacturer || "Unreadable"}
@@ -1026,7 +1026,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   {/* 5. Plain-English Findings & 5-Layer Status Ledger */}
                   <div className="mt-4 rounded-xl border border-line bg-card p-3.5">
                     <p className="mb-2 text-xs font-medium text-ink">What we checked</p>
-                    <div className="divide-y divide-subtle">
+                    <div className="divide-y divide-line">
                       {result.verification.layers_checked.map((layer) => {
                         const st = layerStatusStyle(layer.status);
                         return (
@@ -1106,14 +1106,14 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
                     {result.verification.next_actions.nafdac_report_packet && (
                       <div className="rounded-xl border border-stop-line bg-card p-3.5">
-                        <p className="text-xs font-semibold text-stop-deep">
+                        <p className="text-xs font-semibold text-stop">
                           Send this pack report to NAFDAC
                         </p>
                         <div className="mt-3 flex flex-wrap gap-2">
                           <button
                             type="button"
                             onClick={() => void copyReport(reportText)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-stop px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-stop-deep"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-stop px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-stop/90"
                           >
                             <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
                             <span aria-live="polite">
@@ -1278,7 +1278,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       type="button"
                       disabled={loading || !isOnline}
                       onClick={() => frontInputRef.current?.click()}
-                      className="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-dashed bg-canvas p-3 text-center transition-colors hover:border-brand hover:bg-subtle disabled:opacity-50"
+                      className="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-canvas p-3 text-center transition-colors hover:border-brand hover:bg-card disabled:opacity-50"
                     >
                       <Camera className="h-4 w-4 text-ink-2" strokeWidth={1.5} />
                       <span className="text-xs font-medium text-ink">Front panel</span>
@@ -1312,7 +1312,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       type="button"
                       disabled={loading || !isOnline}
                       onClick={() => backInputRef.current?.click()}
-                      className="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-dashed bg-canvas p-3 text-center transition-colors hover:border-brand hover:bg-subtle disabled:opacity-50"
+                      className="flex h-32 w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-canvas p-3 text-center transition-colors hover:border-brand hover:bg-card disabled:opacity-50"
                     >
                       <ImagePlus className="h-4 w-4 text-ink-2" strokeWidth={1.5} />
                       <span className="text-xs font-medium text-ink">Back or side panel</span>
@@ -1497,7 +1497,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full rounded-lg border border-ink bg-ink px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-ink-hover disabled:opacity-50"
+                      className="w-full rounded-lg border border-brand bg-brand px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
                     >
                       Check against NAFDAC rules
                     </button>
@@ -1544,7 +1544,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               {(radarError || !isOnline) && radarFeed && (
                 <p
                   role="status"
-                  className="mb-3 flex items-start gap-2 rounded-xl border border-line-strong bg-subtle px-3 py-2 text-[11px] leading-relaxed text-ink-2"
+                  className="mb-3 flex items-start gap-2 rounded-xl border border-line-strong bg-canvas px-3 py-2 text-[11px] leading-relaxed text-ink-2"
                 >
                   <WifiOff className="mt-px h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
                   <span>
@@ -1557,7 +1557,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
               {!radarFeed ? (
                 radarError ? (
-                  <div role="status" className="rounded-xl border border-line-strong bg-subtle p-4 text-xs text-ink-2">
+                  <div role="status" className="rounded-xl border border-line-strong bg-canvas p-4 text-xs text-ink-2">
                     <p className="font-semibold text-ink">The radar couldn&apos;t load</p>
                     <p className="mt-1 leading-relaxed">
                       Sightings from other phones aren&apos;t shown. That doesn&apos;t mean there are none
@@ -1691,7 +1691,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   No scans logged yet. Checked packs appear here for CSV carton audit export.
                 </div>
               ) : (
-                <ul className="max-h-80 divide-y divide-subtle overflow-y-auto">
+                <ul className="max-h-80 divide-y divide-line overflow-y-auto">
                   {logs.map((item) => (
                     <li
                       key={item.scan_id}
@@ -1721,7 +1721,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               )}
             </section>
 
-            <footer className="rounded-xl border border-line bg-subtle p-4 text-[11px] leading-relaxed text-ink-2">
+            <footer className="rounded-xl border border-line bg-canvas p-4 text-[11px] leading-relaxed text-ink-2">
               <p className="font-medium text-ink">Verified offline regulatory subset</p>
               <p className="font-mono-tabular mt-1">
                 {catalog.counts.nafdac_alerts} alerts · {catalog.counts.blacklisted_manufacturers}{" "}

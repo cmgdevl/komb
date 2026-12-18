@@ -68,19 +68,20 @@ button, link or logo carries the "safe" signal.
 
 Contrast is WCAG 2 against the background the colour is actually used on. AA needs 4.5:1 for body text.
 
+There are 19 colours. Before adding one, check whether an existing token already does the job.
+
 ### Brand
 
 | Token | Hex | Role | Contrast |
 |---|---|---|---|
-| `brand` | `#2f3a8f` | Logo tile, Check photo button, links, focus borders, online and radar icons, radar progress bars, MAS SMS button | 9.9:1 on white |
+| `brand` | `#2f3a8f` | Logo tile, every primary button (Check photo, Check against NAFDAC rules, Try again, Retake photo), links, focus rings, online and radar icons, radar progress bars, MAS SMS button | 9.9:1 on white |
 | `brand-hover` | `#252e72` | Hover state of brand buttons | 12.3:1 |
 
 ### Ink (text)
 
 | Token | Hex | Role | Contrast on canvas |
 |---|---|---|---|
-| `ink` | `#15181c` | Headings, body text, the manual-check submit button | 16.3:1 |
-| `ink-hover` | `#2c3138` | Hover of that one black button | — |
+| `ink` | `#15181c` | Headings, body text | 16.3:1 |
 | `ink-2` | `#4b525b` | Secondary text, descriptions | 7.2:1 |
 | `ink-3` | `#5f6670` | Labels, hints, timestamps | 5.3:1 |
 
@@ -88,39 +89,34 @@ Contrast is WCAG 2 against the background the colour is actually used on. AA nee
 
 | Token | Hex | Role |
 |---|---|---|
-| `canvas` | `#f6f5f0` | Page background, inputs, browser theme colour |
-| `card` | `#ffffff` | Cards and panels |
-| `subtle` | `#efede6` | Footer note, list dividers |
-| `line` | `#e2dfd6` | Card borders |
-| `line-strong` | `#d6d2c7` | Input and button borders |
-| `line-dashed` | `#c9c4b7` | Dashed photo drop zones only |
+| `canvas` | `#f6f5f0` | Page background, inputs, photo drop zones, notes (footer, radar notices, error icon tile), browser theme colour |
+| `card` | `#ffffff` | Cards and panels, the "Need back or side photo" result card |
+| `line` | `#e2dfd6` | Card borders, dividers |
+| `line-strong` | `#d6d2c7` | Input, button and drop-zone borders, error card and notes |
 
 ### Verdicts (meaning, not decoration)
 
-Each verdict has a main colour (icon, badge fill, button), a `-deep` shade (heading text on the tint),
-a `-tint` (card background) and a `-line` (card border).
+Each verdict has a main colour (icon, badge fill, heading text, button), a `-tint` (card background)
+and a `-line` (card border). Button hovers use the main colour at 90% (`hover:bg-stop/90`).
 
-| Verdict | Main | Deep | Tint | Line | Text contrast on tint |
-|---|---|---|---|---|---|
-| Stop — do not take | `stop` `#b42318` | `#912018` | `#fef3f2` | `#fecdca` | 6.0 / 8.0 |
-| Pause — check further | `caution` `#b54708` | `#93370d` | `#fffaeb` | `#fedf89` | 5.2 / 7.2 |
-| No NAFDAC warning on file | `safe` `#0f5d46` | `#0b4a37` | `#ecfdf5` | `#a7f3d0` | 7.5 / 9.7 |
-| Need back or side photo | `info` `#475467` | `#344054` | `#f2f4f7` | `#d0d5dd` | 7.0 / 9.5 |
+| Verdict | Main | Tint | Line | Heading contrast on tint |
+|---|---|---|---|---|
+| Stop — do not take | `stop` `#b42318` | `#fef3f2` | `#fecdca` | 6.0:1 |
+| Pause — check closely | `caution` `#b54708` | `#fffaeb` | `#fedf89` | 5.2:1 |
+| No NAFDAC warning on file | `safe` `#0f5d46` | `#ecfdf5` | `#a7f3d0` | 7.5:1 |
+| Need back or side photo | `info` `#475467` | uses `card` | uses `line-strong` | 7.7:1 on white |
 
 Stop and caution look almost the same to people with red-green colour blindness. Verdict badges must
 always keep their words and icons; never show a verdict by colour alone.
 
-### Candidates to merge or remove
-
-These would shrink the palette without changing what anything means:
-
-- `ink-hover` — used by one button. Making that button `brand` like Check photo removes both it and
-  the only black primary button.
-- `line-dashed` — two drop zones. Could use `line-strong`.
-- `subtle` — could be `line` for dividers and `canvas` for the footer.
-- The four `-deep` shades — headings could use the main colour; all still pass AA except caution on
-  its tint, which drops to 5.2:1 (still passes).
-- `info-tint` / `info-line` — one card. Could reuse `subtle` / `line-strong`.
+Errors ("Not checked") are deliberately neutral (`card`, `line-strong`, `ink`), never stop red or
+caution amber: a failed check is not a verdict.
 
 Don't remove `stop`, `caution`, `safe` or `info`, or merge any two of them: each is a different
 instruction to the person holding the medicine.
+
+### Removed in the palette trim
+
+`ink-hover`, `line-dashed`, `subtle`, `stop-deep`, `caution-deep`, `safe-deep`, `info-deep`,
+`info-tint` and `info-line` were merged into the tokens above. The black manual-check button became
+Indigo, so every primary action now looks the same.

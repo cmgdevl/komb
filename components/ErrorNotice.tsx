@@ -50,7 +50,7 @@ export const ErrorNotice = forwardRef<HTMLDivElement, ErrorNoticeProps>(function
       className="rounded-2xl border border-line-strong bg-card p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand"
     >
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-subtle text-ink-2">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-canvas text-ink-2">
           <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
@@ -109,7 +109,7 @@ export const ErrorNotice = forwardRef<HTMLDivElement, ErrorNoticeProps>(function
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss this message"
-          className="-m-1 rounded-lg p-1 text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
+          className="-m-1 rounded-lg p-1 text-ink-3 transition-colors hover:bg-canvas hover:text-ink"
         >
           <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
         </button>

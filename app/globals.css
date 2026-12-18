@@ -13,41 +13,32 @@
 
   /* Ink (text) */
   --color-ink: #15181c;
-  --color-ink-hover: #2c3138;
   --color-ink-2: #4b525b;
   --color-ink-3: #5f6670;
 
   /* Surfaces and lines */
   --color-canvas: #f6f5f0;
   --color-card: #ffffff;
-  --color-subtle: #efede6;
   --color-line: #e2dfd6;
   --color-line-strong: #d6d2c7;
-  --color-line-dashed: #c9c4b7;
 
   /* Verdict: Stop — do not take */
   --color-stop: #b42318;
-  --color-stop-deep: #912018;
   --color-stop-tint: #fef3f2;
   --color-stop-line: #fecdca;
 
   /* Verdict: Pause — check closely */
   --color-caution: #b54708;
-  --color-caution-deep: #93370d;
   --color-caution-tint: #fffaeb;
   --color-caution-line: #fedf89;
 
   /* Verdict: No NAFDAC warning on file (and nothing else) */
   --color-safe: #0f5d46;
-  --color-safe-deep: #0b4a37;
   --color-safe-tint: #ecfdf5;
   --color-safe-line: #a7f3d0;
 
   /* Verdict: Need back or side photo */
   --color-info: #475467;
-  --color-info-deep: #344054;
-  --color-info-tint: #f2f4f7;
-  --color-info-line: #d0d5dd;
 }
 
 :root {
