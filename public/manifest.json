@@ -1,0 +1,17 @@
+{
+  "name": "Komb \u2014 Fake Drug Scanner & Outbreak Radar",
+  "short_name": "Komb",
+  "description": "Offline-first medicine label verification and local LGA cluster screening for Nigeria.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0b",
+  "theme_color": "#0a0a0b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
