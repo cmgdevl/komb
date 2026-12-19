@@ -3,7 +3,7 @@
 **Project:** Komb: Fake Drug Pre-Purchase Screener & Shared LGA Outbreak Radar  
 **Track:** Build (Agentic AI & Local Models)  
 **Core Principle:** Strict separation of AI perception (multimodal OCR + regulatory alert parsing) from deterministic medical safety decisions, checked against alert, blacklist and registry records.  
-**Agents:** Gemini built the first prototype as a coding agent. Claude Code audited it, fixed what it found, wrote the end-to-end and collision tests, moved the demo to sample data and built the Indigo redesign. Inside the product, Gemini 3.1 Flash Lite reads pack photos and NAFDAC alert notices.
+**Agents:** Gemini CLI built the first prototype as a coding agent. Claude Code audited it, fixed what it found, wrote the end-to-end and collision tests, moved the demo to sample data and built the Indigo redesign. Inside the product, Gemini 3.1 Flash Lite reads pack photos and NAFDAC alert notices.
 
 **Read this first:** entries 1 to 6 describe the build on real NAFDAC records (real alert numbers, Greenbook numbers and pack photos). Entry 7 records the move to fictional sample data, so the names in the earlier entries no longer appear in the code.
 

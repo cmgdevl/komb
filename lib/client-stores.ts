@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { readJsonSafely } from "@/lib/scan-errors";
 import type { ClientLogRecord } from "@/lib/schemas";
+import { applyTheme, readThemeChoice, THEME_STORAGE_KEY, type ThemeChoice } from "@/lib/theme";
 
 const LOGS_STORAGE_KEY = "komb_recent_scans_v2";
 const DEVICE_STORAGE_KEY = "komb_anon_device_id_v1";
@@ -197,4 +198,35 @@ export function syncClock() {
 
 export function useClock(active: boolean): number {
   return useSyncExternalStore(active ? subscribeClock : subscribeNothing, () => clockNow, () => 0);
+}
+
+// Theme choice (Light, Dark, System). The head script applies it before paint; this store only
+// tells the toggle which option is selected and applies a new choice.
+const themeListeners = new Set<() => void>();
+
+function subscribeTheme(onChange: () => void) {
+  themeListeners.add(onChange);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === THEME_STORAGE_KEY) onChange();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    themeListeners.delete(onChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore(subscribeTheme, readThemeChoice, () => "system");
+}
+
+export function setThemeChoice(choice: ThemeChoice): void {
+  try {
+    if (choice === "system") localStorage.removeItem(THEME_STORAGE_KEY);
+    else localStorage.setItem(THEME_STORAGE_KEY, choice);
+  } catch {
+    // Private mode: the choice still applies to this page view.
+  }
+  applyTheme(choice);
+  for (const listener of themeListeners) listener();
 }
