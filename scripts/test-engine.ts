@@ -471,6 +471,42 @@ async function runTests() {
   assert.ok(tiltedGenuine.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
   passed++;
 
+  // 22. A stolen number from a same-ingredient competitor: a fake "Zedmol"
+  // paracetamol by an unknown maker printing Kovipara's C7-2041. The shared
+  // ingredient must not clear it. Misreads of the real brand, a generic name
+  // and the registered maker still clear; an unsure name read pauses.
+  const sameMolecule = (over: Partial<typeof lonart>) =>
+    verifyDrugPack(
+      {
+        ...lonart,
+        product_name: "Zedmol 500mg Tablets",
+        active_ingredient: "Paracetamol",
+        strength: "500mg",
+        nafdac_reg_no: "C7-2041",
+        batch_no: "ZD0001",
+        stated_manufacturer: "Fake Labs Ltd",
+        low_confidence_fields: [],
+        ...over,
+      },
+      { lga: "Ilorin South", reference_date: "2026-12" }
+    );
+  const zedmol = sameMolecule({});
+  assert.equal(zedmol.verdict, "STOP_DO_NOT_TAKE", zedmol.findings.map((f) => f.code).join());
+  assert.ok(zedmol.findings.some((f) => f.code === "CLONED_GREENBOOK_REG_NO"));
+  const zedmolNoMaker = sameMolecule({ stated_manufacturer: null });
+  assert.equal(zedmolNoMaker.verdict, "STOP_DO_NOT_TAKE", "brand mismatch with no maker read");
+  const zedmolUnsure = sameMolecule({ low_confidence_fields: ["product_name"] });
+  assert.equal(zedmolUnsure.verdict, "CAUTION_CHECK_FURTHER", "unsure name read pauses");
+  const misread = sameMolecule({ product_name: "Kovlpara 500mg Tablets", stated_manufacturer: "Kovira Pharmaceuticals Ltd" });
+  assert.equal(misread.verdict, "NO_ALERT_VERIFY_MAS", misread.findings.map((f) => f.code).join());
+  const misreadNoMaker = sameMolecule({ product_name: "Kovipra", stated_manufacturer: null });
+  assert.equal(misreadNoMaker.verdict, "NO_ALERT_VERIFY_MAS", misreadNoMaker.findings.map((f) => f.code).join());
+  const generic = sameMolecule({ product_name: "Paracetamol 500mg Tablets", stated_manufacturer: null });
+  assert.equal(generic.verdict, "NO_ALERT_VERIFY_MAS", generic.findings.map((f) => f.code).join());
+  const ownMaker = sameMolecule({ stated_manufacturer: "Kovira Pharmaceuticals Ltd" });
+  assert.notEqual(ownMaker.verdict, "STOP_DO_NOT_TAKE", "registered maker on a renamed pack is not stopped");
+  passed++;
+
   console.log(`engine: ${passed} passed`);
 }
 
