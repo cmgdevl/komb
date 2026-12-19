@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { KombLens } from "@/components/KombLens";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { VERDICT_GUIDE, layerStatusStyle, verdictPalette } from "@/lib/verdict-ui";
 import { KombMark } from "@/components/KombMark";
 import {
@@ -919,7 +920,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
   return (
     <div ref={abortOnUnmount} className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-canvas px-4 lg:px-6">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-card px-4 sm:gap-3 lg:px-6">
         <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-xl" aria-label="Komb home">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-deep text-white">
             <KombMark className="h-4 w-auto" />
@@ -927,7 +928,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           <span className="text-base font-semibold tracking-tight text-ink">Komb</span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <ThemeToggle />
           {catalog.sample_data && (
             <span className="hidden rounded-full border border-line px-2.5 py-1 text-xs text-ink-3 sm:inline-flex">
               Sample data
@@ -970,12 +972,12 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
       <div className="relative flex min-h-0 flex-1">
         <main className="flex min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 lg:px-8">
+          <div className="komb-grade min-h-0 flex-1 overflow-y-auto px-4 lg:px-8">
+            <div className="mx-auto w-full max-w-3xl space-y-6 py-6 sm:py-8">
               {catalog.sample_data && (
                 <div
                   data-testid="sample-data-notice"
-                  className="mx-auto flex max-w-xl items-start gap-2 rounded-2xl border border-line bg-card px-3.5 py-2.5 text-[11px] leading-relaxed text-ink-2"
+                  className="flex items-start gap-2.5 rounded-2xl border border-line bg-card/80 px-4 py-3 text-xs leading-relaxed text-ink-2"
                 >
                   <Info className="mt-px h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
                   <p>
@@ -988,7 +990,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               {!isOnline && (
                 <div
                   role="status"
-                  className="mx-auto flex max-w-xl items-start gap-2 rounded-2xl border border-caution-line bg-caution-tint px-3.5 py-2.5 text-xs leading-relaxed text-caution"
+                  className="flex items-start gap-2.5 rounded-2xl border border-caution-line bg-caution-tint px-4 py-3 text-xs leading-relaxed text-caution"
                 >
                   <WifiOff className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
                   <p>

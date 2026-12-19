@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { SITE } from "@/lib/site";
+import { THEME_CANVAS, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -69,8 +70,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(max-width: 767px)", color: "#0d0f13" },
-    { color: "#f6f5f0" },
+    { media: "(prefers-color-scheme: dark)", color: THEME_CANVAS.dark },
+    { media: "(prefers-color-scheme: light)", color: THEME_CANVAS.light },
   ],
   width: "device-width",
   initialScale: 1,
@@ -82,7 +83,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en-NG" className={`${plexSans.variable} ${plexMono.variable}`}>
+    // suppressHydrationWarning: THEME_SCRIPT sets data-theme on <html> before React hydrates.
+    <html lang="en-NG" className={`${plexSans.variable} ${plexMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-canvas text-ink">{children}</body>
     </html>
   );
