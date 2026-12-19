@@ -1,68 +1,276 @@
-# Komb: Fake Drug Pre-Purchase Screener & Shared LGA Outbreak Radar
+<p align="center">
+  <img src="public/brand/png/komb-logo-on-light-1200.png" alt="Komb" width="360">
+</p>
 
-> **AI reads both sides of the box. Deterministic code checks it against alerts, a blacklist and a registry. Shared radar warns your LGA.**
+<h1 align="center">Komb</h1>
 
-> **The demo runs on fictional sample data.** Every medicine, company, registration number, batch and alert in `data/komb-seed-data.json` is made up, copying the patterns of real 2026 NAFDAC alerts. The NAFDAC reporting contacts, MAS shortcodes and Kwara LGAs are real.
+<p align="center"><b>Check a medicine pack before you take it.</b><br>
+Photograph both sides of the box. Komb reads the label, checks it against safety alerts, a company blacklist and a drug registry, and warns your Kwara LGA when the same suspect batch keeps turning up.</p>
 
-Built for **Kwara AI Summit 2.0** (Track: **Build: Agentic AI & Local Models**).
+<p align="center"><b><a href="#run-it-locally">Run it</a> · <a href="#the-journey-a-pack-with-a-stolen-number">The journey</a> · <a href="#how-komb-meets-the-summit">Summit fit</a> · <a href="#built-with-ai-agents">Built with AI agents</a> · <a href="AGENT_LOG.md">Agent log</a></b></p>
 
-## Quick Start
+Komb gives a person standing at a chemist's counter a decision in a few seconds: **Stop**, **Pause** or **No warning on file**, with every reason shown. An AI model only *reads* the pack. Plain code makes the *decision*, against records a person can open and check. Komb never says a medicine is genuine. It says what it checked, what it found, and what to do next.
+
+Built for **Kwara AI Summit 2.0**, Build track (Agentic AI & Local Models). See [how it meets the summit](#how-komb-meets-the-summit).
+
+> **The demo runs on fictional sample data**, as the summit asks. Every medicine, company, registration number, batch and alert in it is made up. Each sample alert copies the pattern of a real 2026 NAFDAC public alert and links to it. The NAFDAC reporting contacts, MAS scratch-code shortcodes and Kwara LGAs are real.
+
+## At a glance
+
+| | |
+| :--- | :--- |
+| **What it is** | A phone web app (installable, works offline for typed entries) that screens a medicine pack before purchase, plus an AI agent that turns raw NAFDAC alert notices into checkable records |
+| **Who it's for** | People buying medicine at patent medicine stores and pharmacies in Kwara State, and the pharmacists who receive stock |
+| **How you use it** | Take a photo of the front and back, or type the details, or tap a sample. Read the verdict and its reasons. Report the pack or check its scratch code from the same screen |
+| **The AI reads, code decides** | The model returns only what is printed on the pack; it has no verdict field ([`lib/schemas.ts`](lib/schemas.ts), [`lib/vision-extractor.ts`](lib/vision-extractor.ts)). The verdict comes from five deterministic checks in [`verifyDrugPack`](lib/verification-engine.ts#L381) |
+| **Catches a stolen number** | A real registration number printed on the wrong medicine is a **Stop**, with the registered owner shown side by side ([`lib/verification-engine.ts`](lib/verification-engine.ts#L589)) |
+| **Never clears an unsure read** | If the model is unsure of the name, number, batch or maker, the answer is **Pause**, never green ([`UNCLEAR_READ`](lib/verification-engine.ts#L726), [engine test 18](scripts/test-engine.ts)) |
+| **Doesn't stop a genuine pack over its maker line** | Right medicine and number with a different printed maker is a **Pause**, not a Stop, because genuine imports print the foreign factory ([`REGISTRY_MAKER_MISMATCH`](lib/verification-engine.ts#L577), engine test 21) |
+| **A radar one phone can't fake** | A batch becomes an LGA alert only after 3 different phones flag it within 48 hours; repeats from one phone count once and typed-in entries never vote ([`lib/radar-store.ts`](lib/radar-store.ts), [`app/api/scan/route.ts`](app/api/scan/route.ts#L257)) |
+| **An agent that keeps the data honest** | The alert ingestion agent reads a NAFDAC notice with Gemini, then checks each number against the registry before filing it as fabricated or stolen, so a genuine product is never blocked ([`lib/alert-ingest.ts`](lib/alert-ingest.ts#L65)) |
+| **Proof** | 21 engine tests, 11 error-state tests, 972 rule-matrix cases, 25 browser end-to-end tests including live photo reads; CI runs all but the live reads on every pull request ([workflow](.github/workflows/ci.yml)) |
+| **Size** | About 8,350 lines of TypeScript and CSS, including 2,100 lines of tests. First commit 2026-12-18 13:51 WAT, at the summit |
+| **Try it** | `npm install && npm run dev`, then tap a sample pack ([Run it locally](#run-it-locally)) |
+
+**Reviewing with an AI assistant?** Give it this README and [AGENT_LOG.md](AGENT_LOG.md). Every claim above links to the code that does it. [Everything Komb does](#everything-komb-does) and [Under the hood](#under-the-hood) are the full reference, and the [code map](#code-map) says where each piece lives.
+
+## The problem
+
+Falsified and substandard medicines reach buyers in Nigeria through the same shops that sell genuine ones. The information that could stop a purchase already exists, but not at the counter:
+
+- **Safety alerts** are published one by one as posts on nafdac.gov.ng. A buyer would have to know the alert exists and read it.
+- **The NAFDAC Greenbook** lists registered products, but a buyer has to search it on a website, and a counterfeit often carries a *real* registration number stolen from another product, so "the number exists" proves nothing.
+- **Blacklisted companies** are named in separate notices.
+- **Scratch codes (MAS)** confirm one pack, but only for the minority of products that have one.
+
+Today a buyer looks at the box and trusts the seller. Nothing puts these sources together, reads the box for them, and explains the result in plain words.
+
+## The idea
+
+Komb puts those sources behind one camera button. The person's job becomes: take two photos, read one sentence, follow one next step.
+
+1. **Read.** Gemini reads the front and back photos and returns only printed fields (name, ingredient, registration number, batch, dates, maker) and which fields it was unsure of.
+2. **Check.** Five deterministic checks run on that read: safety alerts, the company blacklist, a three-way registry match (number, medicine, maker), statutory label and expiry rules, and the shared LGA radar.
+3. **Decide and act.** One of four verdicts, each finding with its reason and source, the registry comparison side by side, a pre-filled report to NAFDAC, and the SMS route for the pack's scratch code.
+
+| Verdict | When | What Komb says to do |
+| :--- | :--- | :--- |
+| **Stop: do not take** | The pack matches an alert, a blacklisted company, a stolen number, or is past expiry | Set it aside, send the pre-filled report |
+| **Pause: check closely** | An unsure read, a lookalike brand name, a maker that differs from the record, missing label details, or a local cluster | Correct any misread field in place (rules re-run instantly, no new AI call), ask for the full carton, scratch the MAS panel |
+| **Need back or side photo** | The registration number wasn't in view | Add the other side, or type the number |
+| **No warning on file** | Nothing matched, and the read was confident | Confirm with the scratch code if the pack has one |
+
+### The journey: a pack with a stolen number
+
+A worked example with the sample data, as it runs in the app (tap **Proquinel front + back (SA-02)**):
+
+1. The front says **PROQUINEL**, Proguanil Tablets B.P. 100mg. The back says **NAFDAC Reg. No.: C7-3316**, **Batch No.: PQ600**, *Manufactured by: Sunking Industry PVC*.
+2. Gemini reads both photos in one call and returns those fields.
+3. The registry says **C7-3316 belongs to Vitaferr B12 Capsules by Telmora Healthcare Ltd**. The medicine on the pack is not the registered one, so the number is stolen: `CLONED_GREENBOOK_REG_NO`.
+4. Sample alert SA-02 also lists C7-3316 and batch PQ600: `NAFDAC_ALERT_SA-02`.
+5. Verdict: **Stop: do not take**. The screen shows the pack's details next to the registered owner's, links the real NAFDAC alert this sample copies (023/2026), and offers the report text.
+
+The same number on a genuine **Vitaferr B12** pack by Telmora passes: the alert only fires when the pack is not the number's real owner. That rule came from a real false alarm the audit caught ([AGENT_LOG.md](AGENT_LOG.md), Override #2).
+
+## How it works
+
+```mermaid
+flowchart LR
+  P["Front + back photos"] --> V["Gemini 3.1 Flash Lite<br/>reads printed fields only"]
+  T["Typed entry<br/>(works offline)"] --> E
+  V --> E["Deterministic engine<br/>verifyDrugPack"]
+  E --> A["Safety alerts"]
+  E --> B["Company blacklist"]
+  E --> G["Registry 3-way match"]
+  E --> S["Label and expiry rules"]
+  E --> R["48 h LGA radar<br/>3 phones, deduplicated"]
+  A & B & G & S & R --> D["Stop / Pause / Need photo / No warning<br/>+ reasons, report, scratch-code SMS"]
+  N["NAFDAC alert notice"] --> I["Ingestion agent<br/>Gemini + registry guardrail"] --> DS["Alert records"]
+  DS --> A
+```
+
+### Built on
+
+| Piece | What it does | Where |
+| :--- | :--- | :--- |
+| Gemini `gemini-3.1-flash-lite` (fallback `gemini-3.5-flash-lite`) via `@google/genai` | Reads pack photos into a fixed JSON schema; reads alert notices for the ingestion agent | [`lib/vision-extractor.ts`](lib/vision-extractor.ts), [`scripts/ingest-alert.ts`](scripts/ingest-alert.ts) |
+| Next.js 16 App Router, React 19 | The app and its three API routes (`/api/scan`, `/api/radar`, `/api/health`) | [`app/`](app) |
+| zod 4 | Validates every model response and request | [`lib/schemas.ts`](lib/schemas.ts) |
+| Upstash Redis REST (optional) | Shares the radar, OCR cache and rate limits across devices; falls back to a local store without it | [`lib/radar-store.ts`](lib/radar-store.ts), [`lib/ocr-cache.ts`](lib/ocr-cache.ts), [`lib/rate-limit.ts`](lib/rate-limit.ts) |
+| Service worker | Lets a returning visitor reload with no network and still check a typed-in pack | [`public/sw.js`](public/sw.js), [`instrumentation-client.ts`](instrumentation-client.ts) |
+
+## Everything Komb does
+
+<details>
+<summary><b>The scanner screen</b>: photos, samples, typed entry, verdict, correction, report</summary>
+
+All in [`components/KombScanner.tsx`](components/KombScanner.tsx).
+
+| Part | What it does |
+| :--- | :--- |
+| Two photo slots | Front and back or side; each photo is resized to at most 1280 px, with a slight contrast boost, on the phone before upload |
+| Sample pack photos | Four rendered fictional packs (SA-01 Rendamal, SA-02 Proquinel front and back, SA-04 Glucorax, genuine Kovipara) read live by Gemini |
+| Instant rule-engine test cases | Five sample packs that skip the photo step and run the rules directly, offline too |
+| Typed entry | Name, ingredient, registration number, batch, maker, expiry, address and scratch-panel answers; checked on the phone when offline |
+| Verdict slip | The verdict, a one-sentence next step, the read-then-rules timing, every finding with its reason and source link |
+| Registry comparator | What the pack says next to what the registry says for that number: green match, amber maker-only difference, red stolen number |
+| Inline correction | Fix a misread field and re-run the rules with no new AI call |
+| Report and scratch code | Pre-filled report text and NAFDAC contacts; the SMS shortcode of the pack's MAS provider (PharmaSecure 38351, Sproxil 38353, Savante 38120, UBQ-t/Kezzler 20966, M-Pedigree 1393) |
+| LGA radar card | Active clusters and tracked batches across all 16 Kwara LGAs, with a stale-data warning when it couldn't refresh |
+| Pharmacy intake ledger | The last 50 checks on this device, exportable as CSV |
+| Error states | Plain-language notices that never leave an old verdict on screen, with a retry countdown when photo reading is rate limited ([`lib/scan-errors.ts`](lib/scan-errors.ts)) |
+
+</details>
+
+<details>
+<summary><b>The alert ingestion agent</b>: from a NAFDAC notice to a checkable record</summary>
+
+[`scripts/ingest-alert.ts`](scripts/ingest-alert.ts) fetches a notice (or reads the sample one), has Gemini extract the product, numbers, batches and makers into a schema, then [`classifyAlertWithGuardrails`](lib/alert-ingest.ts#L65) checks every registration number against the registry. A number that belongs to a registered product is filed as *stolen* (it only fires when a pack isn't that product); an unknown number is filed as *fabricated*. It prints an auditable patch and writes it only with `--apply`, after a person has read it.
+
+</details>
+
+## Under the hood
+
+<details>
+<summary><b>The model never decides</b>: perception and verdicts are separate</summary>
+
+The extraction schema has printed fields, panel visibility and `low_confidence_fields`, and no verdict or risk score ([`lib/schemas.ts`](lib/schemas.ts)). Typos and lookalike names are judged by edit distance in code, not by the model. Decision recorded in [ADR 0001](docs/adr/0001-separate-vision-perception-from-safety-verdicts.md).
+
+</details>
+
+<details>
+<summary><b>Fabricated and stolen numbers are different rules</b></summary>
+
+A fabricated number (one no product holds) is a Stop on sight. A stolen number (a real one printed on the wrong medicine) is a Stop only when the pack isn't the registered product, or carries an alert's batch, so the genuine owner is never blocked. Corporate words like *Ltd* or *Pharma* are ignored when matching company names, so "Bliss Pharma Ltd" never matches a blacklisted "Marlowe Pharma Ltd". [ADR 0002](docs/adr/0002-split-fabricated-and-cloned-nafdac-registration-numbers.md).
+
+</details>
+
+<details>
+<summary><b>The radar can't be faked by one person</b></summary>
+
+Sightings are keyed by LGA, batch and product (never by registration number alone, which would poison a stolen number's real owner), stored per hashed device id, and count toward an alert only from 3 different devices within 48 hours. Typed-in entries never vote. Photo reading is rate limited per device (20 uncached reads per 10 minutes) and per IP (120 in the same window). [ADR 0003](docs/adr/0003-server-deduplicated-lga-radar-keyed-by-batch-and-product.md), [`lib/rate-limit.ts`](lib/rate-limit.ts).
+
+</details>
+
+<details>
+<summary><b>Unsure reads, poor photos and repeat photos</b></summary>
+
+Any uncertain name, number, batch or maker gives Pause. A past expiry read with low confidence gives Pause, not Stop. A misread of a counterfeit's own name (a blurry "ucorax" for Glucorax) is still caught. Identical photos are answered from a SHA-256-keyed OCR cache for 10 minutes ([`lib/ocr-cache.ts`](lib/ocr-cache.ts)). [`scripts/read-sample-photos.ts`](scripts/read-sample-photos.ts) reads tilted, glared, blurred, low-resolution and dim versions of the sample packs repeatedly to see how photo quality changes the answer.
+
+</details>
+
+<details>
+<summary><b>No React effects</b></summary>
+
+The UI uses no `useEffect`: browser state comes from external stores, reveals and cleanups from ref callbacks, start-up work from `instrumentation-client.ts`. `npm run check:effects` fails on any effect. [ADR 0006](docs/adr/0006-ban-react-effects.md), [`lib/client-stores.ts`](lib/client-stores.ts).
+
+</details>
+
+## How Komb meets the summit
+
+| Summit asks for | How Komb meets it | Where to check |
+| :--- | :--- | :--- |
+| A working prototype | Runs locally from a fresh clone; every path is driven end to end in a real browser by the test suite | [`scripts/test-e2e.ts`](scripts/test-e2e.ts), [Run it locally](#run-it-locally) |
+| Built with an AI agent, naming the agents and tools | Built with Gemini and Claude Code as coding agents; Gemini 3.1 Flash Lite is also the agent inside the product | [Built with AI agents](#built-with-ai-agents) |
+| Show what you asked the agent, how you tested its work, and what you fixed or decided yourself | Every override, false alarm and correction is logged with its fix and its test | [AGENT_LOG.md](AGENT_LOG.md) |
+| "Use test or sample data. Keep personal details out of public demos, videos, slides and code repositories." | Fictional sample dataset and rendered sample packs; no personal data is collected or stored on a server (the ledger stays on the device, the radar stores hashed device ids) | [`data/komb-seed-data.json`](data/komb-seed-data.json), [`scripts/check-sample-data.ts`](scripts/check-sample-data.ts) |
+| "Check that you have permission to show any material created by someone else" | No outside photos; outside material is listed with its licence | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+| Built during the hackathon | First commit 2026-12-18 13:51 WAT | `git log --reverse` |
+
+| Judging criterion | Weight | Where Komb shows it |
+| :--- | :--- | :--- |
+| Impact | 25% | A Stop at the counter, before money changes hands; a radar that warns a whole LGA; one-tap reports to NAFDAC |
+| Building with AI agents | 25% | Two AI agents in the product (photo reader, alert ingestion agent with a guardrail); coding agents audited and corrected, every correction tested ([AGENT_LOG.md](AGENT_LOG.md)) |
+| Innovation | 20% | Stolen-number detection with the owner side by side; verdicts that inform rather than certify; a radar one phone can't fake |
+| Feasibility | 15% | Runs on a cheap model (2 to 6 s per check), works offline for typed entries, needs one free API key |
+| Presentation | 15% | Four verdicts in plain words, every reason shown, the [journey](#the-journey-a-pack-with-a-stolen-number) above |
+
+## Built with AI agents
+
+| Agent | Role |
+| :--- | :--- |
+| **Gemini** (coding agent) | Built the first prototype: the Next.js app, the engine, the seed data and the first tests |
+| **Claude Code** (coding agent) | Audited Gemini's work against the live NAFDAC sources, fixed what it found, wrote the end-to-end and collision tests, moved the demo to sample data, and built the Indigo redesign |
+| **Gemini 3.1 Flash Lite** (in the product) | Reads pack photos; reads alert notices for the ingestion agent |
+
+What the agents were asked, what they got wrong, how each fix was tested, and what was decided by a person is in [AGENT_LOG.md](AGENT_LOG.md). A few examples:
+
+- The first version stopped a **genuine** iron supplement because a counterfeit had stolen its number. The fix split stolen from fabricated numbers, with a regression test.
+- A live test showed a blurry photo of a counterfeit coming back **green**. Komb now never clears an unsure read, and the live tests read poor photos five times each.
+- A tilted photo of a **genuine** sample pack was stopped on 2 of 3 reads because the model read the factory address into the maker field. Fixed, and replayed as engine test 21.
+- Decided by a person: verdicts inform a decision and never certify a pack; no percentage scores; sample data only; no React effects; every fix gets a test.
+
+## Proof
+
+| Check | Count (run 2026-12-19) | Command |
+| :--- | :--- | :--- |
+| Engine, radar, rate-limit, ingestion and sample-honesty tests | 21 passed | `npm run test:engine` |
+| Plain-language error states | 11 passed | `npm run test:errors` |
+| Exhaustive rule matrix (every alert, blacklist entry and registry record, expiry formats, lookalikes) | 972 passed | `npm run test:exhaustive` |
+| Browser end-to-end on a production build, including live Gemini photo reads | 25 passed | `npm run test:e2e` |
+| Sample data against the live NAFDAC Greenbook (no collisions) | 84 passed | `npm run check:sample-data` |
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the typecheck, the effect and em dash bans, the engine, error and rule tests, and the end-to-end suite without live photo reads (it has no API key) on every pull request. In the live run, a blurry phone photo of the fake came back Stop or Pause on 5 of 5 fresh reads, never green, and a tilted photo of the genuine pack was green on 5 of 5.
+
+## Code map
+
+```
+app/                     page, layout, SEO files, API routes
+  api/scan/route.ts      photo or typed check: OCR cache, Gemini read, engine, radar
+  api/radar/route.ts     the shared LGA radar feed
+  api/health/route.ts    dataset counts and whether a key is configured
+components/
+  KombScanner.tsx        the whole scanner screen
+  ErrorNotice.tsx, KombMark.tsx
+lib/
+  verification-engine.ts the five checks and the verdict
+  vision-extractor.ts    Gemini photo reading, model fallback
+  alert-ingest.ts        the ingestion agent's registry guardrail
+  radar-store.ts, rate-limit.ts, ocr-cache.ts, client-stores.ts, scan-errors.ts, schemas.ts
+data/komb-seed-data.json fictional sample alerts, blacklist, registry, fixtures
+scripts/                 tests, checks, the ingestion agent, the sample-pack renderer
+docs/adr/                six architecture decisions; docs/BRAND.md
+public/                  service worker, manifest, brand files, rendered sample packs
+```
+
+Files to read first: [`lib/verification-engine.ts`](lib/verification-engine.ts), [`lib/vision-extractor.ts`](lib/vision-extractor.ts), [`app/api/scan/route.ts`](app/api/scan/route.ts), [`lib/alert-ingest.ts`](lib/alert-ingest.ts), [`lib/radar-store.ts`](lib/radar-store.ts), [`scripts/test-e2e.ts`](scripts/test-e2e.ts).
+
+## Run it locally
+
+Needs Node 22 or later. Without any account, the rule engine, typed entry, the sample test cases and the offline tests all work:
 
 ```bash
 npm install
-cp .env.example .env.local
-# Add your free-tier GEMINI_API_KEY from https://aistudio.google.com/apikey
-# Optional (for cross-device Vercel LGA radar): add UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
-npm run dev           # Starts Next.js at http://localhost:3000
+npm run dev                         # http://localhost:3000
+npm run typecheck && npm run test:engine && npm run test:errors && npm run test:exhaustive
+npx playwright install chromium     # once, for the browser tests
+npm run test:e2e -- --offline       # production build + browser tests, no live photo reads
 ```
 
-## Tests
-
-Everything runs locally; CI runs the same scripts.
+Photo reading needs a Gemini API key (free from Google AI Studio). Put it in `.env.local` as `GEMINI_API_KEY`, then `npm run dev` reads photos and `npm run test:e2e` runs the live tier too.
 
 ```bash
-npm test                         # all of the below, in order
-npm run typecheck                # tsc --noEmit
-npm run check:effects            # fails on any useEffect/useLayoutEffect/useInsertionEffect (ADR-0006)
-npm run check:em-dash            # fails on any em dash in code, copy, data or docs
-npm run test:engine              # 21 engine, radar, rate-limit, Loop-1 guardrail and sample-honesty tests
-npm run test:errors              # 11 plain-language error-state tests
-npm run test:exhaustive          # rule matrix: every alert, blacklist entry and registry record, expiry formats, lookalikes
-npm run test:e2e                 # production build + server + Chromium, including live photo reading
-npm run test:e2e -- --offline    # same, without live photo reading (what CI runs; no API key)
+npm run check:sample-data           # needs network: sample data vs the live Greenbook
+npm run ingest:alert                # the ingestion agent on the sample notice (needs the key)
+npx tsx scripts/render-sample-packs.ts   # redraw the sample pack photos
 ```
 
-`test:e2e` starts its own `next start` on a free port with an empty radar store and drives the real UI: verdicts for every demo scenario, typed-in and inline-corrected entries, the saved-checks ledger, a three-phone radar cluster with deduplication, offline checks, and an offline reload through the service worker. Without `--offline` it also reads the four rendered sample pack photos with Gemini, reads a blurry phone photo of the fake 5 more times uncached and fails if any read is cleared, reads a tilted phone photo of the genuine pack 5 times and fails if any read says Stop, checks the OCR cache, and uploads a photo through the file picker; a missing `GEMINI_API_KEY` fails the run rather than skipping. Set `KOMB_CHROMIUM_PATH` to use a Chromium other than Playwright's (`npx playwright install chromium`).
-
-```bash
-npm run check:sample-data        # needs network: proves no sample number, brand or company collides with a live Greenbook record
-npm run ingest:alert             # Loop-1 AI NAFDAC Alert Ingestion Agent (with Greenbook cloned-NRN guardrail)
-npx tsx scripts/render-sample-packs.ts   # redraws the fictional pack photos and their phone-style versions
-node --env-file=.env.local node_modules/.bin/tsx scripts/read-sample-photos.ts 3   # reads each phone-style photo 3 times live and tallies verdicts
-```
-
-## Architecture (Zero-Trust Split: AI Perception + Deterministic Safety + Shared Radar)
-
-| File | Purpose |
+| Setting | Turns on |
 | :--- | :--- |
-| `data/komb-seed-data.json` | Fictional sample dataset (`sample_data: true`). 4 sample alerts, each copying one real 2026 NAFDAC alert and linking to it: SA-01 a fabricated number (pattern of 042/2026), SA-02 a number stolen from a genuine product (023/2026), SA-03 a batch-specific fake of a genuine brand (024/2026), SA-04 misspelled lookalikes (036/2026). 7 sample blacklist entries (one foreign maker with a local marketer), 14 sample registry records, 5 demo fixtures, plus the real MAS shortcodes, NAFDAC reporting contacts and Kwara LGAs. `source_labels` tells the engine to call these "sample alert" and "sample registry", never NAFDAC records. |
-| `lib/schemas.ts` | Zod v4 validation contracts + flat Gemini `EXTRACTION_JSON_SCHEMA` (observable fields + panel visibility only, zero verdicts). |
-| `lib/verification-engine.ts` | Zero-dependency 5-layer deterministic engine (Alerts with fabricated-vs-cloned NRN split, stopword-stripped Blacklist, 3-Way Greenbook, Statutory Label & Expiry Audit + deterministic Levenshtein lookalike check, 48h LGA Radar). |
-| `lib/radar-store.ts` | Real shared 48h LGA Outbreak Radar store backed by Upstash Redis REST API (with automatic local server fallback when env vars are unset). Deduplicates repeat scans per anonymous hashed device ID and keys strictly by `(lga, batch_no, product)`, never by `regNo` alone. |
-| `lib/vision-extractor.ts` | Server-only `@google/genai` v3.11 wrapper accepting **1–2 photos** (front + back/side) via Interactions API (`gemini-3.1-flash-lite`, with automatic fallback to `gemini-3.5-flash-lite` on 429/timeout; single-photo model calls measured 1.9–4.7 s on 2026-12-18, and `npm run test:e2e` prints click-to-verdict time for each official photo). |
-| `scripts/ingest-alert.ts` | Loop-1 Human-in-the-Loop AI Ingestion Agent: fetches/reads raw NAFDAC alert notices, normalizes via Gemini structured JSON, cross-checks Greenbook to separate `cloned_reg_numbers` from `fabricated_reg_numbers`, and outputs an auditable patch (`--apply` on human approval). |
-| `components/KombScanner.tsx` | Mobile-first PWA with 2-photo capture (front + back/side), `INCOMPLETE_PHOTO` second-side prompt, 5 sample demo scenarios, offline manual entry fallback, live 48h LGA radar card, and Pharmacy CSV intake export. |
-| `AGENT_LOG.md` | Full engineering audit, real bugs caught & overridden, and live test verification logs (25% rubric criterion). |
+| `GEMINI_API_KEY` | Photo reading and the ingestion agent |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | Override the reading models |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Shared radar, OCR cache and rate limits across devices |
+| `NEXT_PUBLIC_SITE_URL` | The public URL used in metadata and the sitemap |
+| `KOMB_CHROMIUM_PATH` | A Chromium for the browser tests other than Playwright's |
 
-## Official NAFDAC Verification & Reporting Channels
+## Honest limits
 
-* **MAS physical scratch-PIN verification:** PharmaSecure (`38351`), Sproxil (`38353`), Savante (`38120`), UBQ-t/Kezzler (`20966`), M-Pedigree (`1393`).
-* **Substandard / falsified pack reports:** `sf.alert@nafdac.gov.ng`, toll-free `0800-1-623322`, `reforms@nafdac.gov.ng`, or `https://nafdac.medsafety.io`.
-* **PRASCOR `20543` (free SMS):** Consumer reporting channel for adverse drug reactions (ADRs) and urgent medicine safety concerns.
-* **Official Greenbook lookup:** `https://greenbook.nafdac.gov.ng`.
+- The data is fictional sample data. A real deployment needs the live alert feed and Greenbook records, which the ingestion agent and the registry format are built for.
+- Komb checks what is printed on a pack against records. It can't test what is inside, and a perfect copy of a genuine pack with a genuine number and batch passes; that is what the scratch code is for.
+- Photo reading needs a signal and varies between reads on poor photos; Komb answers Pause rather than green when the model is unsure.
+- Without Upstash the radar, cache and rate limits live on one server instance.
+- Not yet tested with buyers or pharmacists in Kwara.
 
-## Honesty Guardrails
+## Licence
 
-* **Camera OCR requires internet** (server-side Gemini Vision); **typed-in entry and the alert, blacklist, Greenbook and label/expiry rules work offline**. The LGA radar needs signal.
-* Komb **never** claims a medicine is chemically authentic from a photo, and **never** flags an unindexed valid-syntax NRN as fake.
-* With sample data, no verdict says NAFDAC issued anything: findings name a "sample alert" or "sample registry", alert links are labelled as the real alert the sample copies, and the report packet is marked as a sample test (`scripts/test-engine.ts` test 20).
+MIT, see [LICENSE](LICENSE). Libraries, fonts and outside material are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
