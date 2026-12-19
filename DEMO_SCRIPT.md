@@ -1,62 +1,46 @@
-# Komb: 3-Minute Live Stage Demo Script (Kwara AI Summit 2.0)
+# Komb: demo video script (2:00 at most)
 
-**Target Audience:** Kwara AI Summit 2.0 Hackathon Judges  
-**Rubric Fit:** Impact (25%) • Building with AI Agents (25%) • Innovation (20%) • Feasibility (15%) • Presentation (15%)
+**Kwara AI Summit 2.0.** One take or a few cuts, screen recording of the running app plus a voice-over. Total length must stay at or under 2:00.
 
-Every button name and on-screen line quoted below is the app's exact text, and `npm run test:e2e` drives the same flows in a browser.
+**Sample data, said up front.** Every medicine, company, registration number, batch and alert in the demo is fictional, as the summit asks ("Use test or sample data"). Each sample alert copies the pattern of a real 2026 NAFDAC public alert and links to it. The NAFDAC reporting contacts, the MAS scratch-code SMS shortcodes and the Kwara LGAs are real. The first shot says this on screen and in the voice-over.
 
----
-
-## Pre-Stage Checklist (5 Minutes Before Pitch)
-1. Open your live Vercel URL on your phone + laptop (mirror phone or desktop mobile viewport).
-2. Confirm `GET /api/health` shows `status: "ok"`, `key_configured: true`, and `radar_backend: "upstash_redis"`. Without Upstash each server instance keeps its own radar, so phones may not see each other's sightings.
-3. Have **2 friends/judges** open the same live Vercel URL on their phones (LGA `Ilorin South`, wards `Fate Road` and `Challenge`).
-4. Bring **1 real physical medicine box** (e.g., Emzor Paracetamol `04-0411` or Lonart DS `04-9927`) as your physical prop.
-5. Keep a terminal tab open ready to run `npm run ingest:alert` if asked about Loop 1.
+Controls are named below by their text in the app (sample pack names, button names, verdict labels), never by position, because the layout is being redesigned. Verdict lines in *italics* are the app's exact words.
 
 ---
 
-## Timed 3-Minute Flow
+## Before recording
 
-### 0:00 – 0:30 | The Hook (Impact, 25%)
-> "Every day in Ilorin, families walk into a roadside chemist and gamble with their lives. This year alone, NAFDAC issued public alerts for falsified malaria drugs (`042/2026`), counterfeit Augmentin (`024/2026`), misspelled *Forzigar* mimicking *Forxiga* (`036/2026`), and counterfeit Proguanil carrying a **stolen registration number** `04-6433` (`023/2026`). Nobody opens four separate portals at the counter. So we built **Komb**."
-
-### 0:30 – 1:15 | Live Demo #1: Real 2-Photo Vision + Zero-Trust Separation (Feasibility, 15%)
-* **Action (with live `GEMINI_API_KEY`):**
-  1. Under *Try real 2026 NAFDAC and Emzor pack photos*, tap **"Projeanil 2-Side (023/2026)"**. It loads both seized-pack photos from the NAFDAC alert: the front shows `APPLE KING INDUSTRY PVC`, the back shows `Nafdac Reg. No: 04-6433` and `Batch No: BN600`.
-  2. Tap **"Check both photos"**.
-  3. Point to the result: **"Stop: do not take"** with *"Do not take this pack: it matches an active NAFDAC safety alert"*. It lists both `NAFDAC_ALERT_023/2026` and `CLONED_GREENBOOK_REG_NO`, and the Greenbook panel shows `04-6433` belongs to *Feroglobin B12 Capsules* by *Vitabiotics Nigeria Ltd*, not Proguanil. The report buttons open an email to `sf.alert@nafdac.gov.ng` and a call to `0800-1-623322`.
-* **Contrast click (5 seconds):**
-  * Tap the **"Real Feroglobin"** scenario: **"No NAFDAC warning on file"** with *"No NAFDAC warnings found: registration matches Greenbook"* (`GREENBOOK_RECORD_MATCHED`).
-  * Say: *"Same number, `04-6433`, but this is the medicine it was registered to, so it isn't blocked. And Komb never claims a medicine is chemically genuine from a photo. It sends you to the MAS scratch-PIN SMS."*
-
-### 1:15 – 2:00 | Live Demo #2: Cross-Phone 48h Kwara LGA Outbreak Radar (Innovation, 20%)
-* **Action:**
-  1. Set LGA to `Ilorin South`, ward `Tanke`. Tap **"Radar Batch Test"**.
-  2. Point to the finding: **"1 of 3 sightings in Ilorin South (48h)"**.
-  3. Tap **"Radar Batch Test"** again on the same phone: still **"1 of 3"**, with *"Your repeat scan was deduplicated so one phone cannot skew the count."*
-  4. Cue your 2 friends/judges to tap **"Radar Batch Test"** in `Ilorin South`. The third phone gets **"Pause: check closely"** with *"Pause: multiple people in Ilorin South flagged this same batch"*.
-  5. Hit **Refresh** on the *Kwara 48h LGA outbreak radar* card: batch `KW-8821` shows **`3/3`** in red, with the wards people entered (`Tanke, Fate Road, Challenge`).
-  * Say: *"That's Waze for Fake Drugs in Kwara. Chekkit needs paid manufacturer codes. RxAll needs lab spectroscopy hardware. Komb turns every consumer and pharmacy phone into a brand-agnostic early-warning radar."*
-
-### 2:00 – 2:40 | Engineering Honesty & Two-Loop AI Agents (Building with AI Agents, 25%)
-* Show `AGENT_LOG.md`:
-  1. **Loop 1 (`scripts/ingest-alert.ts`):** AI normalizes raw NAFDAC alert notices and **deterministically cross-checks Greenbook** to separate *fabricated* NRNs (`02-3457`) from *cloned* NRNs (`04-6433`) before any dataset update.
-  2. **Loop 2 (`/api/scan`):** Gemini Vision (`gemini-3.1-flash-lite`, falling back to `gemini-3.5-flash-lite`) only transcribes visible text & panel visibility, with **zero safety verdict authority**.
-  3. **Real overrides we caught:** genuine Feroglobin B12 falsely alerted; corporate-suffix blacklist collisions (*Bliss Pharma Ltd* vs *Ocean Plus Pharma Ltd*); `A11-` Greenbook prefixes (*Emzor Dispersible `A11-0947`*); typed-in entries able to fake a radar cluster; and 3 bundled Greenbook numbers the live Greenbook couldn't confirm, now removed. `npm run verify:sources` re-checks every bundled alert, blacklist entry and Greenbook record against the live NAFDAC sites.
-
-### 2:40 – 3:00 | Close & 90-Day Kwara Rollout (Presentation, 15%)
-> "Typed-in checks of a cut strip work with no signal at all, and pharmacies can export their check log as a CSV today. Over the next 90 days, we're piloting Komb with 15 community pharmacies across Ilorin South and West and partnering to expand verified Greenbook coverage. Buying medicine in Kwara shouldn't be a gamble. Thank you."
+1. Run the app with a Gemini key: put `GEMINI_API_KEY` in `.env.local`, then `npm run dev` and open http://localhost:3000. Record at a phone size (390 px wide) or on a phone, so the video reads on small screens.
+2. Clear the intake ledger: the trash button labelled "Clear scan log". A clean ledger makes the result list easy to follow.
+3. Rehearse each tap once. Repeat photos are answered from a 10-minute cache, and each device gets 20 fresh photo reads per 10 minutes, so don't rehearse the photo shots dozens of times.
+4. For the radar shot you need three devices pointed at the same server: three phones on the laptop's Wi-Fi opening `http://<laptop-ip>:3000`, or a deployment with Upstash Redis set (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). Three different browsers or browser profiles on one laptop also count as three devices (private windows of one browser share storage and count as one); if you use them, say so in the voice-over.
+5. Samples to tap, in order: **Proquinel front + back (SA-02)**, **Kovipara 500mg (genuine sample)**, then the test case **Radar Batch Test**. Optional: **Glucorax (sample alert SA-04)**.
+6. Don't send the report email for real. Its subject starts with "[SAMPLE DATA TEST, NOT A REAL REPORT]" so NAFDAC would ignore it, but there is no need to send it.
+7. **If photo reading is slow or fails on the day:** use the instant rule-engine test cases instead. They skip the photo step, run the same rules and work offline. Use **Stolen number C7-3316** in place of the Proquinel photo and **Genuine Vitaferr B12** in place of the Kovipara photo, and say "this is the same check without the photo step".
 
 ---
 
-## Fast Judge Q&A Cheat Sheet
+## Shot list
 
-* **"Can a photo prove a pill has real active ingredient?"**  
-  *No, and Komb explicitly refuses to claim that. It screens packaging rules, alerts, blacklists, cloned NRNs, and local clusters, then hands off to physical MAS scratch-PINs or NAFDAC.*
-* **"What if venue/chemist internet drops?"**  
-  *Typed-in entry still runs the alert, blacklist, Greenbook and label/expiry rules on the phone, and the app reloads with no signal once it has been opened before. Photo reading and the LGA radar need signal and come back when it returns.*
-* **"Where does Greenbook data come from? Does NAFDAC have an API?"**  
-  *There's no documented public API. We bundled 21 Greenbook records, and `npm run verify:sources` re-checks each one against the Greenbook website's own search: 20 are found there, and `04-6433` (Feroglobin B12) is confirmed by NAFDAC Alert 023/2026. Loop 1 is built for audited snapshot updates while we pursue official NAFDAC data access.*
-* **"How do you stop someone from faking an Outbreak Radar alert?"**  
-  *Typed-in entries never count. Only photo reads that already come back Stop or Pause do. Each phone counts once per batch in an LGA per 48 hours, and sightings are keyed by `(LGA, batch, product)`, never by NRN alone, so genuine products sharing a cloned NRN are untouched. Someone with several phones or browsers could still push a batch to 3, which is why a cluster only ever says "Pause: check closely", never "Stop".*
+| Time | On screen | Voice-over |
+| :--- | :--- | :--- |
+| 0:00 to 0:10 | Title card: Komb logo, "Check a medicine pack before you take it", and the line "Demo on fictional sample data. NAFDAC contacts, MAS shortcodes and Kwara LGAs are real." | "This is Komb. Everything you'll see runs on fictional sample data, copied from the patterns of real NAFDAC alerts this year. At a chemist's counter in Kwara, the buyer looks at the box and trusts the seller. Komb checks the box first." |
+| 0:10 to 0:22 | The app. Tap **Proquinel front + back (SA-02)**: both photos load and the counter shows 2/2. Tap **Check both photos**. The reading state shows while Gemini reads (2 to 6 seconds). | "Two photos of a sample pack, front and back. The AI only reads what is printed. It has no say in the verdict." |
+| 0:22 to 0:40 | The result: **Stop: do not take**, *"Do not take this pack: it matches an active safety alert"*. Show the registry comparison: the pack's Proquinel next to the registered owner, Vitaferr B12 Capsules by Telmora Healthcare Ltd, number C7-3316. Scroll to the findings, then tap **Copy pre-filled report**. | "Plain code checks the read against safety alerts, a blacklist and the registry. This pack prints C7-3316, but that number belongs to Vitaferr B12 Capsules. A real number on the wrong medicine means it was stolen, so the answer is Stop. Komb shows the real owner side by side and has the NAFDAC report ready to send." |
+| 0:40 to 0:58 | Tap **Check another pack** (or scroll back to the photos), tap **Kovipara 500mg (genuine sample)**, then **Check photo**. The result: **No warning on file**, *"No warnings found: registration matches the sample registry"*. Point at the scratch-code SMS button. | "Now a genuine sample pack. No warning on file: the number, medicine and maker match the record. Komb doesn't call it genuine. It tells you to confirm the pack with its scratch code, and gives you the SMS to send." |
+| 0:58 to 1:22 | Three devices side by side, each with LGA set to **Ilorin East**. Phone 1 taps **Radar Batch Test**: the finding reads *"1 of 3 sightings in Ilorin East (48h)"*. Phone 1 taps it again: still 1 of 3, with *"Your repeat scan was deduplicated so one phone cannot skew the count."* Phones 2 and 3 tap it. Phone 3 shows **Pause: check closely**, *"Pause: multiple people in Ilorin East flagged this same batch"*. Tap **Refresh** on the radar: batch KW-8821 at 3/3. | "When three different phones flag the same batch in one LGA within 48 hours, everyone checking that batch there sees a Pause. One phone repeating itself counts once, and typed-in entries never count. A cluster says Pause, never Stop." |
+| 1:22 to 1:36 | Switch the phone to airplane mode: the status badge changes to Offline. Tap **Enter pack details manually**, type Product name "Amoxiclan 625mg Tablets", NAFDAC reg no "C7-5630", Batch no "OK3N", tap **Check against NAFDAC rules**. The result: **Stop: do not take**, matched sample alert SA-03, checked on the phone. | "No signal? Typed-in checks still run every rule on the phone. This batch is on a sample alert, so it stops, offline." |
+| 1:36 to 1:52 | `AGENT_LOG.md` open on GitHub, then the README's Proof table: 21 engine tests, 11 error-state tests, 972 rule-matrix cases, 25 browser end-to-end tests, 84 sample-data checks against the live Greenbook. | "We built Komb with Gemini CLI and Claude Code, and logged every time the agents were wrong. A genuine iron supplement was once blocked by a stolen number. A blurry fake once came back green, so now an unsure read is never cleared. Every fix has a test, and CI runs them on every change." |
+| 1:52 to 2:00 | Komb logo and github.com/cmgdevl/komb | "Komb never certifies a medicine. It tells you what it checked, what it found, and what to do next. Buying medicine in Kwara shouldn't be a guess." |
+
+**Optional swap (if the radar can't be filmed):** replace 0:58 to 1:22 with **Glucorax (sample alert SA-04)** and **Check photo**. Say: "This name is one letter off a registered medicine, Glucora, and its batch is on a sample alert. Lookalike names are caught by code, by spelling distance, not by the model's opinion." Read the verdict off the screen; in our live runs this photo came back **Stop: do not take** every time.
+
+---
+
+## Questions judges may ask
+
+- **"Can a photo prove the tablet is real?"** No, and Komb never claims it. It checks what is printed against alerts, the blacklist and the registry, then sends you to the scratch code or to NAFDAC. A perfect copy with a genuine number and batch passes; that is what the scratch code is for.
+- **"Why sample data?"** The summit asks for test or sample data. Each sample alert copies a real 2026 NAFDAC alert pattern and links to it, and `npm run check:sample-data` searched the live Greenbook to make sure no sample name, number or company matches a real one (84 checks passed).
+- **"What does the AI decide?"** Nothing. Gemini returns the printed fields and which ones it was unsure of. Five fixed checks in `lib/verification-engine.ts` make the verdict, and any unsure name, number, batch or maker gives Pause.
+- **"Can one person fake a radar alert?"** One phone counts once per batch per LGA per 48 hours, and typed-in entries never vote. Someone with three phones could still push a batch to three, which is why a cluster only says Pause, never Stop.
+- **"What hasn't been done yet?"** It hasn't been tested with buyers or pharmacists in Kwara, and it runs on fictional data until it is connected to the live alert feed and Greenbook records.
