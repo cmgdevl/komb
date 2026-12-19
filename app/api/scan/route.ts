@@ -5,7 +5,8 @@ import {
   getCachedOcr,
   setCachedOcr,
 } from "@/lib/ocr-cache";
-import { checkAndRecordRadarSighting } from "@/lib/radar-store";
+import { recordLookup } from "@/lib/lookups";
+import { checkAndRecordRadarSighting, hashDeviceId } from "@/lib/radar-store";
 import { checkVisionBudget } from "@/lib/rate-limit";
 import { buildScanResponse } from "@/lib/scan-record";
 import {
@@ -285,6 +286,12 @@ export async function POST(req: NextRequest) {
     totalMs,
     extracted,
     verification,
+  });
+
+  await recordLookup(response, {
+    lga: reqData.lga,
+    ward: reqData.ward,
+    deviceHash: hashDeviceId(deriveDeviceKey(req, reqData.device_id)),
   });
 
   return NextResponse.json(response, { status: 200 });

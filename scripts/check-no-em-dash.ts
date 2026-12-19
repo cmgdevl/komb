@@ -8,7 +8,8 @@ import { join, relative } from "node:path";
 
 const ROOT = process.cwd();
 const SKIP_DIRS = new Set(["node_modules", ".next", ".git"]);
-const SKIP_FILES = new Set(["package-lock.json"]);
+// AGENTS.md is written by `next dev` on every start and is gitignored, so it is not repo text.
+const SKIP_FILES = new Set(["package-lock.json", "AGENTS.md"]);
 const EM_DASH = "\u2014";
 
 function isBinary(buf: Buffer) {
