@@ -13,7 +13,7 @@ Komb gives a person standing at a chemist's counter a decision in a few seconds:
 
 Built for **Kwara AI Summit 2.0**, Build track (Agentic AI & Local Models). See [how it meets the summit](#how-komb-meets-the-summit).
 
-> **The demo runs on fictional sample data**, as the summit asks. Every medicine, company, registration number, batch and alert in it is made up. Each sample alert copies the pattern of a real 2026 NAFDAC public alert and links to it. The NAFDAC reporting contacts, MAS scratch-code shortcodes and Kwara LGAs are real.
+> **The demo packs are fictional**, as the summit asks: every sample medicine, company, number, batch and alert is made up, copies the pattern of a real 2026 NAFDAC public alert and links to it. **Real packs are checked against real NAFDAC records**: 4 public alerts from 2026, 21 registry entries confirmed on 2026-12-18, 7 companies NAFDAC has warned about, and the live NAFDAC Greenbook for any other number. Every finding says which kind of record it rests on. The NAFDAC reporting contacts, MAS scratch-code shortcodes and Kwara LGAs are real.
 
 ## At a glance
 
@@ -28,7 +28,7 @@ Built for **Kwara AI Summit 2.0**, Build track (Agentic AI & Local Models). See 
 | **Doesn't stop a genuine pack over its maker line** | Right medicine and number with a different printed maker is a **Pause**, not a Stop, because genuine imports print the foreign factory ([`REGISTRY_MAKER_MISMATCH`](lib/verification-engine.ts#L577), engine test 21) |
 | **A radar one phone can't fake** | A batch becomes an LGA alert only after 3 different phones flag it within 48 hours; repeats from one phone count once and typed-in entries never vote ([`lib/radar-store.ts`](lib/radar-store.ts), [`app/api/scan/route.ts`](app/api/scan/route.ts#L257)) |
 | **An agent that keeps the data honest** | The alert ingestion agent reads a NAFDAC notice with Gemini, then checks each number against the registry before filing it as fabricated or stolen, so a genuine product is never blocked ([`lib/alert-ingest.ts`](lib/alert-ingest.ts#L65)) |
-| **Proof** | 22 engine tests, 11 error-state tests, 972 rule-matrix cases, 16 Postgres tests, 25 browser end-to-end tests including live photo reads; CI runs all but the live reads on every pull request ([workflow](.github/workflows/ci.yml)) |
+| **Proof** | 24 engine tests, 11 error-state tests, 1,197 rule-matrix cases, 16 Postgres tests, 25 browser end-to-end tests including live photo reads; CI runs all but the live reads on every pull request ([workflow](.github/workflows/ci.yml)) |
 | **Size** | About 8,350 lines of TypeScript and CSS, including 2,100 lines of tests. First commit 2026-12-18 13:51 WAT, at the summit |
 | **Try it** | `npm install && npm run dev`, then tap a sample pack ([Run it locally](#run-it-locally)) |
 
@@ -228,7 +228,8 @@ lib/
   vision-extractor.ts    Gemini photo reading, model fallback
   alert-ingest.ts        the ingestion agent's registry guardrail
   radar-store.ts, rate-limit.ts, ocr-cache.ts, client-stores.ts, scan-errors.ts, schemas.ts
-data/komb-seed-data.json fictional sample alerts, blacklist, registry, fixtures
+data/komb-seed-data.json real NAFDAC and fictional sample alerts, warning list, registry (each record tagged), fixtures
+lib/greenbook-live.ts    live NAFDAC Greenbook lookup for numbers Komb does not hold (3.5 s limit, cached)
 scripts/                 tests, checks, the ingestion agent, the sample-pack renderer
 docs/adr/                six architecture decisions; docs/BRAND.md
 public/                  service worker, manifest, brand files, rendered sample packs
@@ -252,6 +253,7 @@ Photo reading needs a Gemini API key (free from Google AI Studio). Put it in `.e
 
 ```bash
 npm run check:sample-data           # needs network: sample data vs the live Greenbook
+npm run check:greenbook-live        # needs network: real numbers looked up live and compared
 npm run ingest:alert                # the ingestion agent on the sample notice (needs the key)
 npx tsx scripts/render-sample-packs.ts   # redraw the sample pack photos
 ```
@@ -270,7 +272,7 @@ npx tsx scripts/render-sample-packs.ts   # redraw the sample pack photos
 
 ## Honest limits
 
-- The data is fictional sample data. A real deployment needs the live alert feed and Greenbook records, which the ingestion agent and the registry format are built for.
+- Real records are a starting set: 4 alerts and 21 registry entries held locally, plus the live Greenbook. The Greenbook search does not list every registered medicine, so a number it does not return is a note, never a warning, and a mismatch against a live record gives Pause, not Stop. New NAFDAC alerts still have to be added through the ingestion agent; there is no automatic daily sync yet.
 - Komb checks what is printed on a pack against records. It can't test what is inside, and a perfect copy of a genuine pack with a genuine number and batch passes; that is what the scratch code is for.
 - Photo reading needs a signal and varies between reads on poor photos; Komb answers Pause rather than green when the model is unsure.
 - Without `DATABASE_URL` or Upstash the radar lives on one server instance; the OCR cache and rate limits are per instance unless Upstash is set.
