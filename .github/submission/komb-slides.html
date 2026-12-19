@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Komb: Kwara AI Summit 2.0 slides</title>
+<!-- Source of komb-slides.pdf. Render with `npx tsx scripts/render-slides.ts` after `npm install`. -->
+<style>
+  @font-face { font-family: "Plex"; font-weight: 400; src: url("../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Plex"; font-weight: 500; src: url("../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Plex"; font-weight: 600; src: url("../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Plex"; font-weight: 700; src: url("../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2") format("woff2"); }
+
+  :root {
+    --brand: #2f3a8f; --brand-deep: #252e72; --brand-tint: #eceefa;
+    --ink: #15181c; --ink-2: #4b525b; --ink-3: #5f6670;
+    --canvas: #f6f5f0; --card: #ffffff; --raised: #fbfaf7; --line: #e2dfd6; --line-strong: #d6d2c7;
+    --stop: #b42318; --stop-tint: #fef3f2; --stop-line: #fecdca;
+    --caution: #b54708; --caution-tint: #fffaeb; --caution-line: #fedf89;
+    --safe: #0f5d46; --safe-tint: #ecfdf5; --safe-line: #a7f3d0;
+    --info: #475467;
+  }
+  @page { size: 1920px 1080px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--canvas); }
+  body { font-family: "Plex", system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  .slide { position: relative; width: 1920px; height: 1080px; overflow: hidden; padding: 96px 120px 88px; display: flex; flex-direction: column; break-after: page; page-break-after: always; background: var(--canvas); }
+  .slide:last-child { break-after: auto; page-break-after: auto; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 56px; }
+  .brandline { display: flex; align-items: center; gap: 18px; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .brandline svg { height: 36px; width: auto; }
+  .count { font-size: 22px; color: var(--ink-3); }
+  .kicker { font-size: 26px; font-weight: 600; color: var(--brand); margin-bottom: 18px; }
+  h1 { font-size: 76px; line-height: 1.06; font-weight: 600; letter-spacing: -0.025em; max-width: 1500px; }
+  h2 { font-size: 64px; line-height: 1.08; font-weight: 600; letter-spacing: -0.02em; max-width: 1600px; }
+  .lede { margin-top: 28px; font-size: 32px; line-height: 1.4; color: var(--ink-2); max-width: 1400px; }
+  .foot { position: absolute; left: 120px; right: 120px; bottom: 44px; display: flex; justify-content: space-between; font-size: 20px; color: var(--ink-3); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 28px; }
+  .mono { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+
+  /* Slide 1 */
+  .s1 .grid { margin-top: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+  .s1 .src { padding: 36px 34px; min-height: 270px; display: flex; flex-direction: column; gap: 16px; }
+  .s1 .src b { font-size: 30px; font-weight: 600; }
+  .s1 .src span { font-size: 24px; line-height: 1.4; color: var(--ink-2); }
+  .s1 .src .tag { margin-top: auto; font-size: 20px; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 16px; }
+  .s1 .gap { margin-top: 40px; font-size: 30px; line-height: 1.4; }
+  .s1 .gap strong { color: var(--brand); font-weight: 600; }
+  .sample { display: inline-flex; align-items: center; gap: 12px; margin-top: 28px; font-size: 22px; color: var(--ink-2); background: var(--raised); border: 1px solid var(--line); border-radius: 999px; padding: 10px 22px; }
+  .sample i { width: 10px; height: 10px; border-radius: 50%; background: var(--brand); display: inline-block; }
+
+  /* Slide 2 */
+  .flow { margin-top: 64px; display: grid; grid-template-columns: 1fr 64px 1.25fr 64px 1fr; align-items: stretch; }
+  .flow .arrow { display: flex; align-items: center; justify-content: center; color: var(--line-strong); }
+  .flow .arrow svg { width: 40px; height: 40px; }
+  .step { padding: 40px 38px; display: flex; flex-direction: column; gap: 18px; }
+  .step .n { font-size: 22px; font-weight: 600; color: var(--brand); }
+  .step b { font-size: 36px; font-weight: 600; letter-spacing: -0.01em; }
+  .step p { font-size: 25px; line-height: 1.45; color: var(--ink-2); }
+  .checks { list-style: none; display: grid; gap: 12px; margin-top: 4px; }
+  .checks li { font-size: 24px; display: flex; gap: 14px; align-items: center; }
+  .checks li::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--brand); flex: none; }
+  .verdicts { display: grid; gap: 14px; margin-top: 4px; }
+  .pill { display: flex; align-items: center; gap: 14px; font-size: 24px; font-weight: 600; padding: 14px 20px; border-radius: 16px; border: 1px solid; }
+  .pill i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .pill.stop { color: var(--stop); background: var(--stop-tint); border-color: var(--stop-line); } .pill.stop i { background: var(--stop); }
+  .pill.caution { color: var(--caution); background: var(--caution-tint); border-color: var(--caution-line); } .pill.caution i { background: var(--caution); }
+  .pill.info { color: var(--info); background: var(--raised); border-color: var(--line-strong); } .pill.info i { background: var(--info); }
+  .pill.safe { color: var(--safe); background: var(--safe-tint); border-color: var(--safe-line); } .pill.safe i { background: var(--safe); }
+  .s2 .after { margin-top: 44px; font-size: 27px; color: var(--ink-2); }
+  .s2 .after b { color: var(--ink); font-weight: 600; }
+
+  /* Slide 3 */
+  .s3 .body { margin-top: 44px; display: grid; grid-template-columns: 560px 1fr; gap: 48px; flex: 1; min-height: 0; }
+  .packs { display: grid; grid-template-rows: 1fr 1fr; gap: 20px; min-height: 0; }
+  .packs figure { position: relative; border-radius: 24px; overflow: hidden; border: 1px solid var(--line); background: var(--card); min-height: 0; }
+  .packs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .packs figcaption { position: absolute; left: 16px; bottom: 16px; font-size: 19px; font-weight: 500; background: rgba(255,255,255,0.94); border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; }
+  .verdict { border: 1px solid var(--stop-line); background: var(--stop-tint); border-radius: 28px; padding: 32px 38px; display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+  .verdict .badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 12px; background: var(--stop); color: #fff; font-size: 24px; font-weight: 600; border-radius: 999px; padding: 10px 22px; }
+  .verdict .headline { font-size: 33px; font-weight: 600; line-height: 1.2; color: var(--stop); letter-spacing: -0.01em; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
+  .compare > div { padding: 20px 26px; display: flex; flex-direction: column; gap: 6px; }
+  .compare > div + div { border-left: 1px solid var(--line); }
+  .compare small { font-size: 19px; color: var(--ink-3); }
+  .compare b { font-size: 25px; font-weight: 600; line-height: 1.3; }
+  .compare span { font-size: 22px; color: var(--ink-2); }
+  .compare .bad b { color: var(--stop); }
+  .finds { list-style: none; display: grid; gap: 8px; }
+  .finds li { font-size: 21px; line-height: 1.35; display: flex; gap: 14px; }
+  .finds li em { font-style: normal; font-weight: 600; flex: none; min-width: 128px; }
+  .finds .c em { color: var(--stop); } .finds .w em { color: var(--caution); }
+  .passes { display: flex; align-items: center; gap: 14px; font-size: 21px; color: var(--ink); background: var(--card); border: 1px solid var(--safe-line); border-radius: 16px; padding: 14px 20px; margin-top: auto; }
+  .passes i { width: 12px; height: 12px; border-radius: 50%; background: var(--safe); flex: none; }
+
+  /* Slide 4 */
+  .s4 .body { margin-top: 52px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; flex: 1; min-height: 0; }
+  .radar { padding: 44px; display: flex; flex-direction: column; gap: 26px; }
+  .radar .row { display: flex; align-items: baseline; justify-content: space-between; }
+  .radar .row b { font-size: 34px; font-weight: 600; }
+  .radar .row span { font-size: 22px; color: var(--ink-3); }
+  .phones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .phone { border: 1px solid var(--line); border-radius: 20px; padding: 22px 18px; display: flex; flex-direction: column; gap: 10px; background: var(--raised); }
+  .phone small { font-size: 18px; color: var(--ink-3); }
+  .phone b { font-size: 25px; font-weight: 600; }
+  .phone span { font-size: 19px; color: var(--ink-2); line-height: 1.35; }
+  .phone.hit { border-color: var(--caution-line); background: var(--caution-tint); }
+  .phone.hit b { color: var(--caution); }
+  .meter { height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 100%; background: var(--caution); }
+  .rules { list-style: none; display: grid; gap: 16px; }
+  .rules li { font-size: 25px; line-height: 1.4; color: var(--ink-2); padding-left: 30px; position: relative; }
+  .rules li::before { content: ""; position: absolute; left: 0; top: 13px; width: 12px; height: 12px; border-radius: 3px; background: var(--brand); }
+  .rules li b { color: var(--ink); font-weight: 600; }
+  .db { padding: 44px; display: flex; flex-direction: column; gap: 22px; background: var(--brand); border: none; color: #fff; }
+  .db .label { font-size: 22px; font-weight: 600; color: #c9cdf2; }
+  .db b { font-size: 38px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+  .db p { font-size: 25px; line-height: 1.45; color: #e3e5f8; }
+  .db .tables { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: auto; }
+  .db .tables div { border: 1px solid rgba(255,255,255,0.22); border-radius: 18px; padding: 20px 22px; }
+  .db .tables code { font-family: inherit; font-size: 23px; font-weight: 600; color: #fff; }
+  .db .tables span { display: block; margin-top: 8px; font-size: 20px; line-height: 1.4; color: #d5d8f5; }
+
+  /* Slide 5 */
+  .s5 .body { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; flex: 1; min-height: 0; }
+  .col { padding: 40px 42px; display: flex; flex-direction: column; gap: 20px; }
+  .col h3 { font-size: 30px; font-weight: 600; }
+  .agents { display: grid; gap: 14px; }
+  .agents div { font-size: 23px; line-height: 1.4; color: var(--ink-2); }
+  .agents div b { color: var(--ink); font-weight: 600; }
+  .catches { list-style: none; display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 20px; }
+  .catches li { font-size: 22px; line-height: 1.4; color: var(--ink-2); display: grid; grid-template-columns: 1fr 26px 1fr; gap: 10px; align-items: start; }
+  .catches li .to { color: var(--ink-3); text-align: center; }
+  .catches li .fix { color: var(--ink); }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .stat { border: 1px solid var(--line); border-radius: 18px; padding: 18px 22px; background: var(--raised); }
+  .stat b { display: block; font-size: 44px; font-weight: 600; letter-spacing: -0.01em; color: var(--brand); }
+  .stat span { font-size: 20px; color: var(--ink-2); }
+  .links { display: grid; gap: 10px; margin-top: auto; border-top: 1px solid var(--line); padding-top: 20px; }
+  .links div { display: flex; gap: 16px; font-size: 25px; align-items: baseline; }
+  .links small { font-size: 19px; color: var(--ink-3); min-width: 90px; }
+  .links b { font-weight: 600; color: var(--brand); }
+  .limits { font-size: 20px; line-height: 1.45; color: var(--ink-3); }
+</style>
+</head>
+<body>
+
+<!-- 1. Problem -->
+<section class="slide s1">
+  <div class="top">
+    <div class="brandline"><svg viewBox="0 0 44.5 48" aria-hidden="true"><rect x="0" y="0" width="9" height="48" fill="#2f3a8f"/><rect x="12.75" y="0" width="3.5" height="48" fill="#2f3a8f"/><rect x="20.5" y="16" width="6" height="16" fill="#2f3a8f"/><rect x="29.5" y="6" width="6" height="13" fill="#2f3a8f"/><rect x="29.5" y="29" width="6" height="13" fill="#2f3a8f"/><rect x="38.5" y="0" width="6" height="10" fill="#2f3a8f"/><rect x="38.5" y="38" width="6" height="10" fill="#2f3a8f"/></svg>Komb</div>
+    <div class="count">Kwara AI Summit 2.0 · Build track · 1 / 5</div>
+  </div>
+  <div class="kicker">The problem</div>
+  <h1>Buying medicine at the counter is a guess.</h1>
+  <p class="lede">Falsified medicines are sold in the same shops as genuine ones. The facts that could stop a purchase exist, but nobody opens them at the counter.</p>
+  <div class="grid">
+    <div class="card src"><b>Safety alerts</b><span>Published one by one as posts on nafdac.gov.ng.</span><div class="tag">You must know the alert exists</div></div>
+    <div class="card src"><b>The Greenbook</b><span>A website search. A fake often prints a real number stolen from another medicine.</span><div class="tag">"The number exists" proves nothing</div></div>
+    <div class="card src"><b>Blacklisted companies</b><span>Named in separate notices, in no one place.</span><div class="tag">Hard to find at a counter</div></div>
+    <div class="card src"><b>Scratch codes (MAS)</b><span>Confirm one pack by SMS, but only some products carry them.</span><div class="tag">Covers a minority of packs</div></div>
+  </div>
+  <p class="gap">Today the buyer looks at the box and trusts the seller. <strong>Komb checks the box first.</strong></p>
+  <div class="sample"><i></i>Demo uses fictional sample data. NAFDAC contacts, MAS shortcodes and Kwara LGAs are real.</div>
+</section>
+
+<!-- 2. How it works -->
+<section class="slide s2">
+  <div class="top">
+    <div class="brandline"><svg viewBox="0 0 44.5 48" aria-hidden="true"><rect x="0" y="0" width="9" height="48" fill="#2f3a8f"/><rect x="12.75" y="0" width="3.5" height="48" fill="#2f3a8f"/><rect x="20.5" y="16" width="6" height="16" fill="#2f3a8f"/><rect x="29.5" y="6" width="6" height="13" fill="#2f3a8f"/><rect x="29.5" y="29" width="6" height="13" fill="#2f3a8f"/><rect x="38.5" y="0" width="6" height="10" fill="#2f3a8f"/><rect x="38.5" y="38" width="6" height="10" fill="#2f3a8f"/></svg>Komb</div>
+    <div class="count">How it works · 2 / 5</div>
+  </div>
+  <div class="kicker">Two photos, one sentence, one next step</div>
+  <h2>The AI reads. Code decides.</h2>
+  <div class="flow">
+    <div class="card step">
+      <div class="n">1 · Read</div>
+      <b>Gemini reads the label</b>
+      <p>Front and back photos in one call. It returns only what is printed (name, number, batch, dates, maker) and which fields it was unsure of.</p>
+      <p><b style="font-size:25px">It has no verdict field.</b></p>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+    <div class="card step">
+      <div class="n">2 · Check</div>
+      <b>Five fixed checks</b>
+      <ul class="checks">
+        <li>Safety alerts</li>
+        <li>Company blacklist</li>
+        <li>Registry match: number, medicine, maker</li>
+        <li>Label and expiry rules</li>
+        <li>Shared Kwara LGA radar</li>
+      </ul>
+      <p>An unsure read of the name, number, batch or maker is never cleared.</p>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+    <div class="card step">
+      <div class="n">3 · Decide</div>
+      <b>Four answers</b>
+      <div class="verdicts">
+        <div class="pill stop"><i></i>Stop: do not take</div>
+        <div class="pill caution"><i></i>Pause: check closely</div>
+        <div class="pill info"><i></i>Need back or side photo</div>
+        <div class="pill safe"><i></i>No warning on file</div>
+      </div>
+    </div>
+  </div>
+  <p class="after">Every reason shown, then <b>a pre-filled report to NAFDAC</b> or <b>the scratch-code SMS</b> for the pack. Komb informs a decision. It never says a medicine is genuine, and gives no percentage score.</p>
+</section>
+
+<!-- 3. Journey -->
+<section class="slide s3">
+  <div class="top">
+    <div class="brandline"><svg viewBox="0 0 44.5 48" aria-hidden="true"><rect x="0" y="0" width="9" height="48" fill="#2f3a8f"/><rect x="12.75" y="0" width="3.5" height="48" fill="#2f3a8f"/><rect x="20.5" y="16" width="6" height="16" fill="#2f3a8f"/><rect x="29.5" y="6" width="6" height="13" fill="#2f3a8f"/><rect x="29.5" y="29" width="6" height="13" fill="#2f3a8f"/><rect x="38.5" y="0" width="6" height="10" fill="#2f3a8f"/><rect x="38.5" y="38" width="6" height="10" fill="#2f3a8f"/></svg>Komb</div>
+    <div class="count">One sample pack · 3 / 5</div>
+  </div>
+  <div class="kicker">A real number on the wrong medicine</div>
+  <h2>Proquinel prints a stolen registration number.</h2>
+  <div class="body">
+    <div class="packs">
+      <figure><img src="../../public/demo-packs/sample-sa02-proquinel-front.jpg" alt="Sample pack Proquinel, front"><figcaption>Sample pack, front</figcaption></figure>
+      <figure><img src="../../public/demo-packs/sample-sa02-proquinel-back.jpg" alt="Sample pack Proquinel, back"><figcaption>Back: C7-3316, batch PQ600</figcaption></figure>
+    </div>
+    <div class="verdict">
+      <div class="badge">Stop: do not take</div>
+      <div class="headline">Do not take this pack: it matches an active safety alert</div>
+      <div class="compare">
+        <div class="bad"><small>What the pack says</small><b>Proquinel (Proguanil Tablet B.P 100mg)</b><span>Sunking Industry PVC</span></div>
+        <div><small>Sample registry, C7-3316</small><b>Vitaferr B12 Capsules</b><span>Telmora Healthcare Ltd</span></div>
+      </div>
+      <ul class="finds">
+        <li class="c"><em>Critical</em>Registration number C7-3316 belongs to a different medicine</li>
+        <li class="c"><em>Critical</em>Matched sample alert SA-02 (copies the pattern of NAFDAC alert 023/2026)</li>
+        <li class="w"><em>Warning</em>Brand spelling "proquinel" matches a counterfeit named in sample alert SA-02</li>
+      </ul>
+      <div class="passes"><i></i><span>The same number on a genuine Vitaferr B12 pack by Telmora passes: <b style="font-weight:600">No warning on file.</b></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Radar + database -->
+<section class="slide s4">
+  <div class="top">
+    <div class="brandline"><svg viewBox="0 0 44.5 48" aria-hidden="true"><rect x="0" y="0" width="9" height="48" fill="#2f3a8f"/><rect x="12.75" y="0" width="3.5" height="48" fill="#2f3a8f"/><rect x="20.5" y="16" width="6" height="16" fill="#2f3a8f"/><rect x="29.5" y="6" width="6" height="13" fill="#2f3a8f"/><rect x="29.5" y="29" width="6" height="13" fill="#2f3a8f"/><rect x="38.5" y="0" width="6" height="10" fill="#2f3a8f"/><rect x="38.5" y="38" width="6" height="10" fill="#2f3a8f"/></svg>Komb</div>
+    <div class="count">What is new · 4 / 5</div>
+  </div>
+  <div class="kicker">The shared Kwara LGA radar</div>
+  <h2>A radar one phone can't fake.</h2>
+  <div class="body">
+    <div class="card radar">
+      <div class="row"><b>Batch KW-8821 · Ilorin East</b><span>last 48 hours</span></div>
+      <div class="phones">
+        <div class="phone"><small>Phone 1</small><b>1 of 3</b><span>Flagged the batch</span></div>
+        <div class="phone"><small>Phone 1 again</small><b>Still 1 of 3</b><span>Repeat counts once</span></div>
+        <div class="phone"><small>Phone 2</small><b>2 of 3</b><span>A second phone</span></div>
+        <div class="phone hit"><small>Phone 3</small><b>Pause</b><span>Cluster in Ilorin East</span></div>
+      </div>
+      <div class="meter"><i></i></div>
+      <ul class="rules">
+        <li><b>3 different phones in 48 hours</b> turn a batch into an LGA alert for everyone checking it there.</li>
+        <li><b>Typed-in entries never vote.</b> Only checks that already gave Stop or Pause count.</li>
+        <li><b>A cluster says Pause, never Stop</b>, because someone with three phones could still push a batch to three.</li>
+      </ul>
+    </div>
+    <div class="card db">
+      <div class="label">Live on Railway</div>
+      <b>Backed by a Postgres database, shared by every phone</b>
+      <p>Clusters survive restarts and redeploys, and every check is logged, so the team can see what people are checking and where it is flagged.</p>
+      <p>No photos and no IP addresses are stored: each phone is an anonymised device hash.</p>
+      <div class="tables">
+        <div><code>radar_sightings</code><span>One row per phone per batch per LGA, counted within 48 hours</span></div>
+        <div><code>scan_lookups</code><span>What was read, the LGA, the verdict and its reasons</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Agents, proof, live -->
+<section class="slide s5">
+  <div class="top">
+    <div class="brandline"><svg viewBox="0 0 44.5 48" aria-hidden="true"><rect x="0" y="0" width="9" height="48" fill="#2f3a8f"/><rect x="12.75" y="0" width="3.5" height="48" fill="#2f3a8f"/><rect x="20.5" y="16" width="6" height="16" fill="#2f3a8f"/><rect x="29.5" y="6" width="6" height="13" fill="#2f3a8f"/><rect x="29.5" y="29" width="6" height="13" fill="#2f3a8f"/><rect x="38.5" y="0" width="6" height="10" fill="#2f3a8f"/><rect x="38.5" y="38" width="6" height="10" fill="#2f3a8f"/></svg>Komb</div>
+    <div class="count">Built with agents · 5 / 5</div>
+  </div>
+  <div class="kicker">Built with AI agents, checked by a person</div>
+  <h2>It runs today, and every fix has a test.</h2>
+  <div class="body">
+    <div class="card col">
+      <h3>Three agents, every mistake logged</h3>
+      <div class="agents">
+        <div><b>Gemini CLI</b> built the first prototype.</div>
+        <div><b>Claude Code</b> audited it, fixed and tested what it found, and moved the demo to sample data.</div>
+        <div><b>Gemini 3.1 Flash Lite</b> runs inside Komb: it reads pack photos, and an ingestion agent turns NAFDAC alert notices into records after checking each number against the registry.</div>
+      </div>
+      <ul class="catches">
+        <li><span>A genuine iron supplement was stopped: a fake had stolen its number</span><span class="to">→</span><span class="fix">Stolen and fabricated numbers split, with a test</span></li>
+        <li><span>A blurry photo of a fake once came back green</span><span class="to">→</span><span class="fix">An unsure read is never cleared</span></li>
+        <li><span>A tilted genuine pack was stopped on 2 of 3 reads</span><span class="to">→</span><span class="fix">Matcher fixed, pinned as engine test 21</span></li>
+      </ul>
+    </div>
+    <div class="card col">
+      <h3>Proof, from the test suite</h3>
+      <div class="stats">
+        <div class="stat"><b>21</b><span>engine tests</span></div>
+        <div class="stat"><b>11</b><span>error-state tests</span></div>
+        <div class="stat"><b>972</b><span>rule-matrix cases</span></div>
+        <div class="stat"><b>25</b><span>browser end-to-end tests, incl. live photo reads</span></div>
+      </div>
+      <p class="limits">Limits: fictional sample data for now; Komb checks what is printed, not the chemistry inside; not yet tested with buyers or pharmacists in Kwara. Next: a pilot with community pharmacies in Ilorin.</p>
+      <div class="links">
+        <div><small>Live</small><b>komb-production.up.railway.app</b></div>
+        <div><small>Code</small><b>github.com/cmgdevl/komb</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
