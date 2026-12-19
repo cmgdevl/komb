@@ -28,7 +28,7 @@ Built for **Kwara AI Summit 2.0**, Build track (Agentic AI & Local Models). See 
 | **Doesn't stop a genuine pack over its maker line** | Right medicine and number with a different printed maker is a **Pause**, not a Stop, because genuine imports print the foreign factory ([`REGISTRY_MAKER_MISMATCH`](lib/verification-engine.ts#L577), engine test 21) |
 | **A radar one phone can't fake** | A batch becomes an LGA alert only after 3 different phones flag it within 48 hours; repeats from one phone count once and typed-in entries never vote ([`lib/radar-store.ts`](lib/radar-store.ts), [`app/api/scan/route.ts`](app/api/scan/route.ts#L257)) |
 | **An agent that keeps the data honest** | The alert ingestion agent reads a NAFDAC notice with Gemini, then checks each number against the registry before filing it as fabricated or stolen, so a genuine product is never blocked ([`lib/alert-ingest.ts`](lib/alert-ingest.ts#L65)) |
-| **Proof** | 21 engine tests, 11 error-state tests, 972 rule-matrix cases, 25 browser end-to-end tests including live photo reads; CI runs all but the live reads on every pull request ([workflow](.github/workflows/ci.yml)) |
+| **Proof** | 22 engine tests, 11 error-state tests, 972 rule-matrix cases, 16 Postgres tests, 25 browser end-to-end tests including live photo reads; CI runs all but the live reads on every pull request ([workflow](.github/workflows/ci.yml)) |
 | **Size** | About 8,350 lines of TypeScript and CSS, including 2,100 lines of tests. First commit 2026-12-18 13:51 WAT, at the summit |
 | **Try it** | `npm install && npm run dev`, then tap a sample pack ([Run it locally](#run-it-locally)) |
 
@@ -260,7 +260,11 @@ npx tsx scripts/render-sample-packs.ts   # redraw the sample pack photos
 | :--- | :--- |
 | `GEMINI_API_KEY` | Photo reading and the ingestion agent |
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | Override the reading models |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Shared radar, OCR cache and rate limits across devices |
+| `DATABASE_URL` | Postgres for the shared 48h radar and a log of every check (product, number, batch, LGA, verdict, reasons, a hashed device id; no photos or IP addresses). Tables are created on first use. Used in production on Railway |
+| `INSIGHTS_TOKEN` | Makes `GET /api/insights` (7-day totals by verdict, LGA and product, cached 30 s) require `Authorization: Bearer <token>` |
+| `RADAR_FIXTURE_VOTES=off` | Stops the sample packs from voting in the radar (they vote by default for the stage demo; a pilot should turn this off) |
+| `KOMB_API_ORIGIN` | At build time, forwards every `/api` call to that backend, so a Vercel frontend uses the Railway key and database |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Shared radar, OCR cache and rate limits across devices when there is no `DATABASE_URL` |
 | `NEXT_PUBLIC_SITE_URL` | The public URL used in metadata and the sitemap |
 | `KOMB_CHROMIUM_PATH` | A Chromium for the browser tests other than Playwright's |
 
@@ -269,7 +273,9 @@ npx tsx scripts/render-sample-packs.ts   # redraw the sample pack photos
 - The data is fictional sample data. A real deployment needs the live alert feed and Greenbook records, which the ingestion agent and the registry format are built for.
 - Komb checks what is printed on a pack against records. It can't test what is inside, and a perfect copy of a genuine pack with a genuine number and batch passes; that is what the scratch code is for.
 - Photo reading needs a signal and varies between reads on poor photos; Komb answers Pause rather than green when the model is unsure.
-- Without Upstash the radar, cache and rate limits live on one server instance.
+- Without `DATABASE_URL` or Upstash the radar lives on one server instance; the OCR cache and rate limits are per instance unless Upstash is set.
+- The radar trusts the device id a phone sends, so someone scripting fake ids could raise a cluster. A pilot needs device attestation or a per-network cap (a cap would also stop three phones on one shop's Wi-Fi, so it is left out of the demo).
+- The registry holds 14 sample records; a number outside it gets an honest "not in Komb's index" note. At scale the plan is a server-side mirror of the full Greenbook and alert feed in the same Postgres, with a compact offline subset on the phone.
 - Not yet tested with buyers or pharmacists in Kwara.
 
 ## Licence
