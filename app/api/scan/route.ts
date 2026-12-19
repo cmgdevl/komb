@@ -261,7 +261,12 @@ export async function POST(req: NextRequest) {
     productName: extracted.product_name,
     activeIngredient: extracted.active_ingredient,
     batchNo: extracted.batch_no,
-    hasAnomaly: baseHasAnomaly && modeUsed !== "manual",
+    // Typed-in entries never vote. Sample packs vote (the stage demo needs it)
+    // unless RADAR_FIXTURE_VOTES=off, which a real pilot should set.
+    hasAnomaly:
+      baseHasAnomaly &&
+      modeUsed !== "manual" &&
+      !(modeUsed === "fixture" && process.env.RADAR_FIXTURE_VOTES?.trim().toLowerCase() === "off"),
     deviceId: deriveDeviceKey(req, reqData.device_id),
   });
 

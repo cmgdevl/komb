@@ -363,15 +363,47 @@ function compareWithGreenbookRecord(
   const activeIngredient = pack.active_ingredient ?? "";
   const statedMaker = pack.stated_manufacturer ?? "";
 
-  const productOrIngredientMatches =
-    (activeIngredient ? productTokensOverlap(activeIngredient, gbRecord.active_ingredient, 0.5) : false) ||
-    (productName ? productTokensOverlap(productName, gbRecord.product_name, 0.5) : false);
+  const ingredientMatches = activeIngredient
+    ? productTokensOverlap(activeIngredient, gbRecord.active_ingredient, 0.5)
+    : false;
+  const nameMatches = productName ? productTokensOverlap(productName, gbRecord.product_name, 0.5) : false;
 
-  if (!productOrIngredientMatches) return "product";
-  if (!statedMaker) return "match";
+  if (!ingredientMatches && !nameMatches) return "product";
 
   const makerCandidates = [gbRecord.manufacturer, ...(gbRecord.aliases ?? [])];
-  return makerCandidates.some((candidate) => entityMatches(statedMaker, candidate)) ? "match" : "maker";
+  const makerMatches = Boolean(statedMaker) && makerCandidates.some((c) => entityMatches(statedMaker, c));
+
+  // Same molecule, different brand: counterfeiters often borrow the number of a
+  // same-ingredient competitor ("Zedmol" paracetamol on Kovipara's number). The
+  // ingredient alone does not clear it; the brand or the registered maker must match.
+  if (!nameMatches && brandsClearlyDiffer(productName, gbRecord.product_name, [activeIngredient, gbRecord.active_ingredient])) {
+    if (makerMatches) return "match";
+    // An unsure read of the name calls for a check, not a stop.
+    return (pack.low_confidence_fields ?? []).includes("product_name") ? "maker" : "product";
+  }
+
+  if (!statedMaker) return "match";
+  return makerMatches ? "match" : "maker";
+}
+
+// Brand words: product-name words that are not ingredient words.
+function brandTokens(name: string, ingredientTexts: string[]): string[] {
+  const ingredientWords = new Set(ingredientTexts.flatMap((t) => getProductTokens(t)));
+  return getProductTokens(name).filter((t) => !ingredientWords.has(t) && !/\d/.test(t));
+}
+
+// True only when both names carry brand words and none of them is the same word
+// or a small misread of it (one edit in 4 letters, at least one).
+function brandsClearlyDiffer(packName: string, registeredName: string, ingredientTexts: string[]): boolean {
+  const packBrand = brandTokens(packName, ingredientTexts);
+  const registeredBrand = brandTokens(registeredName, ingredientTexts);
+  if (packBrand.length === 0 || registeredBrand.length === 0) return false;
+  return !packBrand.some((a) =>
+    registeredBrand.some((b) => {
+      const allowed = Math.max(1, Math.floor(Math.min(a.length, b.length) / 4));
+      return a === b || levenshteinDistance(a, b) <= allowed;
+    })
+  );
 }
 
 /**
