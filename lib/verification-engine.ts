@@ -20,6 +20,9 @@ export interface ScanContext {
   // or why none was found. Set by the server; the offline engine leaves both out.
   live_registry_record?: RegistryRecord;
   live_lookup?: "not_found" | "unavailable";
+  // NAFDAC alerts the alert watcher agent found and a person approved. They match on
+  // registration and batch numbers only, never on a name alone.
+  extra_alerts?: Array<(typeof seedData.nafdac_alerts)[number]>;
   // True for the fictional demo packs, so their reports are always marked as tests.
   sample_pack?: boolean;
 }
@@ -482,7 +485,13 @@ export function verifyDrugPack(
   // =========================================================================
   // LAYER 1: Safety alerts and recalls cross-check
   // =========================================================================
-  for (const alert of seedData.nafdac_alerts) {
+  const agentAlertIds = new Set((context.extra_alerts ?? []).map((a) => a.alert_id));
+  const alertsToCheck = [
+    ...seedData.nafdac_alerts,
+    ...(context.extra_alerts ?? []).filter((a) => !seedData.nafdac_alerts.some((h) => h.alert_id === a.alert_id)),
+  ];
+  for (const alert of alertsToCheck) {
+    const fromAgent = agentAlertIds.has(alert.alert_id);
     const fabricatedMatch =
       regNo !== "" &&
       alert.fabricated_reg_numbers.map(normalizeRegNo).includes(regNo);
@@ -490,7 +499,7 @@ export function verifyDrugPack(
     const normalizedBatches = alert.affected_batches.map(normalizeRegNo);
     const batchMatch =
       batchNo !== "" &&
-      (normalizedBatches.includes("ALL") || normalizedBatches.includes(batchNo)) &&
+      ((!fromAgent && normalizedBatches.includes("ALL")) || normalizedBatches.includes(batchNo)) &&
       (productTokensOverlap(productName, alert.product_name) ||
         (alert.genuine_target
           ? productTokensOverlap(productName, alert.genuine_target)
@@ -510,6 +519,7 @@ export function verifyDrugPack(
       productTokensOverlap(alert.product_name, alert.genuine_target);
 
     const counterfeitNameAndMakerMatch =
+      !fromAgent &&
       !isBatchSpecificGenuineBrandAlert &&
       productTokensOverlap(productName, alert.product_name) &&
       entityMatches(statedMaker, alert.stated_manufacturer);

@@ -87,6 +87,11 @@ jobs:
           DATABASE_URL: postgres://postgres:komb@localhost:5432/postgres
         run: npm run test:db
 
+      - name: Alert agent review queue
+        env:
+          DATABASE_URL: postgres://postgres:komb@localhost:5432/postgres
+        run: npm run test:agent
+
   e2e:
     name: End-to-end in Chromium (no live photo reading)
     runs-on: ubuntu-latest

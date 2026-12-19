@@ -57,6 +57,7 @@ import {
   type ScanMode,
   type ScanUiError,
 } from "@/lib/scan-errors";
+import { AgentActivity } from "@/components/AgentActivity";
 import { buildScanResponse } from "@/lib/scan-record";
 import type {
   ClientLogRecord,
@@ -1147,6 +1148,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               </>
             )}
           </section>
+
+          <AgentActivity />
 
           <section id="history" aria-labelledby="history-heading" className="flex-1 border-b border-line p-4">
             <div className="flex items-center justify-between gap-2">
