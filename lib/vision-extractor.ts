@@ -41,7 +41,7 @@ const SYSTEM_PROMPT = [
   "Set manufacturer_panel_visible to true ONLY if the manufacturer/address panel is visibly shown; false if not shown in frame.",
   "Set is_small_blister_or_vial to true if the photo shows a loose/cut blister strip, small ampoule, or <=5ml vial without its outer carton; otherwise false.",
   "Set has_physical_factory_address to true ONLY if a street/plot/physical ground address is visibly printed (email or website alone is false; null if manufacturer panel is not shown).",
-  "For nafdac_reg_no, copy the exact Nigerian NAFDAC number (examples: 04-0411, A4-4845, B4-7310, A11-0947, 02-3457) and double-check 0 vs O and 1 vs I.",
+  "For nafdac_reg_no, copy the exact Nigerian NAFDAC number as printed (the format is a prefix such as 04, A4, B4 or A11, a hyphen, then 4 to 6 digits, for example 04-1234 or A11-1234) and double-check 0 vs O and 1 vs I. If any digit is unclear, still give your best reading but list nafdac_reg_no in low_confidence_fields.",
   "Normalize mfg_date and exp_date to YYYY-MM when readable (keep exact text if uncertain).",
   "Set is_medicine_pack to false if the photo is not a medicine carton, bottle, vial, sachet, or blister strip.",
 ].join(" ");

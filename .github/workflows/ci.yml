@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  typecheck-and-assets:
-    name: Typecheck, Assets & Loop-1 Guardrail
+  static-checks:
+    name: Typecheck, effect ban and em dash ban
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -27,18 +27,18 @@ jobs:
         name: TypeScript strict check
         run: npm run typecheck
 
-      - id: assets
+      - id: effects
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        name: Verify official pack assets
-        run: npm run test:vision
+        name: No React effects (ADR-0006)
+        run: npm run check:effects
 
-      - id: ingest
+      - id: em-dash
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        name: Verify Loop-1 Greenbook cloned-NRN guardrail
-        run: npm run ingest:alert
+        name: No em dashes
+        run: npm run check:em-dash
 
-  deterministic-tests:
-    name: Deterministic Engine & 1000+ Fuzz Suite
+  rule-tests:
+    name: Engine and exhaustive rule tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -46,33 +46,32 @@ jobs:
       - id: setup
         uses: ./.github/actions/setup
 
-      - name: Run core 12-case engine & radar tests
+      - id: engine
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        name: Engine, radar, rate-limit and alert-ingest tests
         run: npm run test:engine
 
-      - name: Run 1,000+ multi-angle exhaustive suite
+      - id: errors
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        name: Plain-language error states
+        run: npm run test:errors
+
+      - id: exhaustive
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        name: Exhaustive rule matrix
         run: npm run test:exhaustive
 
-  build-and-smoke:
-    name: Production Build & Live API Smoke
+  e2e:
+    name: End-to-end in Chromium (no live photo reading)
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - id: setup
         uses: ./.github/actions/setup
 
-      - name: Next.js production build
-        run: npm run build
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
 
-      - name: Live production API & asset smoke tests
-        run: |
-          npx next start -p 3099 >/tmp/komb-ci-next.log 2>&1 &
-          SERVER_PID=$!
-          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:3099/api/health >/dev/null; then
-              break
-            fi
-            sleep 0.5
-          done
-          KOMB_BASE_URL=http://localhost:3099 npm run test:api || (cat /tmp/komb-ci-next.log && exit 1)
+      - name: Build and run end-to-end checks
+        run: npm run test:e2e -- --offline

@@ -101,8 +101,8 @@ and a `-line` (card border). Button hovers use the main colour at 90% (`hover:bg
 
 | Verdict | Main | Tint | Line | Heading contrast on tint |
 |---|---|---|---|---|
-| Stop — do not take | `stop` `#b42318` | `#fef3f2` | `#fecdca` | 6.0:1 |
-| Pause — check closely | `caution` `#b54708` | `#fffaeb` | `#fedf89` | 5.2:1 |
+| Stop: do not take | `stop` `#b42318` | `#fef3f2` | `#fecdca` | 6.0:1 |
+| Pause: check closely | `caution` `#b54708` | `#fffaeb` | `#fedf89` | 5.2:1 |
 | No NAFDAC warning on file | `safe` `#0f5d46` | `#ecfdf5` | `#a7f3d0` | 7.5:1 |
 | Need back or side photo | `info` `#475467` | uses `card` | uses `line-strong` | 7.7:1 on white |
 

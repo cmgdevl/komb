@@ -6,7 +6,7 @@ import {
   setCachedOcr,
 } from "@/lib/ocr-cache";
 import { checkAndRecordRadarSighting } from "@/lib/radar-store";
-import { checkVisionRateLimit } from "@/lib/rate-limit";
+import { checkVisionBudget } from "@/lib/rate-limit";
 import { buildScanResponse } from "@/lib/scan-record";
 import {
   ScanRequestSchema,
@@ -30,17 +30,23 @@ function makeScanId(): string {
   return `KMB-${randomBytes(3).toString("hex").toUpperCase()}`;
 }
 
+function clientIp(req: NextRequest): string {
+  return (
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "local"
+  );
+}
+
 function deriveDeviceKey(req: NextRequest, clientDeviceId?: string): string {
   if (clientDeviceId && clientDeviceId.trim().length >= 4) {
     return `dev:${clientDeviceId.trim()}`;
   }
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "local";
   const ua = req.headers.get("user-agent") || "unknown";
-  return `req:${ip}:${ua}`;
+  return `req:${clientIp(req)}:${ua}`;
 }
+
+
 
 export async function POST(req: NextRequest) {
   const startedAt = performance.now();
@@ -163,7 +169,10 @@ export async function POST(req: NextRequest) {
       modelUsed = cached.model_used;
       visionCacheHit = true;
     } else {
-      const rl = await checkVisionRateLimit(deriveDeviceKey(req, reqData.device_id));
+      const rl = await checkVisionBudget({
+        ip: clientIp(req),
+        deviceKey: deriveDeviceKey(req, reqData.device_id),
+      });
       if (!rl.allowed) {
         return NextResponse.json(
           {
@@ -251,7 +260,7 @@ export async function POST(req: NextRequest) {
     productName: extracted.product_name,
     activeIngredient: extracted.active_ingredient,
     batchNo: extracted.batch_no,
-    hasAnomaly: baseHasAnomaly,
+    hasAnomaly: baseHasAnomaly && modeUsed !== "manual",
     deviceId: deriveDeviceKey(req, reqData.device_id),
   });
 

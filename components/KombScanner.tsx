@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -31,6 +31,17 @@ import {
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { KombMark } from "@/components/KombMark";
 import {
+  addScanLog,
+  clearScanLogs,
+  getOrCreateDeviceId,
+  refreshRadarFeed,
+  syncClock,
+  useClock,
+  useOnline,
+  useRadarFeed,
+  useScanLogs,
+} from "@/lib/client-stores";
+import {
   describeScanFailure,
   parseRetryAfter,
   photoFileError,
@@ -53,6 +64,8 @@ import { verifyDrugPack } from "@/lib/verification-engine";
 interface CatalogProps {
   dataset_version: string;
   data_notice: string;
+  sample_data: boolean;
+  source_labels: { alert: string; registry: string; blacklist: string };
   counts: {
     nafdac_alerts: number;
     blacklisted_manufacturers: number;
@@ -71,32 +84,10 @@ interface CatalogProps {
   }>;
 }
 
-interface ActiveRadarFeedItem {
-  key: string;
-  lga: string;
-  batch: string;
-  product: string;
-  unique_sightings_48h: number;
-  threshold: number;
-  cluster_active: boolean;
-  wards: string[];
-  last_seen_iso: string;
-}
-
-interface RadarFeedResponse {
-  backend: string;
-  timestamp?: string;
-  active_clusters: number;
-  total_tracked_batches: number;
-  items: ActiveRadarFeedItem[];
-}
-
 interface CapturedPhoto extends ImagePayloadItem {
   previewUrl: string;
   slot: "front" | "back";
 }
-
-const LOGS_STORAGE_KEY = "komb_recent_scans_v2";
 
 /** Client-side limits. The server gives vision 15 s per model and may try a second model. */
 const PHOTO_CHECK_TIMEOUT_MS = 45_000;
@@ -113,22 +104,39 @@ function scrollToSection(el: HTMLElement | null) {
 function formatClock(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
-const DEVICE_STORAGE_KEY = "komb_anon_device_id_v1";
 
-function getOrCreateDeviceId(): string {
-  if (typeof window === "undefined") return "ssr-device";
-  try {
-    const existing = localStorage.getItem(DEVICE_STORAGE_KEY);
-    if (existing && existing.length >= 8) return existing;
-    const generated =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    localStorage.setItem(DEVICE_STORAGE_KEY, generated);
-    return generated;
-  } catch {
-    return `ephemeral-${Date.now().toString(36)}`;
+// Bring a new error into view and focus it: the action that caused it may be
+// far down the page on a phone. The notice is keyed per error, so this runs
+// once for each new error.
+function revealError(el: HTMLDivElement | null) {
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.focus({ preventScroll: true });
+}
+
+// A new key for each new error object, so the notice remounts (and is
+// revealed) even when one error replaces another without closing between.
+const errorKeys = new WeakMap<ScanUiError, number>();
+let lastErrorKey = 0;
+function errorKey(error: ScanUiError): number {
+  let key = errorKeys.get(error);
+  if (key === undefined) {
+    key = ++lastErrorKey;
+    errorKeys.set(error, key);
   }
+  return key;
+}
+
+// Show each new result. On a phone the result appears at the top of the page
+// while the button that produced it can be two or more screens further down.
+// The result section is keyed by scan id, so this runs once per new result.
+function revealResult(el: HTMLElement | null) {
+  if (!el) return;
+  const top = el.getBoundingClientRect().top;
+  if (top < 0 || top > window.innerHeight * 0.4) {
+    el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  }
+  el.querySelector<HTMLElement>("#result-heading")?.focus({ preventScroll: true });
 }
 
 /**
@@ -196,7 +204,7 @@ function verdictPalette(verdict: VerdictLevel) {
         stripe: "bg-stop",
         badge: "bg-stop text-white",
         heading: "text-stop",
-        label: "Stop — do not take",
+        label: "Stop: do not take",
         Icon: ShieldAlert,
       };
     case "CAUTION_CHECK_FURTHER":
@@ -205,7 +213,7 @@ function verdictPalette(verdict: VerdictLevel) {
         stripe: "bg-caution",
         badge: "bg-caution text-white",
         heading: "text-caution",
-        label: "Pause — check closely",
+        label: "Pause: check closely",
         Icon: AlertTriangle,
       };
     case "INCOMPLETE_PHOTO":
@@ -223,7 +231,7 @@ function verdictPalette(verdict: VerdictLevel) {
         stripe: "bg-safe",
         badge: "bg-safe text-white",
         heading: "text-safe",
-        label: "No NAFDAC warning on file",
+        label: "No warning on file",
         Icon: ShieldCheck,
       };
   }
@@ -254,26 +262,23 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
   const [lga, setLga] = useState<string>(catalog.kwara_lgas[0] || "Ilorin South");
   const [ward, setWard] = useState<string>("");
-  const [deviceId, setDeviceId] = useState<string>("");
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const isOnline = useOnline();
+  const logs = useScanLogs();
+  const {
+    feed: radarFeed,
+    loading: radarLoading,
+    error: radarError,
+    updatedAt: radarUpdatedAt,
+  } = useRadarFeed();
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingSampleId, setLoadingSampleId] = useState<string | null>(null);
   const [uiError, setUiError] = useState<ScanUiError | null>(null);
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [result, setResult] = useState<ScanResponse | null>(null);
-  const [logs, setLogs] = useState<ClientLogRecord[]>([]);
-  const [radarFeed, setRadarFeed] = useState<RadarFeedResponse | null>(null);
-  const [radarLoading, setRadarLoading] = useState<boolean>(false);
-  const [radarError, setRadarError] = useState<boolean>(false);
-  const [radarUpdatedAt, setRadarUpdatedAt] = useState<number | null>(null);
   const [showManual, setShowManual] = useState<boolean>(false);
   const [copiedReport, setCopiedReport] = useState<boolean>(false);
   const [copyFailed, setCopyFailed] = useState<boolean>(false);
 
-  const errorRef = useRef<HTMLDivElement | null>(null);
-  const resultRef = useRef<HTMLElement | null>(null);
-  const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const scannerRef = useRef<HTMLElement | null>(null);
   const radarRef = useRef<HTMLElement | null>(null);
   const manualRef = useRef<HTMLDivElement | null>(null);
@@ -302,97 +307,14 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const [manualHasAddress, setManualHasAddress] = useState<"unknown" | "yes" | "no">("unknown");
   const [manualHasMas, setManualHasMas] = useState<"unknown" | "yes" | "no">("unknown");
 
-  const refreshRadarFeed = useCallback(async () => {
-    setRadarLoading(true);
-    try {
-      const res = await fetch("/api/radar", { cache: "no-store" });
-      const data = res.ok ? ((await readJsonSafely(res)) as RadarFeedResponse | undefined) : undefined;
-      if (data && Array.isArray(data.items)) {
-        setRadarFeed(data);
-        setRadarError(false);
-        const stamp = data.timestamp ? Date.parse(data.timestamp) : NaN;
-        setRadarUpdatedAt(Number.isFinite(stamp) ? stamp : Date.now());
-      } else {
-        // Keep the last good feed, but say it is out of date instead of showing it as live.
-        setRadarError(true);
-      }
-    } catch {
-      setRadarError(true);
-    } finally {
-      setRadarLoading(false);
-    }
+  // Abort an in-flight check if the page goes away (ref callback cleanup on the page root).
+  const abortOnUnmount = useCallback((root: HTMLDivElement | null) => {
+    if (!root) return;
+    return () => abortRef.current?.abort();
   }, []);
 
-  useEffect(() => {
-    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-    setDeviceId(getOrCreateDeviceId());
-
-    const onOnline = () => {
-      setIsOnline(true);
-      void refreshRadarFeed();
-    };
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-
-    try {
-      const saved = localStorage.getItem(LOGS_STORAGE_KEY);
-      if (saved) setLogs(JSON.parse(saved) as ClientLogRecord[]);
-    } catch {
-      // ignore corrupted storage
-    }
-
-    void refreshRadarFeed();
-
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
-  }, [refreshRadarFeed]);
-
-  // Bring a new error into view: the action that caused it may be far down the page on a phone.
-  useEffect(() => {
-    if (!uiError) return;
-    const el = errorRef.current;
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.focus({ preventScroll: true });
-  }, [uiError]);
-
-  // Show each new result. On a phone the result appears at the top of the page while the
-  // button that produced it can be two or more screens further down.
-  const resultId = result?.scan_id;
-  useEffect(() => {
-    if (!resultId) return;
-    const el = resultRef.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top;
-    if (top < 0 || top > window.innerHeight * 0.4) {
-      el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
-    }
-    resultHeadingRef.current?.focus({ preventScroll: true });
-  }, [resultId]);
-
-  // Rate-limit countdown.
-  useEffect(() => {
-    if (!rateLimitUntil) return;
-    const id = window.setInterval(() => {
-      const t = Date.now();
-      setNowMs(t);
-      if (t >= rateLimitUntil) {
-        setRateLimitUntil(null);
-        window.clearInterval(id);
-      }
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [rateLimitUntil]);
-
-  // Abort an in-flight check if the page goes away.
-  useEffect(() => () => abortRef.current?.abort(), []);
+  // Ticks once a second only while a rate-limit wait is set.
+  const clockNow = useClock(rateLimitUntil !== null);
 
   function syncInlineEditor(scanRes: ScanResponse) {
     setEditingRead(false);
@@ -401,18 +323,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     setEditBatch(scanRes.extracted.batch_no || "");
     setEditExp(scanRes.extracted.exp_date || "");
     setEditMaker(scanRes.extracted.stated_manufacturer || "");
-  }
-
-  function persistLog(record: ClientLogRecord) {
-    setLogs((prev) => {
-      const next = [record, ...prev].slice(0, 50);
-      try {
-        localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore quota errors
-      }
-      return next;
-    });
   }
 
   function runOfflineLocal(extracted: ScanResponse["extracted"]): ScanResponse {
@@ -459,6 +369,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     setCopiedReport(false);
     setCopyFailed(false);
     setLoading(true);
+    if (rateLimitUntil !== null && Date.now() >= rateLimitUntil) setRateLimitUntil(null);
     retryRef.current = () => void callScanApi(mode, payload, offlineFallback);
 
     abortRef.current?.abort();
@@ -478,7 +389,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       const localRes = offlineFallback();
       setResult(localRes);
       syncInlineEditor(localRes);
-      persistLog(localRes.record_for_client_log);
+      addScanLog(localRes.record_for_client_log);
       return true;
     };
 
@@ -491,7 +402,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           ...payload,
           lga,
           ward: ward.trim() || undefined,
-          device_id: deviceId || getOrCreateDeviceId(),
+          device_id: getOrCreateDeviceId(),
         }),
       });
 
@@ -509,8 +420,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           retryAfterSeconds: parseRetryAfter(res.headers.get("Retry-After")),
         });
         if (failure.retryAfterSeconds) {
+          syncClock();
           setRateLimitUntil(Date.now() + failure.retryAfterSeconds * 1000);
-          setNowMs(Date.now());
         }
         setUiError(failure);
         return;
@@ -518,7 +429,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
       setResult(data);
       syncInlineEditor(data);
-      persistLog(data.record_for_client_log);
+      addScanLog(data.record_for_client_log);
       void refreshRadarFeed();
     } catch (err) {
       const aborted = err instanceof DOMException && err.name === "AbortError";
@@ -737,12 +648,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   }
 
   function handleClearLogs() {
-    setLogs([]);
-    try {
-      localStorage.removeItem(LOGS_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
+    clearScanLogs();
   }
 
   async function copyReport(text: string) {
@@ -760,7 +666,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     }
   }
 
-  const rateLimitSecondsLeft = rateLimitUntil ? Math.max(0, Math.ceil((rateLimitUntil - nowMs) / 1000)) : 0;
+  const rateLimitSecondsLeft = rateLimitUntil ? Math.max(0, Math.ceil((rateLimitUntil - clockNow) / 1000)) : 0;
   const reportText = result?.verification.next_actions.nafdac_report_packet
     ? `${result.verification.next_actions.nafdac_report_packet.subject}\n\n${result.verification.next_actions.nafdac_report_packet.body}`
     : "";
@@ -770,7 +676,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const gbComp = result?.verification.greenbook_comparison;
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
+    <div ref={abortOnUnmount} className="min-h-screen bg-canvas text-ink">
       {/* Clinical Top Bar */}
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
@@ -782,7 +688,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               <div className="flex items-baseline gap-2">
                 <h1 className="text-base font-semibold tracking-tight text-ink">Komb</h1>
                 <span className="font-mono-tabular hidden text-xs text-ink-3 sm:inline">
-                  NAFDAC {catalog.dataset_version}
+                  {catalog.sample_data ? "Sample data" : `NAFDAC ${catalog.dataset_version}`}
                 </span>
               </div>
               <p className="text-xs text-ink-2">
@@ -792,6 +698,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           </div>
 
           <span
+            data-testid="online-status"
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
               isOnline
                 ? "border-line bg-canvas text-ink"
@@ -817,10 +724,21 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+        {catalog.sample_data && (
+          <div
+            data-testid="sample-data-notice"
+            className="mb-6 rounded-xl border border-line bg-card px-4 py-3 text-xs leading-relaxed text-ink-2"
+          >
+            <span className="font-semibold text-ink">Sample data.</span> Every medicine, company,
+            registration number, batch and alert here is fictional, copied from the patterns of
+            real 2026 NAFDAC alerts. The NAFDAC reporting contacts and MAS shortcodes are real.
+          </div>
+        )}
         {!isOnline && (
           <div className="mb-6 rounded-xl border border-caution-line bg-caution-tint px-4 py-3 text-xs text-caution">
-            You are offline. Manual entry and all 5 NAFDAC rule checks still work on this device;
-            camera OCR and the live Kwara LGA radar will reconnect automatically.
+            You are offline. Typed-in checks against the alert list, blacklist, registry and label
+            rules still work on this device. Photo reading and the Kwara LGA radar come back when
+            you reconnect.
           </div>
         )}
 
@@ -869,7 +787,13 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
             {/* Active Triage Verdict Slip (Positioned at Top When Ready so Answer is Immediate) */}
             {result && vStyle && (
               <section
-                ref={resultRef}
+                key={result.scan_id}
+                ref={revealResult}
+                data-testid="verdict-slip"
+                data-scan-id={result.scan_id}
+                data-verdict={result.verification.verdict}
+                data-mode={result.mode_used}
+                data-cache-hit={String(Boolean(result.vision_cache_hit))}
                 aria-labelledby="result-heading"
                 className={`scroll-mt-4 overflow-hidden rounded-2xl border ${vStyle.card}`}
               >
@@ -895,7 +819,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   <div className="sm:pl-8">
                     <h2
                       id="result-heading"
-                      ref={resultHeadingRef}
+                      data-testid="verdict-headline"
                       tabIndex={-1}
                       className={`mt-2.5 text-base font-semibold leading-snug outline-none ${vStyle.heading}`}
                     >
@@ -921,7 +845,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.5} />
                     <span className="font-medium text-ink">
-                      2. 5 NAFDAC deterministic rules (
+                      2. 5 deterministic rule checks (
                       <span className="font-mono-tabular">{result.timings_ms.rules_ms}ms</span>)
                     </span>
                     {result.model_used && (
@@ -936,7 +860,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       <WifiOff className="mt-px h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
                       <span>
                         Checked on this phone because Komb&apos;s server couldn&apos;t be reached. All 5
-                        NAFDAC rules ran, but this sighting isn&apos;t counted on the LGA radar.
+                        rule checks ran, but this sighting isn&apos;t counted on the LGA radar.
                       </span>
                     </p>
                   )}
@@ -952,28 +876,39 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     </button>
                   )}
 
-                  {/* 3. Side-by-Side NAFDAC Greenbook Comparator (Visual Proof of Cloned vs Genuine) */}
+                  {/* 3. Side-by-side registry comparator (cloned number vs genuine owner) */}
                   {gbComp && (
                     <div
+                      data-testid="greenbook-comparison"
+                      data-match={String(gbComp.match)}
+                      data-mismatch={gbComp.mismatch ?? ""}
                       className={`mt-4 rounded-xl border p-3.5 ${
                         gbComp.match
                           ? "border-safe-line bg-card"
-                          : "border-stop-line bg-card"
+                          : gbComp.mismatch === "maker"
+                            ? "border-caution-line bg-card"
+                            : "border-stop-line bg-card"
                       }`}
                     >
                       <div className="mb-2.5 flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-ink">
-                          Greenbook 3-way check ·{" "}
+                          Registry 3-way check ·{" "}
                           <span className="font-mono-tabular">{gbComp.reg_no}</span>
                         </span>
                         <span
                           className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
                             gbComp.match
                               ? "bg-safe-tint text-safe"
-                              : "bg-stop-tint text-stop"
+                              : gbComp.mismatch === "maker"
+                                ? "bg-caution-tint text-caution"
+                                : "bg-stop-tint text-stop"
                           }`}
                         >
-                          {gbComp.match ? "Matched official record" : "Cloned number mismatch"}
+                          {gbComp.match
+                            ? "Matches the record"
+                            : gbComp.mismatch === "maker"
+                              ? "Maker differs from the record"
+                              : "Number belongs to another medicine"}
                         </span>
                       </div>
                       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -988,11 +923,13 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                           className={`rounded-lg border p-2.5 text-xs ${
                             gbComp.match
                               ? "border-safe-line bg-safe-tint/50"
-                              : "border-stop-line bg-stop-tint/70"
+                              : gbComp.mismatch === "maker"
+                                ? "border-caution-line bg-caution-tint/70"
+                                : "border-stop-line bg-stop-tint/70"
                           }`}
                         >
                           <p className="text-[11px] text-ink-3">
-                            Official NAFDAC Greenbook owner
+                            Registered owner in the {catalog.source_labels.registry}
                           </p>
                           <p className="mt-1 font-medium text-ink">
                             {gbComp.official_product}
@@ -1005,7 +942,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     </div>
                   )}
 
-                  {/* 4. What Was Read — With 1-Tap Inline Correction + Instant Rule Re-Check */}
+                  {/* 4. What was read, with 1-tap inline correction and an instant rule re-check */}
                   <div className="mt-4 rounded-xl border border-line bg-card p-3.5">
                     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <span className="text-xs font-medium text-ink">
@@ -1145,6 +1082,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     {result.verification.findings.map((f, idx) => (
                       <li
                         key={`${f.code}-${idx}`}
+                        data-testid="finding"
+                        data-code={f.code}
                         className="rounded-xl border border-line bg-card p-3.5 text-xs"
                       >
                         <p className="font-medium text-ink">{f.title}</p>
@@ -1156,7 +1095,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                             rel="noreferrer"
                             className="mt-1 inline-block py-1.5 text-[11px] font-medium text-brand underline underline-offset-2 hover:text-brand-hover"
                           >
-                            Read official NAFDAC source
+                            {catalog.sample_data
+                              ? "Real NAFDAC alert this sample copies"
+                              : "Read official NAFDAC source"}
                           </a>
                         )}
                       </li>
@@ -1288,15 +1229,17 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
             {/* Why the last check didn't produce a verdict, and what to do next */}
             {uiError && (
-              <ErrorNotice
-                ref={errorRef}
-                error={uiError}
-                secondsLeft={uiError.kind === "rate_limited" ? rateLimitSecondsLeft : 0}
-                onRetry={retryLast}
-                onManual={openManualEntry}
-                onRetake={retakePhoto}
-                onDismiss={() => setUiError(null)}
-              />
+              <div key={errorKey(uiError)} data-testid="error-banner">
+                <ErrorNotice
+                  ref={revealError}
+                  error={uiError}
+                  secondsLeft={uiError.kind === "rate_limited" ? rateLimitSecondsLeft : 0}
+                  onRetry={retryLast}
+                  onManual={openManualEntry}
+                  onRetake={retakePhoto}
+                  onDismiss={() => setUiError(null)}
+                />
+              </div>
             )}
 
             {/* Location + 2-Photo Inspection Desk */}
@@ -1308,6 +1251,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     Kwara LGA
                   </label>
                   <select
+                    data-testid="lga-select"
                     value={lga}
                     onChange={(e) => setLga(e.target.value)}
                     className="w-full rounded-lg border border-line-strong bg-canvas px-3 py-2 text-sm text-ink outline-none transition-colors focus:border-brand focus:bg-card"
@@ -1429,6 +1373,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
               <button
                 type="button"
+                data-testid="scan-photos"
                 disabled={loading || photoCount === 0 || !isOnline || rateLimitSecondsLeft > 0}
                 onClick={handleScanPhotos}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-45"
@@ -1465,11 +1410,11 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 </button>
               )}
 
-              {/* Official 2026 NAFDAC & Emzor Evidence Photo Loader */}
+              {/* Rendered sample pack photos, read live */}
               <div className="mt-6 border-t border-line pt-4">
                 <div className="mb-2.5 flex items-baseline justify-between gap-2">
                   <h3 className="text-xs font-medium text-ink">
-                    Try real 2026 NAFDAC and Emzor pack photos
+                    Try sample pack photos
                   </h3>
                   <span className="text-[11px] text-ink-3">Runs live Vision OCR</span>
                 </div>
@@ -1477,6 +1422,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   {catalog.sample_photos.map((sample) => (
                     <button
                       key={sample.id}
+                      data-testid={`sample-${sample.id}`}
                       type="button"
                       disabled={loading || loadingSampleId !== null}
                       onClick={() => handleLoadOfficialPhoto(sample)}
@@ -1510,6 +1456,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   {catalog.fixtures.map((f) => (
                     <button
                       key={f.id}
+                      data-testid={`fixture-${f.id}`}
                       type="button"
                       disabled={loading}
                       onClick={() => handleFixture(f.id)}
@@ -1555,13 +1502,13 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       <input
                         value={manualRegNo}
                         onChange={(e) => setManualRegNo(e.target.value)}
-                        placeholder="NAFDAC reg no (e.g. 04-0411)"
+                        placeholder="NAFDAC reg no (e.g. C7-2041)"
                         className="font-mono-tabular rounded-lg border border-line-strong bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-3 outline-none focus:border-brand focus:bg-card"
                       />
                       <input
                         value={manualBatchNo}
                         onChange={(e) => setManualBatchNo(e.target.value)}
-                        placeholder="Batch no (e.g. BN600)"
+                        placeholder="Batch no (e.g. PQ600)"
                         className="font-mono-tabular rounded-lg border border-line-strong bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-3 outline-none focus:border-brand focus:bg-card"
                       />
                       <input
@@ -1693,7 +1640,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               <div className={`mb-4 grid grid-cols-2 gap-2.5 ${radarError || !isOnline ? "opacity-70" : ""}`}>
                 <div className="rounded-xl border border-line bg-canvas p-3">
                   <p className="text-[11px] text-ink-3">Active LGA clusters</p>
-                  <p className="font-mono-tabular mt-1 text-xl font-semibold text-ink">
+                  <p
+                    data-testid="radar-active-clusters"
+                    className="font-mono-tabular mt-1 text-xl font-semibold text-ink"
+                  >
                     {radarFeed.active_clusters}
                   </p>
                 </div>
@@ -1720,6 +1670,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     return (
                       <li
                         key={item.key}
+                        data-testid="radar-item"
+                        data-batch={item.batch}
+                        data-cluster={String(item.cluster_active)}
                         className={`rounded-xl border p-3 ${
                           item.cluster_active
                             ? "border-stop-line bg-stop-tint"
@@ -1770,7 +1723,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 <div>
                   <h2 className="text-sm font-semibold text-ink">Pharmacy intake ledger</h2>
                   <p className="mt-1 text-xs text-ink-2">
-                    <span className="font-mono-tabular">{logs.length}</span> checks saved on this
+                    <span data-testid="ledger-count" className="font-mono-tabular">{logs.length}</span> checks saved on this
                     device
                   </p>
                 </div>
@@ -1826,15 +1779,17 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
             </section>
 
             <footer className="rounded-xl border border-line bg-canvas p-4 text-[11px] leading-relaxed text-ink-2">
-              <p className="font-medium text-ink">Verified offline regulatory subset</p>
+              <p className="font-medium text-ink">
+                {catalog.sample_data ? "Sample dataset (fictional records)" : "Offline regulatory subset"}
+              </p>
               <p className="font-mono-tabular mt-1">
                 {catalog.counts.nafdac_alerts} alerts · {catalog.counts.blacklisted_manufacturers}{" "}
-                blacklisted firms · {catalog.counts.greenbook_records} real Greenbook NRNs ·{" "}
+                blacklisted firms · {catalog.counts.greenbook_records} registry records ·{" "}
                 {catalog.counts.mas_vendors} MAS shortcodes
               </p>
               <p className="mt-1.5 text-ink-3">
-                Komb checks packaging disclosures and NAFDAC notices. It never certifies chemical
-                authenticity from a photo.
+                Komb checks packaging disclosures against safety alerts and registry records. It
+                never certifies chemical authenticity from a photo.
               </p>
             </footer>
           </aside>

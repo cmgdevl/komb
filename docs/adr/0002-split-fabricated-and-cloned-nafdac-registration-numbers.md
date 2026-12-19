@@ -15,10 +15,10 @@ Four production-breaking failures surfaced during audit of the initial rule engi
 
 ## Decision
 
-- Split alert registration numbers into `fabricated_reg_numbers` (non-existent NRNs like `02-3457`) and `cloned_reg_numbers` (real Greenbook NRNs like `04-6433`). Cloned NRNs trigger an alert only when the pack mismatches the genuine Greenbook owner or matches an affected counterfeit batch.
-- Require batch match on batch-specific genuine-brand alerts (`024/2026`), emitting an `INFO` batch reminder when batch is unreadable.
-- Strip corporate/legal stopwords (`ltd`, `pharma`, `healthcare`, `laboratories`, etc.) before blacklist comparison and include verified Nigerian local marketers (`Mofus Nig. Ltd` for `Ayrtons Saunders Ltd`).
-- Bundle only verified real NAFDAC Greenbook NRNs (zero synthetic NRNs) and support `A11-`/`B11-` prefixes plus all standard Nigerian expiry date formats.
+- Split alert registration numbers into `fabricated_reg_numbers` (non-existent NRNs, like `02-3457` in NAFDAC Alert 042/2026 and sample `02-9175`) and `cloned_reg_numbers` (NRNs that belong to a registered product, like `04-6433` in Alert 023/2026 and sample `C7-3316`). Cloned NRNs trigger an alert only when the pack mismatches the genuine Greenbook owner or matches an affected counterfeit batch.
+- Require batch match on batch-specific genuine-brand alerts (the pattern of `024/2026`, sample `SA-03`), emitting an `INFO` batch reminder when batch is unreadable.
+- Strip corporate/legal stopwords (`ltd`, `pharma`, `healthcare`, `laboratories`, etc.) before blacklist comparison and include local marketers listed with a foreign maker (sample `Dafus Nig. Ltd` for `Crestwood Saunders Ltd`, copying a real NAFDAC listing).
+- The demo ships a fictional sample dataset, because the summit rules ask for test or sample data. `npm run check:sample-data` proves no sample registration number, brand word or company collides with a live Greenbook record. Support `A11-`/`B11-` prefixes plus all standard Nigerian expiry date formats.
 
 ## Consequences
 

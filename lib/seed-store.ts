@@ -18,35 +18,37 @@ export interface OfficialSamplePhoto {
   back_url?: string;
 }
 
+// Fictional packs rendered by scripts/render-sample-packs.ts, printing only
+// sample-dataset details. No photo of a real product ships in the demo.
 export const OFFICIAL_SAMPLE_PHOTOS: OfficialSamplePhoto[] = [
   {
-    id: "photo_bppl_042",
-    label: "BPPL Malaria (042/2026)",
-    subtitle: "Fake NRN 02-3457 • Batch BP5203",
-    source_badge: "Official NAFDAC Seizure Photo",
-    front_url: "/demo-packs/alert-042-bppl.jpg",
+    id: "photo_sa01_rendamal",
+    label: "Rendamal (sample alert SA-01)",
+    subtitle: "Fake number 02-9175 · Batch RD5203",
+    source_badge: "Rendered sample pack",
+    front_url: "/demo-packs/sample-sa01-rendamal.jpg",
   },
   {
-    id: "photo_projeanil_023",
-    label: "Projeanil 2-Side (023/2026)",
-    subtitle: "Cloned 04-6433 • Front + Back",
-    source_badge: "Official NAFDAC Seizure Photos",
-    front_url: "/demo-packs/alert-023-projeanil-front.jpg",
-    back_url: "/demo-packs/alert-023-projeanil-back.jpg",
+    id: "photo_sa02_proquinel",
+    label: "Proquinel front + back (SA-02)",
+    subtitle: "Stolen number C7-3316 · 2 photos",
+    source_badge: "Rendered sample pack",
+    front_url: "/demo-packs/sample-sa02-proquinel-front.jpg",
+    back_url: "/demo-packs/sample-sa02-proquinel-back.jpg",
   },
   {
-    id: "photo_forzigar_036",
-    label: "Forzigar 10mg (036/2026)",
-    subtitle: "Mimics Forxiga • Batch ATE-262",
-    source_badge: "Official NAFDAC Seizure Photo",
-    front_url: "/demo-packs/alert-036-forzigar-pack.jpg",
+    id: "photo_sa04_glucorax",
+    label: "Glucorax (sample alert SA-04)",
+    subtitle: "Lookalike of Glucora · Batch GTE-262",
+    source_badge: "Rendered sample pack",
+    front_url: "/demo-packs/sample-sa04-glucorax.jpg",
   },
   {
-    id: "photo_emzor_genuine",
-    label: "Emzor Paracetamol 500mg",
-    subtitle: "Real Greenbook NRN 04-0411",
-    source_badge: "Official Emzor Pack Photo",
-    front_url: "/demo-packs/genuine-emzor-paracetamol.jpg",
+    id: "photo_kovipara_genuine",
+    label: "Kovipara 500mg (genuine sample)",
+    subtitle: "Sample registry C7-2041 · MAS panel",
+    source_badge: "Rendered sample pack",
+    front_url: "/demo-packs/sample-genuine-kovipara.jpg",
   },
 ];
 
@@ -60,6 +62,8 @@ export function getCatalogSummary() {
   return {
     dataset_version: seedData.dataset_version,
     data_notice: seedData.data_notice,
+    sample_data: seedData.sample_data,
+    source_labels: seedData.source_labels,
     counts: {
       nafdac_alerts: seedData.nafdac_alerts.length,
       blacklisted_manufacturers: seedData.blacklisted_manufacturers.length,

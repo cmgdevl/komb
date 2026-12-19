@@ -132,7 +132,7 @@ export function normalizeRegNo(reg?: string | null): string {
     .replace(/[^A-Z0-9-]/g, "")
     .trim();
 
-  // Correct classic OCR confusion on NAFDAC prefix (e.g. O4-0411 -> 04-0411) and numeric serial
+  // Correct classic OCR confusion on NAFDAC prefix (e.g. O4-1234 -> 04-1234) and numeric serial
   const nrnParts = cleaned.match(/^([A-Z0-9]{2,3})-([A-Z0-9]{4,7})$/);
   if (nrnParts) {
     let prefix = nrnParts[1];
@@ -160,13 +160,30 @@ export function normalizeText(str?: string | null): string {
     .trim();
 }
 
-function getCoreEntityTokens(name?: string | null): string[] {
+export function getCoreEntityTokens(name?: string | null): string[] {
   return normalizeText(name)
     .split(" ")
     .filter((t) => t.length >= 2 && !CORPORATE_STOPWORDS.has(t));
 }
 
-function getProductTokens(text?: string | null): string[] {
+// Where each record came from, worded by the dataset itself: "sample alert" in
+// the demo's fictional data, "NAFDAC public alert" in a real NAFDAC dataset.
+const SOURCE = seedData.source_labels;
+const IS_SAMPLE_DATA = seedData.sample_data;
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+const UNCERTAIN_READ_FIELDS = [
+  ["product_name", "medicine name"],
+  ["nafdac_reg_no", "NAFDAC number"],
+  ["batch_no", "batch number"],
+  ["stated_manufacturer", "manufacturer"],
+] as const;
+
+function joinLabels(labels: string[]): string {
+  return labels.length <= 1 ? labels.join("") : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+}
+
+export function getProductTokens(text?: string | null): string[] {
   return normalizeText(text)
     .split(" ")
     .filter(
@@ -177,15 +194,46 @@ function getProductTokens(text?: string | null): string[] {
     );
 }
 
+// Words that belong to genuine medicines: registered product names, active
+// ingredients and the brands counterfeiters imitate. A scanned word in this set
+// is never treated as a counterfeit spelling.
+const KNOWN_GENUINE_TOKENS = new Set<string>([
+  ...seedData.greenbook_registry.flatMap((e) => [
+    ...getProductTokens(e.product_name),
+    ...getProductTokens(e.active_ingredient),
+  ]),
+  ...seedData.nafdac_alerts.flatMap((a) => [
+    ...getProductTokens(a.active_ingredient),
+    ...getProductTokens(a.genuine_target),
+    ...(a.mimicked_brands ?? []).flatMap((b) => getProductTokens(b)),
+  ]),
+]);
+
+// Names an alert printed for the counterfeit itself, e.g. "Glucorax" and
+// "Glukora" in sample alert SA-04 (copying the pattern of NAFDAC Alert 036/2026).
+function counterfeitNameTokens(alert: (typeof seedData.nafdac_alerts)[number]): string[] {
+  return getProductTokens(alert.product_name).filter((t) => t.length >= 5 && !KNOWN_GENUINE_TOKENS.has(t));
+}
+
+// A maker is often read together with its address ("T & K Pharma Nigeria PLC,
+// Plot 7, ..."), so the part before the first comma is compared too.
 export function entityMatches(input?: string | null, target?: string | null): boolean {
+  const head = input?.split(",")[0];
+  if (head && head !== input && entityMatchesWhole(head, target)) return true;
+  return entityMatchesWhole(input, target);
+}
+
+function entityMatchesWhole(input?: string | null, target?: string | null): boolean {
   const compactIn = normalizeText(input).replace(/\s+/g, "");
   const compactTarget = normalizeText(target).replace(/\s+/g, "");
   if (compactIn.length >= 2 && compactIn === compactTarget) {
     return true;
   }
 
-  const inputTokens = getCoreEntityTokens(input);
-  const targetTokens = getCoreEntityTokens(target);
+  // Unique words, so a maker read together with its address ("Kovira
+  // Pharmaceuticals Ltd, Plot 7, Kovira Industrial Layout") still matches.
+  const inputTokens = [...new Set(getCoreEntityTokens(input))];
+  const targetTokens = [...new Set(getCoreEntityTokens(target))];
   if (inputTokens.length === 0 || targetTokens.length === 0) return false;
 
   const targetSet = new Set(targetTokens);
@@ -300,10 +348,17 @@ function upgradeStatus(current: LayerStatus, next: LayerStatus): LayerStatus {
   return rank[next] > rank[current] ? next : current;
 }
 
-function matchesGreenbookRecord(
+// "product": the medicine on the pack is not the one registered to this number,
+// so the number is cloned. "maker": the medicine matches but the printed maker
+// is not the registered company, which also happens on genuine imports (the
+// registry lists the local importer, the pack the foreign factory) and on
+// contract-made packs, so it calls for a check rather than a stop.
+type RegistryComparison = "match" | "product" | "maker";
+
+function compareWithGreenbookRecord(
   pack: VisionExtractedPack,
   gbRecord: (typeof seedData.greenbook_registry)[number]
-): boolean {
+): RegistryComparison {
   const productName = pack.product_name ?? "";
   const activeIngredient = pack.active_ingredient ?? "";
   const statedMaker = pack.stated_manufacturer ?? "";
@@ -312,11 +367,11 @@ function matchesGreenbookRecord(
     (activeIngredient ? productTokensOverlap(activeIngredient, gbRecord.active_ingredient, 0.5) : false) ||
     (productName ? productTokensOverlap(productName, gbRecord.product_name, 0.5) : false);
 
-  if (!productOrIngredientMatches) return false;
-  if (!statedMaker) return true;
+  if (!productOrIngredientMatches) return "product";
+  if (!statedMaker) return "match";
 
   const makerCandidates = [gbRecord.manufacturer, ...(gbRecord.aliases ?? [])];
-  return makerCandidates.some((candidate) => entityMatches(statedMaker, candidate));
+  return makerCandidates.some((candidate) => entityMatches(statedMaker, candidate)) ? "match" : "maker";
 }
 
 /**
@@ -332,7 +387,7 @@ export function verifyDrugPack(
   let hasCautionSignal = false;
   let needsSecondPhoto = false;
   let stopReason: "alert" | "clone" | "blacklist" | "expired" | null = null;
-  let cautionReason: "cluster" | "lookalike" | "label" | null = null;
+  let cautionReason: "cluster" | "lookalike" | "label" | "unclear" | "maker" | null = null;
   let greenbookComparison: GreenbookComparison | undefined;
 
   const layerStatus: Record<LayerName, LayerStatus> = {
@@ -356,7 +411,7 @@ export function verifyDrugPack(
     : undefined;
 
   // =========================================================================
-  // LAYER 1: NAFDAC Public Alerts & Recalls Cross-Check
+  // LAYER 1: Safety alerts and recalls cross-check
   // =========================================================================
   for (const alert of seedData.nafdac_alerts) {
     const fabricatedMatch =
@@ -376,7 +431,7 @@ export function verifyDrugPack(
     const isClonedRegInAlert =
       regNo !== "" &&
       alert.cloned_reg_numbers.map(normalizeRegNo).includes(regNo);
-    const matchesGenuineOwner = gbRecord ? matchesGreenbookRecord(pack, gbRecord) : false;
+    const matchesGenuineOwner = gbRecord ? compareWithGreenbookRecord(pack, gbRecord) !== "product" : false;
     const clonedRegAlertMatch =
       isClonedRegInAlert && (!matchesGenuineOwner || batchMatch);
 
@@ -398,8 +453,8 @@ export function verifyDrugPack(
         layer: "ALERT_DB",
         severity: "CRITICAL",
         code: `NAFDAC_ALERT_${alert.alert_id}`,
-        title: `Matched NAFDAC Public Alert ${alert.alert_id}`,
-        detail: `NAFDAC issued a ${alert.severity.toLowerCase()} safety alert on ${alert.date_issued} for this product: ${alert.red_flags.join(". ")}.`,
+        title: `Matched ${SOURCE.alert} ${alert.alert_id}`,
+        detail: `${capitalize(SOURCE.alert)} ${alert.alert_id} (${alert.severity.toLowerCase()}, issued ${alert.date_issued}) covers this product: ${alert.red_flags.join(". ")}.`,
         source_url: alert.source_url,
       });
     } else if (
@@ -413,7 +468,7 @@ export function verifyDrugPack(
         severity: "INFO",
         code: `CHECK_BATCH_ALERT_${alert.alert_id}`,
         title: `Check batch number against Alert ${alert.alert_id}`,
-        detail: `NAFDAC has an active counterfeit alert on ${alert.product_name} Batch ${alert.affected_batches.join(", ")}. Because no batch number was read from your photo, please check the pack directly to confirm it is not ${alert.affected_batches.join(" or ")}.`,
+        detail: `There is an active ${SOURCE.alert} on counterfeit ${alert.product_name} Batch ${alert.affected_batches.join(", ")}. Because no batch number was read from your photo, please check the pack directly to confirm it is not ${alert.affected_batches.join(" or ")}.`,
         source_url: alert.source_url,
       });
     }
@@ -435,8 +490,8 @@ export function verifyDrugPack(
           layer: "BLACKLIST",
           severity: "CRITICAL",
           code: "BLACKLISTED_MANUFACTURER",
-          title: "Manufacturer or marketer is blacklisted by NAFDAC",
-          detail: `"${statedMaker}" matches NAFDAC's banned company list (${banned.manufacturer_name} / ${banned.local_marketer}, listed ${banned.date_listed}): ${banned.reason}.`,
+          title: `Manufacturer or marketer is on the ${SOURCE.blacklist}`,
+          detail: `"${statedMaker}" matches the ${SOURCE.blacklist} (${banned.manufacturer_name} / ${banned.local_marketer}, listed ${banned.date_listed}): ${banned.reason}.`,
           source_url: banned.source_url,
         });
       }
@@ -494,14 +549,16 @@ export function verifyDrugPack(
       severity: "WARNING",
       code: "UNRECOGNIZED_NRN_FORMAT",
       title: `Unusual NAFDAC number format (${regNo})`,
-      detail: `Standard Nigerian drug numbers look like 04-0411, A4-4845, B4-7310, or A11-0947. Check if a digit was misread above — you can correct it inline and re-check immediately.`,
+      detail: `Standard Nigerian drug numbers look like 04-1234, A4-1234, B4-1234, or A11-1234. Check whether a digit was misread above. You can correct it inline and re-check immediately.`,
       source_url: seedData.nafdac_contacts.greenbook_url,
     });
   } else if (gbRecord) {
-    const matched = matchesGreenbookRecord(pack, gbRecord);
+    const comparison = compareWithGreenbookRecord(pack, gbRecord);
+    const matched = comparison === "match";
     greenbookComparison = {
       reg_no: regNo,
       match: matched,
+      mismatch: comparison === "match" ? null : comparison,
       scanned_product: productName || activeIngredient || "Unreadable product",
       scanned_manufacturer: statedMaker || "Not printed on this side",
       official_product: gbRecord.product_name,
@@ -510,7 +567,19 @@ export function verifyDrugPack(
       source_url: seedData.nafdac_contacts.greenbook_url,
     };
 
-    if (!matched) {
+    if (comparison === "maker") {
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "maker";
+      layerStatus.GREENBOOK_3WAY = "WARN";
+      findings.push({
+        layer: "GREENBOOK_3WAY",
+        severity: "WARNING",
+        code: "REGISTRY_MAKER_MISMATCH",
+        title: `${regNo} matches ${gbRecord.product_name}, but the maker differs`,
+        detail: `In the ${SOURCE.registry}, ${regNo} is ${gbRecord.product_name} by ${gbRecord.manufacturer}. This pack names ${statedMaker}. Genuine imports and contract-made packs can print a different factory, so this alone does not mean the pack is fake: check the pack also names ${gbRecord.manufacturer}, and scratch the MAS panel if there is one.`,
+        source_url: seedData.nafdac_contacts.greenbook_url,
+      });
+    } else if (!matched) {
       hasStopSignal = true;
       stopReason = stopReason ?? "clone";
       layerStatus.GREENBOOK_3WAY = "FAIL";
@@ -519,7 +588,7 @@ export function verifyDrugPack(
         severity: "CRITICAL",
         code: "CLONED_GREENBOOK_REG_NO",
         title: `Registration number ${regNo} belongs to a different medicine`,
-        detail: `In NAFDAC Greenbook, ${regNo} is registered to ${gbRecord.product_name} (${gbRecord.active_ingredient}) by ${gbRecord.manufacturer} — not ${productName || "this product"} by ${statedMaker || "this manufacturer"}.`,
+        detail: `In the ${SOURCE.registry}, ${regNo} is registered to ${gbRecord.product_name} (${gbRecord.active_ingredient}) by ${gbRecord.manufacturer}, not ${productName || "this product"} by ${statedMaker || "this manufacturer"}.`,
         source_url: seedData.nafdac_contacts.greenbook_url,
       });
     } else {
@@ -529,8 +598,10 @@ export function verifyDrugPack(
         layer: "GREENBOOK_3WAY",
         severity: "INFO",
         code: "GREENBOOK_RECORD_MATCHED",
-        title: `Registration ${regNo} matches NAFDAC Greenbook`,
-        detail: `Confirmed ${gbRecord.product_name} by ${gbRecord.manufacturer}. Because counterfeiters can still imitate valid boxes, scratch the silver MAS panel if present to verify this exact unit.`,
+        title: `Registration ${regNo} matches the ${SOURCE.registry}`,
+        detail: statedMaker
+          ? `Confirmed ${gbRecord.product_name} by ${gbRecord.manufacturer}. Because counterfeiters can still imitate valid boxes, scratch the silver MAS panel if present to verify this exact unit.`
+          : `${regNo} is registered to ${gbRecord.product_name}, which matches the name on this pack. The manufacturer wasn't readable in this photo, so check the pack names ${gbRecord.manufacturer}.`,
         source_url: seedData.nafdac_contacts.greenbook_url,
       });
     }
@@ -540,8 +611,8 @@ export function verifyDrugPack(
       layer: "GREENBOOK_3WAY",
       severity: "INFO",
       code: "REG_NO_NOT_IN_LOCAL_GREENBOOK",
-      title: `Valid format (${regNo}) — not in offline quick-index`,
-      detail: `This number uses valid NAFDAC syntax and has no active alert, but sits outside Komb's ${seedData.greenbook_registry.length}-medicine offline quick-index. That does not mean it is fake — confirm on greenbook.nafdac.gov.ng or scratch the MAS panel.`,
+      title: `Valid format (${regNo}), not in the offline quick-index`,
+      detail: `This number uses valid NAFDAC syntax and has no active alert, but sits outside Komb's ${seedData.greenbook_registry.length}-medicine offline quick-index. That does not mean it is fake. Confirm on greenbook.nafdac.gov.ng or scratch the MAS panel.`,
       source_url: seedData.nafdac_contacts.greenbook_url,
     });
   }
@@ -563,14 +634,26 @@ export function verifyDrugPack(
       code: "MISSING_PHYSICAL_ADDRESS",
       title: "No physical factory address visible",
       detail:
-        "NAFDAC Drug Labelling Regulations require a complete physical manufacturing site address on full cartons — a website or email alone is not enough.",
+        "NAFDAC Drug Labelling Regulations require a complete physical manufacturing site address on full cartons. A website or email alone is not enough.",
     });
   }
 
   const parsedExp = parseExpiryYearMonth(pack.exp_date);
   if (parsedExp) {
     const refMonth = context.reference_date || new Date().toISOString().slice(0, 7);
-    if (parsedExp < refMonth) {
+    const expiryReadUncertain = (pack.low_confidence_fields ?? []).includes("exp_date");
+    if (parsedExp < refMonth && expiryReadUncertain) {
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "label";
+      layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "WARNING",
+        code: "EXPIRY_POSSIBLY_PASSED",
+        title: `Check the expiry date: it may read ${parsedExp}`,
+        detail: `The expiry print was unclear in this photo and may say ${parsedExp}, which is before ${refMonth}. Read the date on the pack yourself, or correct it below to re-check.`,
+      });
+    } else if (parsedExp < refMonth) {
       hasStopSignal = true;
       stopReason = stopReason ?? "expired";
       layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "FAIL");
@@ -585,29 +668,65 @@ export function verifyDrugPack(
   }
 
   if (productName) {
-    const scannedBrandTokens = getProductTokens(productName);
+    const scannedBrandTokens = getProductTokens(productName).filter(
+      (t) => t.length >= 5 && !KNOWN_GENUINE_TOKENS.has(t)
+    );
     for (const alert of seedData.nafdac_alerts) {
-      for (const targetBrand of alert.mimicked_brands ?? []) {
-        const targetNorm = normalizeText(targetBrand);
-        for (const token of scannedBrandTokens) {
-          if (token.length < 5) continue;
-          const dist = levenshteinDistance(token, targetNorm);
-          if (dist >= 1 && dist <= 2) {
-            hasCautionSignal = true;
-            cautionReason = cautionReason ?? "lookalike";
-            layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
-            findings.push({
-              layer: "STATUTORY_AUDIT",
-              severity: "WARNING",
-              code: "LOOKALIKE_BRAND_NAME",
-              title: `Brand spelling "${token}" closely mimics "${targetBrand}"`,
-              detail: `Counterfeiters flagged in NAFDAC Alert ${alert.alert_id} used near-identical spellings to imitate genuine ${targetBrand}. Inspect the batch number and ask a licensed pharmacist before taking.`,
-              source_url: alert.source_url,
-            });
-          }
+      const counterfeitNames = counterfeitNameTokens(alert);
+      let hit: { token: string; target: string; isCounterfeitName: boolean } | null = null;
+      for (const token of scannedBrandTokens) {
+        const name = counterfeitNames.find(
+          (n) => levenshteinDistance(token, n) <= (n.length >= 7 ? 2 : 1)
+        );
+        if (name) {
+          hit = { token, target: name, isCounterfeitName: true };
+          break;
+        }
+        const brand = (alert.mimicked_brands ?? []).find((b) => {
+          const dist = levenshteinDistance(token, normalizeText(b));
+          return dist >= 1 && dist <= 2;
+        });
+        if (brand) {
+          hit = { token, target: brand, isCounterfeitName: false };
+          break;
         }
       }
+      if (!hit) continue;
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "lookalike";
+      layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
+      const imitated = alert.mimicked_brands?.[0] ?? alert.genuine_target;
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "WARNING",
+        code: "LOOKALIKE_BRAND_NAME",
+        title: hit.isCounterfeitName
+          ? `Brand spelling "${hit.token}" matches a counterfeit named in ${SOURCE.alert} ${alert.alert_id}`
+          : `Brand spelling "${hit.token}" closely mimics "${hit.target}"`,
+        detail: hit.isCounterfeitName
+          ? `${capitalize(SOURCE.alert)} ${alert.alert_id} names ${alert.product_name} as counterfeit${imitated ? `, imitating genuine ${imitated}` : ""}. Inspect the batch number and ask a licensed pharmacist before taking.`
+          : `Counterfeiters flagged in ${SOURCE.alert} ${alert.alert_id} used near-identical spellings to imitate genuine ${hit.target}. Inspect the batch number and ask a licensed pharmacist before taking.`,
+        source_url: alert.source_url,
+      });
     }
+  }
+
+  // A green result must rest on a confident read. If the model was unsure of a
+  // field the checks above depend on, a misread could have hidden a match.
+  const uncertainFields = UNCERTAIN_READ_FIELDS.filter(
+    ([field]) => (pack.low_confidence_fields ?? []).includes(field) && Boolean(pack[field])
+  ).map(([, label]) => label);
+  if (!hasStopSignal && !hasCautionSignal && !needsSecondPhoto && uncertainFields.length > 0) {
+    hasCautionSignal = true;
+    cautionReason = "unclear";
+    layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
+    findings.push({
+      layer: "STATUTORY_AUDIT",
+      severity: "WARNING",
+      code: "UNCLEAR_READ",
+      title: "This photo was too unclear to clear the pack",
+      detail: `The ${joinLabels(uncertainFields)} could not be read with confidence, so a misread could hide a match. Retake the photo in good light, or tap "Correct a misread digit" and type what the pack says.`,
+    });
   }
 
   // =========================================================================
@@ -646,31 +765,35 @@ export function verifyDrugPack(
   // Warm, Calm, Consistent Verdict & Next-Step Copy
   // =========================================================================
   let verdict: VerdictLevel = "NO_ALERT_VERIFY_MAS";
-  let headline = "No NAFDAC warnings found — confirm the physical pack before taking";
+  let headline = "No warnings found: confirm the physical pack before taking";
   let nextStepSummary =
-    "Nothing on this label matched a NAFDAC alert, blacklist, or cloned registration number. Because a photo cannot test the medicine inside, scratch the silver MAS panel if present or confirm on Greenbook before taking.";
+    "Nothing on this label matched an alert, the blacklist, or a cloned registration number. Because a photo cannot test the medicine inside, scratch the silver MAS panel if present or confirm on Greenbook before taking.";
 
   if (hasStopSignal) {
     verdict = "STOP_DO_NOT_TAKE";
     if (stopReason === "alert") {
-      headline = "Do not take this pack — it matches an active NAFDAC safety alert";
+      headline = "Do not take this pack: it matches an active safety alert";
     } else if (stopReason === "clone") {
-      headline = "Do not take this pack — its NAFDAC number belongs to another medicine";
+      headline = "Do not take this pack: its NAFDAC number belongs to another medicine";
     } else if (stopReason === "blacklist") {
-      headline = "Do not take this pack — the listed company is blacklisted by NAFDAC";
+      headline = "Do not take this pack: the listed company is blacklisted";
     } else {
-      headline = "Do not take this pack — it is past its expiry date";
+      headline = "Do not take this pack: it is past its expiry date";
     }
     nextStepSummary =
       "Set this pack aside and do not pay for or swallow it. You can copy or send the pre-filled report below straight to NAFDAC so they can protect other families nearby.";
   } else if (hasCautionSignal) {
     verdict = "CAUTION_CHECK_FURTHER";
     if (cautionReason === "cluster") {
-      headline = `Pause — multiple people in ${context.lga} flagged this same batch`;
+      headline = `Pause: multiple people in ${context.lga} flagged this same batch`;
+    } else if (cautionReason === "unclear") {
+      headline = "Pause: this photo was too unclear to clear the pack";
     } else if (cautionReason === "lookalike") {
-      headline = "Pause — this brand name closely mimics a counterfeited medicine";
+      headline = "Pause: this brand name closely mimics a counterfeited medicine";
+    } else if (cautionReason === "maker") {
+      headline = "Pause: the maker on this pack differs from the registry record";
     } else {
-      headline = "Pause — important safety details on this pack need a closer check";
+      headline = "Pause: important safety details on this pack need a closer check";
     }
     nextStepSummary =
       "Hold off before taking this medicine. Double-check any misread fields below, ask the pharmacist to show the full outer carton, scratch the MAS panel if present, or report suspect stock to NAFDAC.";
@@ -678,14 +801,15 @@ export function verifyDrugPack(
     verdict = "INCOMPLETE_PHOTO";
     headline = "Turn the box over so we can check its NAFDAC number";
     nextStepSummary =
-      "No alert appeared on the front label, but the NAFDAC Registration Number wasn't in view. Add a quick photo of the back or side panel — or type the NRN inline below — to complete your check.";
+      "No alert appeared on the front label, but the NAFDAC Registration Number wasn't in view. Add a quick photo of the back or side panel, or type the NRN inline below, to complete your check.";
   } else if (greenbookVerified) {
-    headline = "No NAFDAC warnings found — registration matches Greenbook";
-    nextStepSummary =
-      "The registration number, medicine name, and manufacturer all match verified NAFDAC Greenbook records. Scratch the silver MAS panel if present to confirm this exact physical pack.";
+    headline = `No warnings found: registration matches the ${SOURCE.registry}`;
+    nextStepSummary = statedMaker
+      ? `The registration number, medicine name, and manufacturer all match the ${SOURCE.registry}. Scratch the silver MAS panel if present to confirm this exact physical pack.`
+      : `The registration number and medicine name match the ${SOURCE.registry}. The manufacturer wasn't readable, so check the pack names ${gbRecord?.manufacturer ?? "the registered company"}, then scratch the silver MAS panel if present.`;
   }
 
-  // MAS routing — supports all 5 official vendors including M-Pedigree (1393) and Kezzler (20966)
+  // MAS routing supports all 5 official vendors, including M-Pedigree (1393) and Kezzler (20966)
   let masSmsRoute: VerificationResult["next_actions"]["mas_sms_route"];
   if (pack.has_mas_scratch_panel !== false) {
     const hintNorm = normalizeText(pack.mas_vendor_hint);
@@ -732,9 +856,11 @@ export function verifyDrugPack(
           phone_enquiries: seedData.nafdac_contacts.enquiries_line,
           reforms_email: seedData.nafdac_contacts.reforms_email,
           med_safety_url: seedData.nafdac_contacts.med_safety_url,
-          subject: `[Komb Alert] Suspected Falsified/Substandard Pack: ${productName || "Unknown"} (Batch: ${batchNo || "N/A"})`,
+          subject: `${IS_SAMPLE_DATA ? "[SAMPLE DATA TEST, NOT A REAL REPORT] " : ""}[Komb Alert] Suspected Falsified/Substandard Pack: ${productName || "Unknown"} (Batch: ${batchNo || "N/A"})`,
           body: [
-            "Suspected substandard/falsified medicine flagged via Komb.",
+            IS_SAMPLE_DATA
+              ? "SAMPLE DATA TEST: this pack and its details are fictional. Do not action this report."
+              : "Suspected substandard/falsified medicine flagged via Komb.",
             `Verdict: ${verdict}`,
             `Product: ${productName || "Unreadable"}`,
             `Active Ingredient: ${activeIngredient || "Unreadable"}`,
@@ -756,9 +882,9 @@ export function verifyDrugPack(
     headline,
     next_step_summary: nextStepSummary,
     layers_checked: [
-      { layer: "ALERT_DB", label: "NAFDAC public alerts", status: layerStatus.ALERT_DB },
+      { layer: "ALERT_DB", label: "Safety alerts", status: layerStatus.ALERT_DB },
       { layer: "BLACKLIST", label: "Blacklisted companies", status: layerStatus.BLACKLIST },
-      { layer: "GREENBOOK_3WAY", label: "Greenbook 3-way check", status: layerStatus.GREENBOOK_3WAY },
+      { layer: "GREENBOOK_3WAY", label: "Registry 3-way check", status: layerStatus.GREENBOOK_3WAY },
       { layer: "STATUTORY_AUDIT", label: "Expiry & label compliance", status: layerStatus.STATUTORY_AUDIT },
       { layer: "LGA_RADAR", label: "48h Kwara LGA radar", status: layerStatus.LGA_RADAR },
     ],

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 const WINDOW_SECONDS = 600; // 10 minutes
 const WINDOW_MS = WINDOW_SECONDS * 1000;
 const MAX_UNCACHED_VISION_PER_WINDOW = 20;
+export const MAX_UNCACHED_VISION_PER_IP = 120;
 
 const localWindows = new Map<string, { count: number; resetAt: number }>();
 
@@ -91,6 +92,27 @@ export async function checkVisionRateLimit(
     remaining: Math.max(0, limit - existing.count),
     retry_after_seconds: retryAfter,
   };
+}
+
+export async function checkVisionBudget(params: {
+  ip: string;
+  deviceKey: string;
+  nowMs?: number;
+  perDeviceLimit?: number;
+  perIpLimit?: number;
+}): Promise<RateLimitDecision> {
+  const nowMs = params.nowMs ?? Date.now();
+  const perDevice = await checkVisionRateLimit(
+    `${params.ip}|${params.deviceKey}`,
+    nowMs,
+    params.perDeviceLimit ?? MAX_UNCACHED_VISION_PER_WINDOW
+  );
+  const perIp = await checkVisionRateLimit(
+    `ip:${params.ip}`,
+    nowMs,
+    params.perIpLimit ?? MAX_UNCACHED_VISION_PER_IP
+  );
+  return perDevice.allowed ? perIp : perDevice;
 }
 
 export function resetLocalRateLimit(): void {
