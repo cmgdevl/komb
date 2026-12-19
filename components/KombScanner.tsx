@@ -1410,11 +1410,11 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 </button>
               )}
 
-              {/* Official 2026 NAFDAC & Emzor Evidence Photo Loader */}
+              {/* Rendered sample pack photos, read live */}
               <div className="mt-6 border-t border-line pt-4">
                 <div className="mb-2.5 flex items-baseline justify-between gap-2">
                   <h3 className="text-xs font-medium text-ink">
-                    Try real 2026 NAFDAC and Emzor pack photos
+                    Try sample pack photos
                   </h3>
                   <span className="text-[11px] text-ink-3">Runs live Vision OCR</span>
                 </div>

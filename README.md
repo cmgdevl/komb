@@ -25,17 +25,20 @@ npm test                         # all of the below, in order
 npm run typecheck                # tsc --noEmit
 npm run check:effects            # fails on any useEffect/useLayoutEffect/useInsertionEffect (ADR-0006)
 npm run check:em-dash            # fails on any em dash in code, copy, data or docs
-npm run test:engine              # 20 engine, radar, rate-limit, Loop-1 guardrail and sample-honesty tests
+npm run test:engine              # 21 engine, radar, rate-limit, Loop-1 guardrail and sample-honesty tests
+npm run test:errors              # 11 plain-language error-state tests
 npm run test:exhaustive          # rule matrix: every alert, blacklist entry and registry record, expiry formats, lookalikes
 npm run test:e2e                 # production build + server + Chromium, including live photo reading
 npm run test:e2e -- --offline    # same, without live photo reading (what CI runs; no API key)
 ```
 
-`test:e2e` starts its own `next start` on a free port with an empty radar store and drives the real UI: verdicts for every demo scenario, typed-in and inline-corrected entries, the saved-checks ledger, a three-phone radar cluster with deduplication, offline checks, and an offline reload through the service worker. Without `--offline` it also reads the four official pack photos with Gemini, reads the blurry Forzigar photo 5 more times uncached and fails if any read is cleared, checks the OCR cache, and uploads a photo through the file picker; a missing `GEMINI_API_KEY` fails the run rather than skipping. Set `KOMB_CHROMIUM_PATH` to use a Chromium other than Playwright's (`npx playwright install chromium`).
+`test:e2e` starts its own `next start` on a free port with an empty radar store and drives the real UI: verdicts for every demo scenario, typed-in and inline-corrected entries, the saved-checks ledger, a three-phone radar cluster with deduplication, offline checks, and an offline reload through the service worker. Without `--offline` it also reads the four rendered sample pack photos with Gemini, reads a blurry phone photo of the fake 5 more times uncached and fails if any read is cleared, reads a tilted phone photo of the genuine pack 5 times and fails if any read says Stop, checks the OCR cache, and uploads a photo through the file picker; a missing `GEMINI_API_KEY` fails the run rather than skipping. Set `KOMB_CHROMIUM_PATH` to use a Chromium other than Playwright's (`npx playwright install chromium`).
 
 ```bash
 npm run check:sample-data        # needs network: proves no sample number, brand or company collides with a live Greenbook record
 npm run ingest:alert             # Loop-1 AI NAFDAC Alert Ingestion Agent (with Greenbook cloned-NRN guardrail)
+npx tsx scripts/render-sample-packs.ts   # redraws the fictional pack photos and their phone-style versions
+node --env-file=.env.local node_modules/.bin/tsx scripts/read-sample-photos.ts 3   # reads each phone-style photo 3 times live and tallies verdicts
 ```
 
 ## Architecture (Zero-Trust Split: AI Perception + Deterministic Safety + Shared Radar)
