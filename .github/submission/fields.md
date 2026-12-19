@@ -8,10 +8,10 @@ Ready to paste. Character counts are measured with Python `len()` on the exact t
 Komb: check a medicine pack before you take it
 ```
 
-## Description (595 / 600)
+## Description (581 / 600)
 
 ```text
-Komb checks a medicine pack before you take it. Photograph both sides: an AI agent (Gemini) reads the label, then plain code checks it against safety alerts, a company blacklist and a drug registry, catching fake and stolen NAFDAC numbers. You get Stop, Pause or No warning on file, every reason shown, a pre-filled NAFDAC report and the scratch-code SMS. When 3 phones flag one batch within 48 hours, the Kwara LGA radar, kept in a shared Postgres database, warns everyone nearby. A second agent turns NAFDAC alerts into records. Built with Gemini CLI and Claude Code, on fictional sample data.
+Komb checks a medicine pack before you take it. Photograph both sides: Gemini reads the label, then plain code checks it against real NAFDAC alerts, its warning list and the live Greenbook registry, catching fake and stolen NAFDAC numbers. You get Stop, Pause or No warning on file, every reason shown, and a pre-filled NAFDAC report. A watcher agent reads NAFDAC's alert page every 6 hours, has Gemini turn new medicine alerts into records and queues them for approval. When 3 phones flag one batch in 48 hours, the Kwara LGA radar warns everyone nearby. Demo packs are fictional.
 ```
 
 ## Prototype or repository link
