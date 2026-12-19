@@ -1,5 +1,7 @@
 # Kwara AI Summit 2.0: final submission fields
 
+> **As submitted.** Submissions closed on 2026-12-19 at 14:20 WAT (extended from 13:05). This file, `komb-slides.html` and `komb-slides.pdf` are as they stood on `main` at that time (commit `bc79185`). Versions updated after submission are in [`after-submission/`](after-submission/README.md).
+
 Ready to paste. Character counts are measured with Python `len()` on the exact text in each block. Submissions close Saturday 2026-12-19 at 13:05 WAT.
 
 ## Project title (46 / 80)
@@ -8,10 +10,10 @@ Ready to paste. Character counts are measured with Python `len()` on the exact t
 Komb: check a medicine pack before you take it
 ```
 
-## Description (581 / 600)
+## Description (595 / 600)
 
 ```text
-Komb checks a medicine pack before you take it. Photograph both sides: Gemini reads the label, then plain code checks it against real NAFDAC alerts, its warning list and the live Greenbook registry, catching fake and stolen NAFDAC numbers. You get Stop, Pause or No warning on file, every reason shown, and a pre-filled NAFDAC report. A watcher agent reads NAFDAC's alert page every 6 hours, has Gemini turn new medicine alerts into records and queues them for approval. When 3 phones flag one batch in 48 hours, the Kwara LGA radar warns everyone nearby. Demo packs are fictional.
+Komb checks a medicine pack before you take it. Photograph both sides: an AI agent (Gemini) reads the label, then plain code checks it against safety alerts, a company blacklist and a drug registry, catching fake and stolen NAFDAC numbers. You get Stop, Pause or No warning on file, every reason shown, a pre-filled NAFDAC report and the scratch-code SMS. When 3 phones flag one batch within 48 hours, the Kwara LGA radar, kept in a shared Postgres database, warns everyone nearby. A second agent turns NAFDAC alerts into records. Built with Gemini CLI and Claude Code, on fictional sample data.
 ```
 
 ## Prototype or repository link
