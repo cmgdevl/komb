@@ -104,7 +104,7 @@ flowchart LR
 <details>
 <summary><b>The scanner screen</b>: photos, samples, typed entry, verdict, correction, report</summary>
 
-All in [`components/KombScanner.tsx`](components/KombScanner.tsx).
+All in [`components/KombScanner.tsx`](components/KombScanner.tsx). Desktops get a light assistant panel; phones (under 768px) get a dark layout with a large photo card and a bottom navigation, from the same tokens ([`docs/BRAND.md`](docs/BRAND.md)).
 
 | Part | What it does |
 | :--- | :--- |
@@ -116,8 +116,9 @@ All in [`components/KombScanner.tsx`](components/KombScanner.tsx).
 | Registry comparator | What the pack says next to what the registry says for that number: green match, amber maker-only difference, red stolen number |
 | Inline correction | Fix a misread field and re-run the rules with no new AI call |
 | Report and scratch code | Pre-filled report text and NAFDAC contacts; the SMS shortcode of the pack's MAS provider (PharmaSecure 38351, Sproxil 38353, Savante 38120, UBQ-t/Kezzler 20966, M-Pedigree 1393) |
-| LGA radar card | Active clusters and tracked batches across all 16 Kwara LGAs, with a stale-data warning when it couldn't refresh |
-| Pharmacy intake ledger | The last 50 checks on this device, exportable as CSV |
+| Kwara LGA radar | Active clusters and tracked batches across all 16 Kwara LGAs, marked as community sightings rather than confirmed alerts, with a stale-data warning when it couldn't refresh |
+| Recent checks | The last 50 checks on this device with date, verdict and flag, exportable as a CSV pharmacy intake log |
+| What the answers mean | The four verdicts in plain words, that no verdict certifies a pack, and the MAS scratch-code shortcodes |
 | Error states | Plain-language notices that never leave an old verdict on screen, with a retry countdown when photo reading is rate limited ([`lib/scan-errors.ts`](lib/scan-errors.ts)) |
 
 </details>
@@ -171,7 +172,7 @@ The UI uses no `useEffect`: browser state comes from external stores, reveals an
 | Summit asks for | How Komb meets it | Where to check |
 | :--- | :--- | :--- |
 | A working prototype | Runs locally from a fresh clone; every path is driven end to end in a real browser by the test suite | [`scripts/test-e2e.ts`](scripts/test-e2e.ts), [Run it locally](#run-it-locally) |
-| Built with an AI agent, naming the agents and tools | Built with Gemini and Claude Code as coding agents; Gemini 3.1 Flash Lite is also the agent inside the product | [Built with AI agents](#built-with-ai-agents) |
+| Built with an AI agent, naming the agents and tools | Built with Gemini CLI and Claude Code as coding agents; Gemini 3.1 Flash Lite is also the agent inside the product | [Built with AI agents](#built-with-ai-agents) |
 | Show what you asked the agent, how you tested its work, and what you fixed or decided yourself | Every override, false alarm and correction is logged with its fix and its test | [AGENT_LOG.md](AGENT_LOG.md) |
 | "Use test or sample data. Keep personal details out of public demos, videos, slides and code repositories." | Fictional sample dataset and rendered sample packs; no personal data is collected or stored on a server (the ledger stays on the device, the radar stores hashed device ids) | [`data/komb-seed-data.json`](data/komb-seed-data.json), [`scripts/check-sample-data.ts`](scripts/check-sample-data.ts) |
 | "Check that you have permission to show any material created by someone else" | No outside photos; outside material is listed with its licence | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
@@ -189,7 +190,7 @@ The UI uses no `useEffect`: browser state comes from external stores, reveals an
 
 | Agent | Role |
 | :--- | :--- |
-| **Gemini** (coding agent) | Built the first prototype: the Next.js app, the engine, the seed data and the first tests |
+| **Gemini CLI** (coding agent) | Built the first prototype: the Next.js app, the engine, the seed data and the first tests |
 | **Claude Code** (coding agent) | Audited Gemini's work against the live NAFDAC sources, fixed what it found, wrote the end-to-end and collision tests, moved the demo to sample data, and built the Indigo redesign |
 | **Gemini 3.1 Flash Lite** (in the product) | Reads pack photos; reads alert notices for the ingestion agent |
 
