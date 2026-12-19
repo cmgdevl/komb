@@ -2,6 +2,8 @@
 
 **Kwara AI Summit 2.0, Build track (Agentic AI & Local Models).** Export as a PDF of exactly 5 slides.
 
+**The finished deck** is [`.github/submission/komb-slides.pdf`](.github/submission/komb-slides.pdf) (source [`komb-slides.html`](.github/submission/komb-slides.html), rebuilt with `npx tsx scripts/render-slides.ts`). It folds the agents slide and the proof slide into slide 5 and gives slide 4 to the database-backed radar. The notes below remain the speaker notes.
+
 **Sample data, said up front.** Every medicine, company, registration number, batch and alert in Komb's demo is fictional, as the summit asks ("Use test or sample data"). Each sample alert copies the pattern of a real 2026 NAFDAC public alert and links to it. The NAFDAC reporting contacts, the MAS scratch-code SMS shortcodes and the Kwara LGAs are real. Put this line on slide 1 and say it in the first sentence of the talk.
 
 **For whoever builds the slides**
