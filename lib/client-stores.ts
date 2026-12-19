@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { readJsonSafely } from "@/lib/scan-errors";
 import type { ClientLogRecord } from "@/lib/schemas";
 
 const LOGS_STORAGE_KEY = "komb_recent_scans_v2";
@@ -109,6 +110,7 @@ export interface ActiveRadarFeedItem {
 
 export interface RadarFeedResponse {
   backend: string;
+  timestamp?: string;
   active_clusters: number;
   total_tracked_batches: number;
   items: ActiveRadarFeedItem[];
@@ -117,9 +119,12 @@ export interface RadarFeedResponse {
 interface RadarFeedState {
   feed: RadarFeedResponse | null;
   loading: boolean;
+  // The last refresh failed: the feed shown is the last good one, not live.
+  error: boolean;
+  updatedAt: number | null;
 }
 
-const INITIAL_RADAR: RadarFeedState = { feed: null, loading: false };
+const INITIAL_RADAR: RadarFeedState = { feed: null, loading: false, error: false, updatedAt: null };
 const radarListeners = new Set<() => void>();
 let radarState: RadarFeedState = INITIAL_RADAR;
 
@@ -130,14 +135,19 @@ function setRadarState(next: RadarFeedState) {
 
 export async function refreshRadarFeed(): Promise<void> {
   setRadarState({ ...radarState, loading: true });
-  let feed = radarState.feed;
   try {
     const res = await fetch("/api/radar", { cache: "no-store" });
-    if (res.ok) feed = (await res.json()) as RadarFeedResponse;
+    const data = res.ok ? ((await readJsonSafely(res)) as RadarFeedResponse | undefined) : undefined;
+    if (data && Array.isArray(data.items)) {
+      const stamp = data.timestamp ? Date.parse(data.timestamp) : NaN;
+      setRadarState({ feed: data, loading: false, error: false, updatedAt: Number.isFinite(stamp) ? stamp : Date.now() });
+    } else {
+      // Keep the last good feed, but say it is out of date instead of showing it as live.
+      setRadarState({ ...radarState, loading: false, error: true });
+    }
   } catch {
-    // Offline: keep the last feed
+    setRadarState({ ...radarState, loading: false, error: true });
   }
-  setRadarState({ feed, loading: false });
 }
 
 function refreshOnReconnect() {
@@ -160,4 +170,31 @@ function subscribeRadar(onChange: () => void) {
 
 export function useRadarFeed(): RadarFeedState {
   return useSyncExternalStore(subscribeRadar, () => radarState, () => INITIAL_RADAR);
+}
+
+// A one-second clock for countdowns. Only a caller passing active=true
+// subscribes, so nothing ticks while no countdown is set.
+let clockNow = Date.now();
+
+function subscribeClock(onChange: () => void) {
+  clockNow = Date.now();
+  onChange();
+  const id = window.setInterval(() => {
+    clockNow = Date.now();
+    onChange();
+  }, 1000);
+  return () => window.clearInterval(id);
+}
+
+function subscribeNothing() {
+  return () => {};
+}
+
+/** Call when a countdown starts, so its first render uses the current time. */
+export function syncClock() {
+  clockNow = Date.now();
+}
+
+export function useClock(active: boolean): number {
+  return useSyncExternalStore(active ? subscribeClock : subscribeNothing, () => clockNow, () => 0);
 }
