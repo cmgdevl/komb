@@ -58,6 +58,7 @@
   --ease-komb: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-rise: komb-rise 360ms var(--ease-komb) both;
   --animate-scan: komb-scan 1600ms var(--ease-komb) infinite;
+  --animate-dot: komb-dot 1200ms ease-in-out infinite;
 
   @keyframes komb-rise {
     from {
@@ -67,6 +68,16 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+
+  @keyframes komb-dot {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 1;
     }
   }
 
@@ -164,6 +175,7 @@ body {
   *::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
