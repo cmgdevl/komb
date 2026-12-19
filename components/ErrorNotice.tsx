@@ -71,7 +71,7 @@ export const ErrorNotice = forwardRef<HTMLDivElement, ErrorNoticeProps>(function
                 <button
                   type="button"
                   onClick={onRetake}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2.5 text-xs font-medium text-on-fill transition-colors hover:bg-brand-hover"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-fill px-3.5 py-2.5 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover"
                 >
                   <Camera className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   Retake photo
@@ -85,7 +85,7 @@ export const ErrorNotice = forwardRef<HTMLDivElement, ErrorNoticeProps>(function
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                     showRetake
                       ? "border border-line-strong bg-canvas text-ink hover:border-brand"
-                      : "bg-brand text-on-fill hover:bg-brand-hover"
+                      : "bg-brand-fill text-on-fill hover:bg-brand-fill-hover"
                   }`}
                 >
                   <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />

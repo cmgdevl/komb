@@ -5,7 +5,7 @@
 export type ThemeChoice = "light" | "dark" | "system";
 
 export const THEME_STORAGE_KEY = "komb_theme_v1";
-export const THEME_CANVAS = { light: "#f9fafb", dark: "#0d0f13" } as const;
+export const THEME_CANVAS = { light: "#f5f4ef", dark: "#0d0e12" } as const;
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 

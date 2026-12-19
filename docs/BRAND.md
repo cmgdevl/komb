@@ -74,29 +74,32 @@ There are 23 colours. Before adding one, check whether an existing token already
 
 | Token | Hex | Role | Contrast |
 |---|---|---|---|
-| `brand` | `#2f3a8f` | Logo tile, every primary button (Check photo, Check against NAFDAC rules, Try again, Retake photo), links, focus rings, online and radar icons, radar progress bars, MAS SMS button | 9.9:1 on white |
-| `brand-hover` | `#252e72` | Hover state of brand buttons | 12.3:1 |
-| `brand-tint` | `#eceefa` | Icon tiles, the photo slot hover, the scanner lens light | brand text on it 8.6:1 |
+| `brand` | `#2f3a8f` | Links, focus rings, online and radar icons, selected theme tab | 9.9:1 on white |
+| `brand-hover` | `#252e72` | Hover state of brand text links | 12.3:1 |
+| `brand-fill` | `#2f3a8f` | Primary buttons (Check, Check against NAFDAC rules, Try again, Retake photo, MAS SMS), user bubbles, radar progress bars | 9.9:1 with white `on-fill` |
+| `brand-fill-hover` | `#252e72` | Hover state of primary buttons | 12.3:1 |
+| `brand-tint` | `#eceefa` | Icon tiles, photo slot hover, scanner lens light | brand text on it 8.6:1 |
 | `brand-deep` | `#2f3a8f` | The logo tile, in both themes (white mark on Indigo) | |
-| `on-fill` | `#ffffff` | Text and icons on any brand or verdict fill (buttons, badges) | |
+| `on-fill` | `#ffffff` | White text and icons on any solid brand or verdict fill in both themes | |
 
 ### Ink (text)
 
 | Token | Hex | Role | Contrast on canvas |
 |---|---|---|---|
-| `ink` | `#15181c` | Headings, body text | 16.3:1 |
-| `ink-2` | `#4b525b` | Secondary text, descriptions | 7.2:1 |
-| `ink-3` | `#5f6670` | Labels, hints, timestamps | 5.3:1 |
+| `ink` | `#14161b` | Headings, body text | 16.4:1 |
+| `ink-2` | `#484e58` | Secondary text, descriptions | 7.6:1 |
+| `ink-3` | `#5d6470` | Labels, hints, timestamps | 5.4:1 |
 
 ### Surfaces and lines
 
 | Token | Hex | Role |
 |---|---|---|
-| `canvas` | `#f6f5f0` | Page background, inputs, photo drop zones, notes (footer, radar notices, error icon tile), browser theme colour |
-| `card` | `#ffffff` | Cards and panels, the "Need back or side photo" result card |
-| `raised` | `#fbfaf7` | A surface step inside a card: findings, stat tiles, recent checks, the photo composer |
+| `canvas` | `#f5f4ef` | Main workspace background (warm apothecary paper) and light browser theme colour |
+| `rail` | `#eeede7` | Ambient right radar sidebar and top header chrome |
+| `card` | `#ffffff` | Cards, panels, active verdict cards and floating composer |
+| `raised` | `#f0efe9` | A surface step inside a card: findings, nested tiles, photo slots |
 | `line` | `#e2dfd6` | Card borders, dividers |
-| `line-strong` | `#d6d2c7` | Input, button and drop-zone borders, error card and notes |
+| `line-strong` | `#d4d0c5` | Input, button and photo-slot borders, error card and notes |
 
 ### Verdicts (meaning, not decoration)
 
@@ -125,24 +128,24 @@ instruction to the person holding the medicine.
 `info-tint` and `info-line` were merged into the tokens above. The black manual-check button became
 Indigo, so every primary action now looks the same.
 
-## Two presentations: light on desktops, dark on phones
+## Light, Dark and System themes
 
-Below 768px the app switches to a dark presentation, inspired by phone assistant apps: a large photo card,
-typed entry and radar cards, and a bottom navigation within thumb reach. Tablets and desktops keep the
-light presentation: a centred assistant panel with the scanner lens and suggested next steps.
-
-Both use the same token names. Only the values change, in one media query in `app/globals.css`, so a
-component never checks which theme it is in. Dark values, all AA on their surface:
+Both themes use the same token names in `app/globals.css`, so components never branch on theme.
+Text and icon tokens (`brand`, `stop`, `caution`, `safe`, `info`) stay high contrast on dark surfaces,
+while solid fill tokens (`brand-fill`, `stop-fill`, `caution-fill`, `safe-fill`, `info-fill`) keep rich
+clinical saturation with crisp white `on-fill` (`#ffffff`) in both themes instead of washed-out pastels.
 
 | Token | Dark value | Contrast |
 |---|---|---|
-| `canvas` / `card` / `raised` | `#0d0f13` / `#15181e` / `#1c2027` | |
-| `ink` / `ink-2` / `ink-3` | `#f1f2f4` / `#b9bfc8` / `#9098a4` | 17.1 / 9.6 / 6.1 on card |
-| `brand` | `#a3acff` | 8.4:1 on card; `on-fill` `#0d0f13` on it 9.0:1 |
-| `stop` / `caution` / `safe` / `info` | `#ff9184` / `#f8bd5c` / `#63d6a8` / `#b3bdcb` | 7.9 / 9.6 / 8.6 on their tints, 9.4 on card |
+| `canvas` / `rail` / `card` / `raised` | `#0d0e12` / `#111319` / `#161821` / `#1c1f2b` | 3 distinct surface tiers |
+| `ink` / `ink-2` / `ink-3` | `#f3f4f6` / `#a8b0be` / `#8f97a8` | 16.2 / 8.0 / 5.7 on card |
+| `brand` / `brand-fill` | `#9aa4ff` / `#4955c9` | 7.9:1 on card; white on fill 6.0:1 |
+| `stop` / `stop-fill` | `#fca5a5` / `#c83228` | 9.3:1 on tint; white on fill 5.4:1 |
+| `caution` / `caution-fill` | `#fcd34d` / `#b45309` | 12.1:1 on tint; white on fill 5.0:1 |
+| `safe` / `safe-fill` | `#6ee7b7` / `#0f7657` | 11.2:1 on tint; white on fill 5.6:1 |
+| `info` / `info-fill` | `#cbd5e1` / `#475467` | 11.6:1 on card; white on fill 7.7:1 |
 
-On dark, fills are light and the text on them is dark (`on-fill`), so verdict badges and buttons keep
-their contrast. The logo tile stays `brand-deep` with a white mark in both themes.
+The logo tile stays `brand-deep` (`#2f3a8f`) with a white mark in both themes.
 
 ## The scanner lens
 

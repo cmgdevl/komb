@@ -16,7 +16,7 @@ export function verdictPalette(verdict: VerdictLevel) {
     case "STOP_DO_NOT_TAKE":
       return {
         card: "border-stop-line bg-stop-tint",
-        badge: "bg-stop text-on-fill",
+        badge: "bg-stop-fill text-on-fill",
         soft: "bg-stop-tint text-stop",
         heading: "text-stop",
         label: "Stop: do not take",
@@ -25,7 +25,7 @@ export function verdictPalette(verdict: VerdictLevel) {
     case "CAUTION_CHECK_FURTHER":
       return {
         card: "border-caution-line bg-caution-tint",
-        badge: "bg-caution text-on-fill",
+        badge: "bg-caution-fill text-on-fill",
         soft: "bg-caution-tint text-caution",
         heading: "text-caution",
         label: "Pause: check closely",
@@ -34,7 +34,7 @@ export function verdictPalette(verdict: VerdictLevel) {
     case "INCOMPLETE_PHOTO":
       return {
         card: "border-line-strong bg-card",
-        badge: "bg-info text-on-fill",
+        badge: "bg-info-fill text-on-fill",
         soft: "bg-raised text-info",
         heading: "text-info",
         label: "Need back or side photo",
@@ -43,7 +43,7 @@ export function verdictPalette(verdict: VerdictLevel) {
     default:
       return {
         card: "border-safe-line bg-safe-tint",
-        badge: "bg-safe text-on-fill",
+        badge: "bg-safe-fill text-on-fill",
         soft: "bg-safe-tint text-safe",
         heading: "text-safe",
         label: "No warning on file",

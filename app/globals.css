@@ -2,11 +2,12 @@
 
 /*
  * Komb design tokens: the only place colours, radii, shadows and motion are defined.
- * Each token becomes a Tailwind utility: --color-brand → bg-brand, text-brand, border-brand, bg-brand/50 …
+ * Each token becomes a Tailwind utility: --color-brand -> bg-brand, text-brand, border-brand ...
  * Rule: green ("safe") only ever means "no warning on file". Brand actions use Indigo.
  * Two themes, one set of names: light (the default values below) and dark ([data-theme="dark"]).
- * The choice is Light, Dark or System; app/layout.tsx sets data-theme before first paint and
- * System follows prefers-color-scheme on every screen size, phone or desktop.
+ * Text/icon tokens (--color-brand, --color-stop, etc.) stay high contrast on canvas/card;
+ * solid fill tokens (--color-brand-fill, --color-stop-fill, etc.) keep white text (--color-on-fill)
+ * and serious clinical saturation in both themes, avoiding washed-out pastels on dark surfaces.
  * Components never branch on the theme; they use these names and the values switch here.
  * Full table with roles and contrast: docs/BRAND.md
  */
@@ -14,47 +15,55 @@
   /* Brand: Komb Indigo */
   --color-brand: #2f3a8f;
   --color-brand-hover: #252e72;
-  --color-brand-tint: #eef0fb;
+  --color-brand-fill: #2f3a8f;
+  --color-brand-fill-hover: #252e72;
+  --color-brand-tint: #eceefa;
   /* The logo tile stays deep Indigo in both themes (white mark on Indigo) */
   --color-brand-deep: #2f3a8f;
-  /* Text and icons on a brand or verdict fill */
+  /* Text and icons on any solid brand or verdict fill */
   --color-on-fill: #ffffff;
 
   /* Ink (text) */
-  --color-ink: #12141a;
-  --color-ink-2: #4a505b;
-  --color-ink-3: #5b616d;
+  --color-ink: #14161b;
+  --color-ink-2: #484e58;
+  --color-ink-3: #5d6470;
 
-  /* Surfaces and lines */
-  --color-canvas: #f9fafb;
+  /* Surfaces and lines: warm apothecary paper with distinct rail and lifted cards */
+  --color-canvas: #f5f4ef;
+  --color-rail: #eeede7;
   --color-card: #ffffff;
-  --color-raised: #f4f5f8;
-  --color-line: #e6e8ed;
-  --color-line-strong: #d7dae2;
+  --color-raised: #f0efe9;
+  --color-line: #e2dfd6;
+  --color-line-strong: #d4d0c5;
 
   /* Verdict: Stop, do not take */
   --color-stop: #b42318;
+  --color-stop-fill: #b42318;
   --color-stop-tint: #fef3f2;
   --color-stop-line: #fecdca;
 
   /* Verdict: Pause, check closely */
   --color-caution: #b54708;
+  --color-caution-fill: #b54708;
   --color-caution-tint: #fffaeb;
   --color-caution-line: #fedf89;
 
   /* Verdict: No warning on file (and nothing else) */
   --color-safe: #0f5d46;
+  --color-safe-fill: #0f5d46;
   --color-safe-tint: #ecfdf5;
   --color-safe-line: #a7f3d0;
 
   /* Verdict: Need back or side photo */
   --color-info: #475467;
+  --color-info-fill: #475467;
 
-  /* Shape */
+  /* Shape and elevation */
   --radius-panel: 1.75rem;
   --radius-tile: 1.25rem;
-  --shadow-panel: 0 1px 2px rgb(18 20 26 / 0.04), 0 12px 32px -12px rgb(18 20 26 / 0.1);
-  --shadow-float: 0 1px 2px rgb(18 20 26 / 0.05), 0 10px 28px -10px rgb(18 20 26 / 0.16);
+  --shadow-panel: 0 1px 2px rgb(20 22 27 / 0.04), 0 12px 32px -12px rgb(20 22 27 / 0.1);
+  --shadow-float: 0 1px 2px rgb(20 22 27 / 0.04), 0 6px 20px -8px rgb(20 22 27 / 0.09);
+  --shadow-composer: 0 2px 6px rgb(20 22 27 / 0.05), 0 14px 32px -10px rgb(20 22 27 / 0.14);
 
   /* Motion: one curve, three durations */
   --ease-komb: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -97,40 +106,48 @@
   color-scheme: light;
 }
 
-/* Dark theme. Same token names, values tuned for contrast on dark surfaces. */
+/* Obsidian clinical dark theme. Three distinct surface depths, serious solid fills with crisp white text. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-brand: #a3acff;
-  --color-brand-hover: #bcc2ff;
-  --color-brand-tint: #1c2042;
-  --color-on-fill: #0d0f13;
+  --color-brand: #9aa4ff;
+  --color-brand-hover: #b4bcff;
+  --color-brand-fill: #4955c9;
+  --color-brand-fill-hover: #5864d8;
+  --color-brand-tint: #1b2040;
+  --color-on-fill: #ffffff;
 
-  --color-ink: #f1f2f4;
-  --color-ink-2: #b9bfc8;
-  --color-ink-3: #9098a4;
+  --color-ink: #f3f4f6;
+  --color-ink-2: #a8b0be;
+  --color-ink-3: #8f97a8;
 
-  --color-canvas: #0d0f13;
-  --color-card: #15181e;
-  --color-raised: #1c2027;
-  --color-line: #252a33;
-  --color-line-strong: #343a45;
+  --color-canvas: #0d0e12;
+  --color-rail: #111319;
+  --color-card: #161821;
+  --color-raised: #1c1f2b;
+  --color-line: #232734;
+  --color-line-strong: #32384a;
 
-  --color-stop: #ff9184;
-  --color-stop-tint: #2a1513;
-  --color-stop-line: #5e2721;
+  --color-stop: #fca5a5;
+  --color-stop-fill: #c83228;
+  --color-stop-tint: #231315;
+  --color-stop-line: #5c2326;
 
-  --color-caution: #f8bd5c;
-  --color-caution-tint: #291f0e;
-  --color-caution-line: #5b4316;
+  --color-caution: #fcd34d;
+  --color-caution-fill: #b45309;
+  --color-caution-tint: #211a10;
+  --color-caution-line: #573d18;
 
-  --color-safe: #63d6a8;
-  --color-safe-tint: #0e2920;
-  --color-safe-line: #1f5841;
+  --color-safe: #6ee7b7;
+  --color-safe-fill: #0f7657;
+  --color-safe-tint: #0f211b;
+  --color-safe-line: #1f4e3f;
 
-  --color-info: #b3bdcb;
+  --color-info: #cbd5e1;
+  --color-info-fill: #475467;
 
-  --shadow-panel: none;
-  --shadow-float: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 22px -8px rgb(0 0 0 / 0.55);
+  --shadow-composer: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 14px 36px -8px rgb(0 0 0 / 0.72);
 }
 
 /* One visible keyboard focus ring in both themes. In the base layer, so outline-none on a field
@@ -156,22 +173,38 @@ body {
 
 /* The lens behind the hero heading: a faint Indigo light. */
 .komb-lens-light {
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand) 14%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand) 15%, transparent), transparent);
 }
 
 /* Colour grade for the main column: a wide, faint Indigo wash from the top edge that fades into the
-   canvas, so the page has depth without a visible gradient band. Stronger in dark, where it reads less. */
+   canvas, so the page has depth without a visible gradient band. */
 .komb-grade {
-  --komb-grade-strength: 7%;
+  --komb-grade-strength: 6%;
   background:
-    radial-gradient(1100px 520px at 50% -140px, color-mix(in srgb, var(--color-brand) var(--komb-grade-strength), transparent), transparent 72%),
-    linear-gradient(to bottom, var(--color-card), var(--color-canvas) 420px);
+    radial-gradient(1040px 480px at 50% -140px, color-mix(in srgb, var(--color-brand) var(--komb-grade-strength), transparent), transparent 72%),
+    var(--color-canvas);
 }
 :root[data-theme="dark"] .komb-grade {
-  --komb-grade-strength: 12%;
+  --komb-grade-strength: 11%;
   background:
-    radial-gradient(1100px 520px at 50% -140px, color-mix(in srgb, var(--color-brand) var(--komb-grade-strength), transparent), transparent 72%),
+    radial-gradient(1040px 480px at 50% -140px, color-mix(in srgb, var(--color-brand-fill) var(--komb-grade-strength), transparent), transparent 72%),
     var(--color-canvas);
+}
+
+/* Soft fade behind the docked bottom composer so scrolled cards disappear smoothly. */
+.komb-composer-dock {
+  background: linear-gradient(to top, var(--color-canvas) 78%, color-mix(in srgb, var(--color-canvas) 0%, transparent));
+}
+
+/* Soft right-edge mask on the horizontal quick-sample chip strip so overflow looks intentional. */
+.komb-strip-mask {
+  mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
+}
+
+/* Keep white sample-pack thumbnails calm and grounded on dark surfaces. */
+:root[data-theme="dark"] .komb-pack-thumb {
+  filter: brightness(0.93) contrast(1.03);
 }
 
 /* iOS Safari zooms the whole page when a form field under 16px gets focus. Keep fields at 16px on
@@ -189,7 +222,7 @@ body {
   *::before,
   *::after {
     animation-duration: 1ms !important;
-    animation-iteration-count: 1 !important;
+    animation-iteration-count: 1ms !important;
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
