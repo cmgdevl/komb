@@ -16,7 +16,7 @@ import { OFFICIAL_SAMPLE_PHOTOS } from "../lib/seed-store";
 const OFFLINE_ONLY = process.argv.includes("--offline");
 const ROOT = process.cwd();
 const SCAN_TIMEOUT = 45_000;
-const FORZIGAR_READS = 5;
+const FRESH_READS = 5;
 
 const alertUrl = (id: string) => seed.nafdac_alerts.find((a) => a.alert_id === id)!.source_url;
 
@@ -453,61 +453,79 @@ async function main() {
         return v;
       };
 
-      await step("Live: Alert 042 seizure photo reads 02-9175 and stops", async () => {
-        const v = await scanSample("photo_bppl_042");
+      await step("Live: Rendamal photo reads fake number 02-9175 and stops on sample alert SA-01", async () => {
+        const v = await scanSample("photo_sa01_rendamal");
         expect(v.mode === "live_vision", `mode ${v.mode}`);
         expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}${readOf(p)}`);
         expect(v.codes.includes("NAFDAC_ALERT_SA-01"), `findings ${v.codes}`);
       });
 
       await step("Live: Proquinel front+back photos combine to the cloned C7-3316 STOP", async () => {
-        const v = await scanSample("photo_projeanil_023");
+        const v = await scanSample("photo_sa02_proquinel");
         expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}${readOf(p)}`);
         expect(v.codes.includes("NAFDAC_ALERT_SA-02"), `findings ${v.codes}`);
         const text = await p.getByTestId("greenbook-comparison").innerText();
         expect(text.includes("Vitaferr B12 Capsules"), text);
       });
 
-      await step("Live: blurry Glucorax photo is never cleared through the UI", async () => {
-        const v = await scanSample("photo_glucorax_036");
+      await step("Live: Glucorax lookalike photo is never cleared through the UI", async () => {
+        const v = await scanSample("photo_sa04_glucorax");
         expect(v.verdict !== "NO_ALERT_VERIFY_MAS", `verdict ${v.verdict}${readOf(p)}`);
       });
 
-      // The model reads this photo differently from run to run, so one pass
+      // The model reads a poor photo differently from run to run, so one pass
       // proves little. Bytes appended after the JPEG end marker leave the
       // pixels untouched but defeat the OCR cache, so each read is fresh.
-      await step(`Live: ${FORZIGAR_READS} fresh reads of the Glucorax photo never come back green`, async () => {
-        const glucorax = readFileSync(resolve(ROOT, "public/demo-packs/alert-036-glucorax-pack.jpg"));
-        const reads = await Promise.all(
-          Array.from({ length: FORZIGAR_READS }, async (_, i) => {
-            const bytes = Buffer.concat([glucorax, Buffer.from(`komb-e2e-${Date.now()}-${i}`)]);
-            const res = await fetch(`${base}/api/scan`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                mode: "image",
-                lga: "Ilorin South",
-                device_id: `e2e-glucorax-${i}`,
-                images: [{ base64: bytes.toString("base64"), mime_type: "image/jpeg" }],
-              }),
-            });
-            const data = await res.json();
-            expect(res.ok, `read ${i + 1}: HTTP ${res.status} ${JSON.stringify(data).slice(0, 200)}`);
-            expect(data.vision_cache_hit !== true, `read ${i + 1} came from the cache`);
-            return data;
-          })
-        );
+      // Three at a time: more makes the model time out, which says nothing
+      // about the photo.
+      const freshReads = async (file: string, tag: string) => {
+        const photo = readFileSync(resolve(ROOT, "scripts/sample-photos", file));
+        const reads: Array<{ verification: { verdict: string; findings: Array<{ code: string }> }; extracted?: { product_name?: string } }> = [];
+        for (let start = 0; start < FRESH_READS; start += 3) {
+          const batch = await Promise.all(
+            Array.from({ length: Math.min(3, FRESH_READS - start) }, async (_, j) => {
+              const i = start + j;
+              const bytes = Buffer.concat([photo, Buffer.from(`komb-e2e-${Date.now()}-${i}`)]);
+              const res = await fetch(`${base}/api/scan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  mode: "image",
+                  lga: "Ilorin South",
+                  device_id: `e2e-${tag}-${i}`,
+                  images: [{ base64: bytes.toString("base64"), mime_type: "image/jpeg" }],
+                }),
+              });
+              const data = await res.json();
+              expect(res.ok, `read ${i + 1}: HTTP ${res.status} ${JSON.stringify(data).slice(0, 200)}`);
+              expect(data.vision_cache_hit !== true, `read ${i + 1} came from the cache`);
+              return data;
+            })
+          );
+          reads.push(...batch);
+        }
         reads.forEach((d, i) =>
           console.log(
-            `     read ${i + 1}: ${d.verification.verdict} [${d.verification.findings.map((f: { code: string }) => f.code).join(",")}] name=${JSON.stringify(d.extracted?.product_name)}`
+            `     ${tag} read ${i + 1}: ${d.verification.verdict} [${d.verification.findings.map((f) => f.code).join(",")}] name=${JSON.stringify(d.extracted?.product_name)}`
           )
         );
+        return reads;
+      };
+
+      await step(`Live: ${FRESH_READS} fresh reads of a blurry phone photo of the fake never come back green`, async () => {
+        const reads = await freshReads("sample-sa04-glucorax-blur.jpg", "blurry-fake");
         const green = reads.filter((d) => d.verification.verdict === "NO_ALERT_VERIFY_MAS");
-        expect(green.length === 0, `${green.length} of ${FORZIGAR_READS} reads were cleared: ${green.map((d) => JSON.stringify(d.extracted)).join(" | ")}`);
+        expect(green.length === 0, `${green.length} of ${FRESH_READS} reads were cleared: ${green.map((d) => JSON.stringify(d.extracted)).join(" | ")}`);
       });
 
-      await step("Live: genuine Kovira pack reads C7-2041 and matches Greenbook", async () => {
-        const v = await scanSample("photo_emzor_genuine");
+      await step(`Live: ${FRESH_READS} fresh reads of a tilted phone photo of the genuine pack never say Stop`, async () => {
+        const reads = await freshReads("sample-genuine-kovipara-tilted.jpg", "tilted-genuine");
+        const stops = reads.filter((d) => d.verification.verdict === "STOP_DO_NOT_TAKE");
+        expect(stops.length === 0, `${stops.length} of ${FRESH_READS} reads said Stop: ${stops.map((d) => JSON.stringify(d.extracted)).join(" | ")}`);
+      });
+
+      await step("Live: genuine Kovipara pack reads C7-2041 and matches the sample registry", async () => {
+        const v = await scanSample("photo_kovipara_genuine");
         expect(v.verdict === "NO_ALERT_VERIFY_MAS", `verdict ${v.verdict}${readOf(p)}`);
         expect(v.codes.includes("GREENBOOK_RECORD_MATCHED"), `findings ${v.codes}`);
         const text = await p.getByTestId("greenbook-comparison").innerText();
@@ -515,7 +533,7 @@ async function main() {
       });
 
       await step("Live: the same photo again is served from the OCR cache", async () => {
-        const v = await scanSample("photo_emzor_genuine");
+        const v = await scanSample("photo_kovipara_genuine");
         expect(v.cacheHit === "true", `cache hit ${v.cacheHit}`);
         expect(v.verdict === "NO_ALERT_VERIFY_MAS", `verdict ${v.verdict}${readOf(p)}`);
       });
@@ -525,7 +543,7 @@ async function main() {
         await p
           .locator('input[type="file"]')
           .first()
-          .setInputFiles(resolve(ROOT, "public/demo-packs/genuine-emzor-paracetamol.jpg"));
+          .setInputFiles(resolve(ROOT, "public/demo-packs/sample-genuine-kovipara.jpg"));
         await p.getByText("1/2 loaded").waitFor({ timeout: 15_000 });
         const v = await scan(p, () => p.getByTestId("scan-photos").click());
         expect(v.mode === "live_vision", `mode ${v.mode}`);
