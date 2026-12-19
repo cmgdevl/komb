@@ -5,6 +5,7 @@ import {
   getCachedOcr,
   setCachedOcr,
 } from "@/lib/ocr-cache";
+import { approvedAlerts } from "@/lib/alert-watch";
 import { liveRegistryContext } from "@/lib/greenbook-live";
 import { recordLookup } from "@/lib/lookups";
 import { checkAndRecordRadarSighting, hashDeviceId } from "@/lib/radar-store";
@@ -252,6 +253,7 @@ export async function POST(req: NextRequest) {
     ward: reqData.ward,
     sample_pack: modeUsed === "fixture",
     ...(await liveRegistryContext(extracted.nafdac_reg_no, modeUsed)),
+    extra_alerts: await approvedAlerts(),
   };
   const baseCheck = verifyDrugPack(extracted, engineContext);
 

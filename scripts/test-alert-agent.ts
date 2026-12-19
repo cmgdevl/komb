@@ -1,0 +1,139 @@
+// Tests the alert watcher agent without network or a model key: reading NAFDAC's
+// listing, cutting a notice down to its text, the guardrail that drops numbers the
+// model invented, how approved alerts reach the checks, and (with DATABASE_URL) the
+// review queue in Postgres.
+//
+//   npm run test:agent
+//   DATABASE_URL=postgres://... npm run test:agent
+import assert from "node:assert/strict";
+import { db, closeDatabase, hasDatabase } from "../lib/db";
+import { alertQueueStatus, approvedAlerts, keepNumbersInNotice, pageText, parseListing, reviewAlert } from "../lib/alert-watch";
+import { verifyDrugPack } from "../lib/verification-engine";
+import type { VisionExtractedPack } from "../lib/schemas";
+
+let passed = 0;
+const ok = (name: string) => {
+  passed++;
+  console.log(`ok   ${name}`);
+};
+
+const listingHtml = `
+  <a href="https://nafdac.gov.ng/public-alert-no-044-2026-alert-on-falsified-zentamol-500mg/">044</a>
+  <a href="https://nafdac.gov.ng/public-alert-no-044-2026-alert-on-falsified-zentamol-500mg/">again</a>
+  <a href="https://nafdac.gov.ng/public-alert-no-042-2026-alert-on-bppl/">042</a>
+  <a href="https://nafdac.gov.ng/public-alert-no-012-2025-old-alert/">old</a>`;
+const listed = parseListing(listingHtml, 2026);
+assert.deepEqual(listed.map((l) => l.alert_id), ["044/2026", "042/2026"]);
+ok("listing: this year's alerts, newest first, no repeats");
+
+const notice = pageText(`<html><nav>Menu</nav><article><h1>Public Alert No. 044/2026</h1><p>Falsified Zentamol 500mg, NAFDAC Reg. No. A4-9912, Batch ZT2207.</p><p>Was this helpful? Yes No</p><footer>Contact us 0800</footer></article></html>`);
+assert.ok(notice.includes("A4-9912") && notice.includes("ZT2207") && !notice.includes("Contact us") && !notice.includes("Menu"), notice);
+ok("notice text: alert body only, no menu or footer");
+
+const { data: kept, dropped } = keepNumbersInNotice(
+  { mentioned_reg_numbers: ["A4-9912", "A4-7777"], affected_batches: ["ZT 2207", "ZT9999"] },
+  notice
+);
+assert.deepEqual(kept.mentioned_reg_numbers, ["A4-9912"]);
+assert.deepEqual(kept.affected_batches, ["ZT 2207"]);
+assert.deepEqual(dropped, ["A4-7777", "ZT9999"]);
+ok("guardrail: numbers the model invented are dropped");
+
+const agentAlert = {
+  alert_id: "044/2026",
+  date_issued: "2026-12-18",
+  severity: "FALSIFIED",
+  product_name: "Zentamol 500mg Tablets",
+  active_ingredient: "Paracetamol",
+  fabricated_reg_numbers: ["A4-9912"],
+  cloned_reg_numbers: [] as string[],
+  affected_batches: ["ZT2207", "ALL"],
+  stated_manufacturer: "Kovira Pharmaceuticals Ltd",
+  mimicked_brands: [] as string[],
+  red_flags: ["Fabricated registration number"],
+  source_url: "https://nafdac.gov.ng/public-alert-no-044-2026-alert-on-falsified-zentamol-500mg/",
+  pattern_of: null,
+  source: "nafdac",
+} as unknown as NonNullable<Parameters<typeof verifyDrugPack>[1]["extra_alerts"]>[number];
+
+const pack = (over: Partial<VisionExtractedPack>): VisionExtractedPack =>
+  ({
+    is_medicine_pack: true,
+    image_quality: "good",
+    product_name: "Zentamol 500",
+    active_ingredient: "Paracetamol",
+    strength: "500mg",
+    nafdac_reg_no: "A4-1000",
+    batch_no: "ZT1000",
+    mfg_date: "2025-01",
+    exp_date: "2028-01",
+    stated_manufacturer: "Kovira Pharmaceuticals Ltd",
+    nrn_panel_visible: true,
+    manufacturer_panel_visible: true,
+    is_small_blister_or_vial: false,
+    has_mas_scratch_panel: false,
+    mas_vendor: null,
+    low_confidence_fields: [],
+    ...over,
+  }) as VisionExtractedPack;
+const ctx = { lga: "Ilorin South", reference_date: "2026-12", extra_alerts: [agentAlert] };
+
+const byNumber = verifyDrugPack(pack({ nafdac_reg_no: "A4-9912" }), ctx);
+assert.equal(byNumber.verdict, "STOP_DO_NOT_TAKE");
+const hit = byNumber.findings.find((f) => f.code === "NAFDAC_ALERT_044/2026");
+assert.ok(hit && hit.source_kind === "nafdac" && hit.title === "Matched NAFDAC alert 044/2026", hit?.title);
+ok("approved alert: its fabricated number stops the pack, named as a NAFDAC alert");
+
+assert.equal(verifyDrugPack(pack({ batch_no: "ZT2207" }), ctx).verdict, "STOP_DO_NOT_TAKE");
+ok("approved alert: its batch on the same product stops the pack");
+
+const nameOnly = verifyDrugPack(pack({}), ctx);
+assert.ok(!nameOnly.findings.some((f) => f.code === "NAFDAC_ALERT_044/2026"), "name and maker alone never match an agent alert");
+ok("approved alert: name, maker and an \"ALL\" batch alone never stop a pack");
+
+assert.ok(!verifyDrugPack(pack({ nafdac_reg_no: "A4-9912" }), { lga: "Ilorin South", reference_date: "2026-12" }).findings.some((f) => f.code === "NAFDAC_ALERT_044/2026"));
+ok("without approval the alert is not used");
+
+async function queue() {
+  if (!hasDatabase()) {
+    console.log("skip queue tests: DATABASE_URL is not set");
+    return;
+  }
+  await alertQueueStatus();
+  const p = await db();
+  await p.query("DELETE FROM alert_queue WHERE alert_id IN ('944/2026', '945/2026')");
+  await p.query(
+    `INSERT INTO alert_queue (alert_id, title, source_url, model, record, audit_notes)
+     VALUES ($1, 'test', $2, 'test', $3, '{}'), ($4, 'test', $2, 'test', $5, '{}')`,
+    [
+      "944/2026",
+      agentAlert.source_url,
+      JSON.stringify({ ...agentAlert, alert_id: "944/2026" }),
+      "945/2026",
+      JSON.stringify({ ...agentAlert, alert_id: "945/2026" }),
+    ]
+  );
+  let status = await alertQueueStatus();
+  assert.ok(status && status.items.some((i) => i.alert_id === "944/2026" && i.status === "pending"));
+  assert.ok(!(await approvedAlerts()).some((a) => a.alert_id === "944/2026"), "pending alerts are not used");
+  ok("queue: a found alert waits as pending and is not used");
+
+  assert.equal(await reviewAlert("944/2026", "approve"), true);
+  assert.equal(await reviewAlert("945/2026", "reject"), true);
+  assert.equal(await reviewAlert("999/2026", "approve"), false);
+  const approved = await approvedAlerts();
+  assert.ok(approved.some((a) => a.alert_id === "944/2026") && !approved.some((a) => a.alert_id === "945/2026"));
+  status = await alertQueueStatus();
+  assert.ok(status!.approved >= 1 && status!.rejected >= 1);
+  ok("queue: approved alerts are used, rejected and unknown ones are not");
+
+  await p.query("DELETE FROM alert_queue WHERE alert_id IN ('944/2026', '945/2026')");
+  await closeDatabase();
+}
+
+queue()
+  .then(() => console.log(`test:agent: ${passed} passed`))
+  .catch((err) => {
+    console.error("FAIL", err);
+    process.exit(1);
+  });

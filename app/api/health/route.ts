@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alertQueueStatus } from "@/lib/alert-watch";
 import { db, hasDatabase } from "@/lib/db";
 import { getRadarBackendName } from "@/lib/radar-store";
 import { getCatalogSummary } from "@/lib/seed-store";
@@ -21,6 +22,7 @@ async function databaseStatus(): Promise<"connected" | "unreachable" | "not_conf
 export async function GET() {
   const catalog = getCatalogSummary();
   const database = await databaseStatus();
+  const agent = database === "connected" ? await alertQueueStatus().catch(() => null) : null;
   return NextResponse.json({
     status: "ok",
     service: "komb-api",
@@ -32,6 +34,9 @@ export async function GET() {
     radar_backend: getRadarBackendName(),
     greenbook_live: process.env.GREENBOOK_LIVE?.trim().toLowerCase() !== "off",
     database,
+    alert_agent: agent
+      ? { pending: agent.pending, approved: agent.approved, last_run: agent.last_run?.ran_at ?? null }
+      : null,
     counts: catalog.counts,
     timestamp: new Date().toISOString(),
   });
