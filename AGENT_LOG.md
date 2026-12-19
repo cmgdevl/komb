@@ -2,7 +2,10 @@
 
 **Project:** Komb: Fake Drug Pre-Purchase Screener & Shared LGA Outbreak Radar  
 **Track:** Build (Agentic AI & Local Models)  
-**Core Principle:** Strict separation of AI perception (multimodal OCR + regulatory alert parsing) from deterministic medical safety decisions, verified against real NAFDAC records.
+**Core Principle:** Strict separation of AI perception (multimodal OCR + regulatory alert parsing) from deterministic medical safety decisions, checked against alert, blacklist and registry records.  
+**Agents:** Gemini built the first prototype as a coding agent. Claude Code audited it, fixed what it found, wrote the end-to-end and collision tests, moved the demo to sample data and built the Indigo redesign. Inside the product, Gemini 3.1 Flash Lite reads pack photos and NAFDAC alert notices.
+
+**Read this first:** entries 1 to 6 describe the build on real NAFDAC records (real alert numbers, Greenbook numbers and pack photos). Entry 7 records the move to fictional sample data, so the names in the earlier entries no longer appear in the code.
 
 ---
 
@@ -107,3 +110,20 @@
   * A Greenbook match with no readable manufacturer no longer says the manufacturer matched.
   * No React effects remain (ADR-0006); no em dashes remain.
 * **How it is verified now:** `npm test` runs locally and CI runs the same scripts: typecheck, the effect and em dash bans, 19 engine tests, the exhaustive rule matrix, and `scripts/test-e2e.ts`, which builds the app, starts its own server and drives the real UI in Chromium. `npm run verify:sources` re-checks the dataset against the live NAFDAC sites (2026-12-18: 32 confirmed, 0 failed).
+
+### Entry 7: Sample data, rendered packs, a false Stop on a genuine pack, and the merge with the redesign
+* **Date:** 2026-12-18 to 2026-12-19
+* **Asked of the agent (Claude Code):** read the summit rules properly; switch the demo to sample data; replace the real pack photos with our own; test poor phone photos repeatedly; keep committing and pushing in small pieces; merge the frontend redesign into the branch.
+* **Decided by a person:**
+  1. The demo uses fictional data, because the rules say "Use test or sample data" and ask for permission for anyone else's material.
+  2. Komb informs a decision and never certifies a pack: no percentage score, every reason shown, Stop kept for record matches.
+  3. No React effects and no em dashes anywhere in the repo, each enforced by a check in CI.
+* **What the agent did and how it was checked:**
+  1. **Sample dataset.** Four sample alerts, each copying one real 2026 NAFDAC alert's pattern and linking to it (fabricated number, stolen number, batch-specific fake, misspelled lookalike), a sample blacklist and registry. `npm run check:sample-data` searched the live Greenbook for every sample number, brand word and company and ran each real company it found through the engine's own matcher: 84 passed, no collisions. It caught one: the first draft's brand "Malanil" is a real GSK product (04-2010), so it was renamed.
+  2. **Honest wording.** Findings now name a "sample alert" or "sample registry", never "NAFDAC issued"; the report email is marked as a sample test. Engine test 20 fails if any verdict built from sample data claims a NAFDAC record.
+  3. **Rendered packs.** `scripts/render-sample-packs.ts` draws five fictional packs and 15 phone-style versions (tilted, glare, blur, low resolution, dim). The real NAFDAC and manufacturer photos were removed.
+  4. **A false Stop on a genuine pack, found by testing.** Reading the tilted photo of the genuine sample pack 3 times live gave **Stop** on 2 reads: the model put the factory address into the maker field, the company word appeared twice, and the matcher failed, so the number was called stolen. Fixed: the matcher compares unique words and the text before the first comma, and a pack with the right medicine but a different printed maker is now **Pause**, not Stop (genuine imports print the foreign factory). Engine test 21 replays the exact read; the rule matrix pins both cases for every registry record. After the fix the same photo was green on 5 of 5 fresh reads.
+  5. **Poor photos never cleared.** A blurry phone photo of the fake gave Stop or Pause on 5 of 5 fresh reads. Both repeated-read checks are now in the live end-to-end tier.
+  6. **Merge with the redesign.** The redesign brought back five React effects and eleven em dashes; each effect was replaced (external stores, ref callbacks keyed per error and per result, a clock store for the rate-limit countdown) and checked in a browser: the error notice scrolls into view and takes focus, and the countdown runs and re-enables the photo button.
+  7. **One mistake by the agent, corrected:** its first parallel run of 45 live reads timed out on 22 of them. Those were caused by the test firing too many requests at once, not by the photos; rerun three at a time, there was one error in 45.
+* **Result (2026-12-19):** typecheck, effect and em dash bans clean; 21 engine tests, 11 error-state tests, 972 rule-matrix cases and 25 browser end-to-end tests (including live photo reads) pass; CI green on the merge.
