@@ -8,10 +8,10 @@ Ready to paste. Character counts are measured with `wc -m`. Submissions close Sa
 Komb: check a medicine pack before you take it
 ```
 
-## Description (554 / 600)
+## Description (558 / 600)
 
 ```text
-Komb checks a medicine pack before you take it. Photograph both sides: an AI agent (Gemini) reads the label, then plain code checks it against safety alerts, a company blacklist and a drug registry, catching fake and stolen NAFDAC numbers. You get Stop, Pause or No warning on file, every reason shown, a pre-filled NAFDAC report and the scratch-code SMS. When 3 phones flag one batch within 48 hours, the Kwara LGA radar warns everyone nearby. A second agent turns NAFDAC alerts into records. Built with Gemini and Claude Code, on fictional sample data.
+Komb checks a medicine pack before you take it. Photograph both sides: an AI agent (Gemini) reads the label, then plain code checks it against safety alerts, a company blacklist and a drug registry, catching fake and stolen NAFDAC numbers. You get Stop, Pause or No warning on file, every reason shown, a pre-filled NAFDAC report and the scratch-code SMS. When 3 phones flag one batch within 48 hours, the Kwara LGA radar warns everyone nearby. A second agent turns NAFDAC alerts into records. Built with Gemini CLI and Claude Code, on fictional sample data.
 ```
 
 ## Prototype or repository link
