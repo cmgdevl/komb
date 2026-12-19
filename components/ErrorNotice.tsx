@@ -47,14 +47,14 @@ export const ErrorNotice = forwardRef<HTMLDivElement, ErrorNoticeProps>(function
       ref={ref}
       role="alert"
       tabIndex={-1}
-      className="rounded-2xl border border-line-strong bg-card p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      className="rounded-tile border border-line-strong bg-card p-4 shadow-float outline-none focus-visible:ring-2 focus-visible:ring-brand motion-safe:animate-rise sm:p-5"
     >
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-canvas text-ink-2">
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-raised text-ink-2">
           <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-mono-tabular text-[11px] uppercase tracking-wide text-ink-3">
+          <p className="text-xs text-ink-3">
             Not checked
           </p>
           <h2 className="mt-0.5 text-sm font-semibold text-ink">{error.title}</h2>
@@ -71,7 +71,7 @@ export const ErrorNotice = forwardRef<HTMLDivElement, ErrorNoticeProps>(function
                 <button
                   type="button"
                   onClick={onRetake}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2.5 text-xs font-medium text-on-fill transition-colors hover:bg-brand-hover"
                 >
                   <Camera className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   Retake photo
@@ -82,10 +82,10 @@ export const ErrorNotice = forwardRef<HTMLDivElement, ErrorNoticeProps>(function
                   type="button"
                   onClick={onRetry}
                   disabled={waiting}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                     showRetake
                       ? "border border-line-strong bg-canvas text-ink hover:border-brand"
-                      : "bg-brand text-white hover:bg-brand-hover"
+                      : "bg-brand text-on-fill hover:bg-brand-hover"
                   }`}
                 >
                   <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -96,7 +96,7 @@ export const ErrorNotice = forwardRef<HTMLDivElement, ErrorNoticeProps>(function
                 <button
                   type="button"
                   onClick={onManual}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-canvas px-3 py-2 text-xs font-medium text-ink transition-colors hover:border-brand"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-xs font-medium text-ink transition-colors hover:border-brand"
                 >
                   <Keyboard className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   Type the details instead
