@@ -13,6 +13,8 @@ Komb gives a person standing at a chemist's counter a decision in a few seconds:
 
 Built for **Kwara AI Summit 2.0**, Build track (Agentic AI & Local Models). See [how it meets the summit](#how-komb-meets-the-summit).
 
+> **Submitted 2026-12-19 at 14:20 WAT, at commit [`bc79185`](https://github.com/cmgdevl/komb/tree/bc79185).** Anything marked *(after submission)* was merged later, in PR #11 at 14:26 WAT, and is listed in [After submission](#after-submission).
+
 > **The demo packs are fictional**, as the summit asks: every sample medicine, company, number, batch and alert is made up, copies the pattern of a real 2026 NAFDAC public alert and links to it. **Real packs are checked against real NAFDAC records**: 4 public alerts from 2026, 21 registry entries confirmed on 2026-12-18, 7 companies NAFDAC has warned about, and the live NAFDAC Greenbook for any other number. Every finding says which kind of record it rests on. The NAFDAC reporting contacts, MAS scratch-code shortcodes and Kwara LGAs are real.
 
 ## At a glance
@@ -28,9 +30,9 @@ Built for **Kwara AI Summit 2.0**, Build track (Agentic AI & Local Models). See 
 | **Doesn't stop a genuine pack over its maker line** | Right medicine and number with a different printed maker is a **Pause**, not a Stop, because genuine imports print the foreign factory ([`REGISTRY_MAKER_MISMATCH`](lib/verification-engine.ts#L577), engine test 21) |
 | **A radar one phone can't fake** | A batch becomes an LGA alert only after 3 different phones flag it within 48 hours; repeats from one phone count once and typed-in entries never vote ([`lib/radar-store.ts`](lib/radar-store.ts), [`app/api/scan/route.ts`](app/api/scan/route.ts#L257)) |
 | **An agent that keeps the data honest** | The alert ingestion agent reads a NAFDAC notice with Gemini, then checks each number against the registry before filing it as fabricated or stolen, so a genuine product is never blocked ([`lib/alert-ingest.ts`](lib/alert-ingest.ts#L65)) |
-| **An agent that watches NAFDAC by itself** | Every 6 hours the alert watcher reads NAFDAC's alert page, has Gemini read each new notice and decide whether it is about a medicine, drops any number the model returns that the notice does not contain, runs the registry guardrail, and queues the record. A person approves it; approved alerts reach every check at once and match on registration and batch numbers only ([`lib/alert-watch.ts`](lib/alert-watch.ts), [`instrumentation.ts`](instrumentation.ts), `npm run test:agent`) |
+| **An agent that watches NAFDAC by itself** *(after submission)* | Every 6 hours the alert watcher reads NAFDAC's alert page, has Gemini read each new notice and decide whether it is about a medicine, drops any number the model returns that the notice does not contain, runs the registry guardrail, and queues the record. A person approves it; approved alerts reach every check at once and match on registration and batch numbers only ([`lib/alert-watch.ts`](lib/alert-watch.ts), [`instrumentation.ts`](instrumentation.ts), `npm run test:agent`) |
 | **Real NAFDAC records** | Real packs are checked against 4 real 2026 alerts, 21 real registry entries, 7 companies NAFDAC warned about and, for any other number, the live NAFDAC Greenbook ([`lib/greenbook-live.ts`](lib/greenbook-live.ts)) |
-| **Proof** | 24 engine tests, 11 error-state tests, 1,197 rule-matrix cases, 16 Postgres tests, 9 agent tests, 25 browser end-to-end tests including live photo reads; CI runs all but the live reads on every pull request ([workflow](.github/workflows/ci.yml)) |
+| **Proof** | 24 engine tests, 11 error-state tests, 1,197 rule-matrix cases, 16 Postgres tests, 9 agent tests *(after submission)*, 25 browser end-to-end tests including live photo reads; CI runs all but the live reads on every pull request ([workflow](.github/workflows/ci.yml)) |
 | **Size** | About 8,350 lines of TypeScript and CSS, including 2,100 lines of tests. First commit 2026-12-18 13:51 WAT, at the summit |
 | **Try it** | `npm install && npm run dev`, then tap a sample pack ([Run it locally](#run-it-locally)) |
 
@@ -87,7 +89,7 @@ flowchart LR
   E --> S["Label and expiry rules"]
   E --> R["48 h LGA radar<br/>3 phones, deduplicated"]
   A & B & G & S & R --> D["Stop / Pause / Need photo / No warning<br/>+ reasons, report, scratch-code SMS"]
-  W["Alert watcher agent<br/>every 6 h"] --> N["New NAFDAC alert notices"]
+  W["Alert watcher agent<br/>every 6 h<br/>(after submission)"] --> N["New NAFDAC alert notices"]
   N --> I["Gemini reads + triages<br/>number and registry guardrails"] --> Q["Review queue<br/>(Postgres)"]
   Q -- "a person approves" --> DS["Alert records"]
   DS --> A
@@ -211,7 +213,7 @@ What the agents were asked, what they got wrong, how each fix was tested, and wh
 | Check | Count (run 2026-12-19) | Command |
 | :--- | :--- | :--- |
 | Engine, radar, rate-limit, ingestion, real-record and sample-honesty tests | 24 passed | `npm run test:engine` |
-| Alert watcher agent: listing, guardrails, approved-alert matching, review queue on Postgres | 9 passed | `npm run test:agent` |
+| Alert watcher agent: listing, guardrails, approved-alert matching, review queue on Postgres *(after submission)* | 9 passed | `npm run test:agent` |
 | Live NAFDAC Greenbook lookup against the real site | 6 passed | `npm run check:greenbook-live` |
 | Plain-language error states | 11 passed | `npm run test:errors` |
 | Exhaustive rule matrix (every alert, blacklist entry and registry record, expiry formats, lookalikes) | 1,197 passed | `npm run test:exhaustive` |
@@ -271,8 +273,8 @@ npx tsx scripts/render-sample-packs.ts   # redraw the sample pack photos
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | Override the reading models |
 | `DATABASE_URL` | Postgres for the shared 48h radar and a log of every check (product, number, batch, LGA, verdict, reasons, a hashed device id; no photos or IP addresses). Tables are created on first use. Used in production on Railway |
 | `INSIGHTS_TOKEN` | Makes `GET /api/insights` (7-day totals by verdict, LGA and product, cached 30 s) require `Authorization: Bearer <token>` |
-| `ALERT_AGENT_TOKEN` | Bearer token for `POST /api/agent/alerts/run` (run the alert watcher now) and `POST /api/agent/alerts/review` (`{"alert_id":"044/2026","decision":"approve"}`). `GET /api/agent/alerts` shows the queue |
-| `ALERT_WATCH=off` | Stops the alert watcher's 6-hourly runs |
+| `ALERT_AGENT_TOKEN` *(after submission)* | Bearer token for `POST /api/agent/alerts/run` (run the alert watcher now) and `POST /api/agent/alerts/review` (`{"alert_id":"044/2026","decision":"approve"}`). `GET /api/agent/alerts` shows the queue |
+| `ALERT_WATCH=off` *(after submission)* | Stops the alert watcher's 6-hourly runs |
 | `GREENBOOK_LIVE=off` | Stops live Greenbook lookups for numbers Komb does not hold |
 | `RADAR_FIXTURE_VOTES=off` | Stops the sample packs from voting in the radar (they vote by default for the stage demo; a pilot should turn this off) |
 | `KOMB_API_ORIGIN` | At build time, forwards every `/api` call to that backend, so a Vercel frontend uses the Railway key and database |
@@ -289,6 +291,20 @@ npx tsx scripts/render-sample-packs.ts   # redraw the sample pack photos
 - The radar trusts the device id a phone sends, so someone scripting fake ids could raise a cluster. A pilot needs device attestation or a per-network cap (a cap would also stop three phones on one shop's Wi-Fi, so it is left out of the demo).
 - The registry holds 14 sample records; a number outside it gets an honest "not in Komb's index" note. At scale the plan is a server-side mirror of the full Greenbook and alert feed in the same Postgres, with a compact offline subset on the phone.
 - Not yet tested with buyers or pharmacists in Kwara.
+
+## After submission
+
+Submissions closed on 2026-12-19 at 14:20 WAT, when `main` was [`bc79185`](https://github.com/cmgdevl/komb/tree/bc79185) (PR #10, real NAFDAC records and the live Greenbook lookup, merged 13:38 WAT and live on Railway from 13:40). Everything below reached `main` afterwards and was **not** part of the submission. Most of it was written on a branch from 13:48 WAT, but it was merged later, so it is counted as after submission.
+
+| Time (WAT) | What | Where |
+| :--- | :--- | :--- |
+| 14:23 | Fix found by the browser tests: the new panel's requests failed on a server with no database, which left the page waiting | PR #11, commit `04ef07b` |
+| 14:26 | **Alert watcher agent.** Reads NAFDAC's alert page every 6 hours, has Gemini read each new notice and set aside non-medicine ones, drops any number the notice does not contain, runs the registry guardrail and queues the record for a person to approve. Approved alerts reach every check, matching on registration and batch numbers only. Run, review and status routes; 9 agent tests | PR #11 merged: [`lib/alert-watch.ts`](lib/alert-watch.ts), [`instrumentation.ts`](instrumentation.ts), [`app/api/agent/alerts`](app/api/agent/alerts), [`scripts/test-alert-agent.ts`](scripts/test-alert-agent.ts) |
+| 14:26 | **"Agents at work" panel** in the sidebar: the agent's last run, the review queue and this week's checks | PR #11: [`components/AgentActivity.tsx`](components/AgentActivity.tsx) |
+| 14:26 | README rows for the agent; updated slides and description, kept apart from the submitted ones | PR #11; [`.github/submission/after-submission/`](.github/submission/after-submission/README.md) |
+| 14:28 | PR #11 deployed to Railway | komb-production.up.railway.app |
+| 14:30 | The agent's first run on its own: 31 alerts listed for 2026, 5 read, 1 set aside (toothpaste), 4 queued | Production database |
+| About 14:33 | A person approved alert 037/2026 (counterfeit Pulmicort sold as "Ulmicort", batch 25770416E). A typed check of that pack then gave Stop, and genuine Pulmicort was not touched | Production database |
 
 ## Licence
 

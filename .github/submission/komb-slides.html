@@ -161,7 +161,7 @@
     <div class="card src"><b>Scratch codes (MAS)</b><span>Confirm one pack by SMS, but only some products carry them.</span><div class="tag">Covers a minority of packs</div></div>
   </div>
   <p class="gap">Today the buyer looks at the box and trusts the seller. <strong>Komb checks the box first.</strong></p>
-  <div class="sample"><i></i>Real packs are checked against real NAFDAC alerts and the live Greenbook. Demo packs are fictional.</div>
+  <div class="sample"><i></i>Demo uses fictional sample data. NAFDAC contacts, MAS shortcodes and Kwara LGAs are real.</div>
 </section>
 
 <!-- 2. How it works -->
@@ -284,11 +284,11 @@
   <h2>It runs today, and every fix has a test.</h2>
   <div class="body">
     <div class="card col">
-      <h3>Agents that build, read and watch</h3>
+      <h3>Three agents, every mistake logged</h3>
       <div class="agents">
         <div><b>Gemini CLI</b> built the first prototype.</div>
-        <div><b>Claude Code</b> audited it, fixed and tested what it found, and wired in real NAFDAC data.</div>
-        <div><b>Gemini 3.1 Flash Lite</b> runs inside Komb: it reads pack photos, and a <b>watcher agent</b> reads NAFDAC's alert page every 6 hours, turns new medicine alerts into records, drops any number the notice does not contain, and queues them for a person to approve.</div>
+        <div><b>Claude Code</b> audited it, fixed and tested what it found, and moved the demo to sample data.</div>
+        <div><b>Gemini 3.1 Flash Lite</b> runs inside Komb: it reads pack photos, and an ingestion agent turns NAFDAC alert notices into records after checking each number against the registry.</div>
       </div>
       <ul class="catches">
         <li><span>A genuine iron supplement was stopped: a fake had stolen its number</span><span class="to">→</span><span class="fix">Stolen and fabricated numbers split, with a test</span></li>
@@ -299,12 +299,12 @@
     <div class="card col">
       <h3>Proof, from the test suite</h3>
       <div class="stats">
-        <div class="stat"><b>24</b><span>engine tests + 9 agent tests</span></div>
+        <div class="stat"><b>21</b><span>engine tests</span></div>
         <div class="stat"><b>11</b><span>error-state tests</span></div>
-        <div class="stat"><b>1,197</b><span>rule-matrix cases</span></div>
+        <div class="stat"><b>972</b><span>rule-matrix cases</span></div>
         <div class="stat"><b>25</b><span>browser end-to-end tests, incl. live photo reads</span></div>
       </div>
-      <p class="limits">Limits: a starting set of real records plus the live Greenbook, which does not list every medicine; Komb checks what is printed, not the chemistry inside; not yet tested with buyers or pharmacists in Kwara. Next: a pilot with community pharmacies in Ilorin.</p>
+      <p class="limits">Limits: fictional sample data for now; Komb checks what is printed, not the chemistry inside; not yet tested with buyers or pharmacists in Kwara. Next: a pilot with community pharmacies in Ilorin.</p>
       <div class="links">
         <div><small>Live</small><b>komb-production.up.railway.app</b></div>
         <div><small>Code</small><b>github.com/cmgdevl/komb</b></div>

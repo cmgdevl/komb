@@ -127,3 +127,13 @@
   6. **Merge with the redesign.** The redesign brought back five React effects and eleven em dashes; each effect was replaced (external stores, ref callbacks keyed per error and per result, a clock store for the rate-limit countdown) and checked in a browser: the error notice scrolls into view and takes focus, and the countdown runs and re-enables the photo button.
   7. **One mistake by the agent, corrected:** its first parallel run of 45 live reads timed out on 22 of them. Those were caused by the test firing too many requests at once, not by the photos; rerun three at a time, there was one error in 45.
 * **Result (2026-12-19):** typecheck, effect and em dash bans clean; 21 engine tests, 11 error-state tests, 972 rule-matrix cases and 25 browser end-to-end tests (including live photo reads) pass; CI green on the merge.
+
+### Entry 8 (after submission): The alert watcher agent
+* **Date:** 2026-12-19, merged 14:26 WAT, after submissions closed at 14:20 WAT. Not part of the submission; see [After submission](README.md#after-submission).
+* **Asked of the agent (Claude Code):** make Komb more agentic: keep NAFDAC alerts current without a person pasting notices.
+* **Decided by a person:** an agent may find and draft alerts, but only a person approves one before it reaches a check. The person approved alert 037/2026 at about 14:33 WAT.
+* **What the agent did and how it was checked:**
+  1. **The watcher.** Reads NAFDAC's alert page every 6 hours, has Gemini read each new notice and decide whether it is about a medicine, drops any registration or batch number the notice does not contain, runs the registry guardrail, and queues the record in Postgres.
+  2. **Narrow matching.** Approved alerts match only on registration and batch numbers, never on a name alone, so a genuine brand named in an alert is not stopped. On production, the approved counterfeit Pulmicort alert stopped the fake batch and left genuine Pulmicort alone.
+  3. **One mistake, caught by CI:** the first version of the sidebar panel made two requests that failed on a server with no database, so the browser tests timed out waiting for the page. Fixed with one request that always answers; 17 of 17 browser tests then passed.
+* **Result:** 9 agent tests (CI runs them on Postgres), 24 engine tests, 1,197 rule-matrix cases, 11 error-state tests, 16 Postgres tests and 17 browser tests pass.
