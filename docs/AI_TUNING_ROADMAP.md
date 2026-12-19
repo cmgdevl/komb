@@ -1,5 +1,7 @@
 # Komb: Prioritized AI Fine-Tuning & Efficiency Roadmap
 
+> **Dated note (2026-12-19):** the benchmarks below were run on 2026-12-18 against public NAFDAC alert photos and a manufacturer's pack photo. Those photos were removed when the demo moved to fictional sample data, and later live runs showed the Forzigar photo could also come back cleared (see [AGENT_LOG.md](../AGENT_LOG.md), entries 6 and 7). Current photo tests use the rendered sample packs in `scripts/sample-photos/`.
+
 This roadmap is ranked strictly by **real accuracy gain per engineering hour** based on live Dec 18, 2026 benchmarks across official NAFDAC seizure photographs (`042/2026`, `023/2026`, `036/2026`) and genuine Nigerian packaging (`Emzor 04-0411`).
 
 ---
