@@ -78,6 +78,9 @@ async function startServer() {
       TMPDIR: radarDir,
       UPSTASH_REDIS_REST_URL: "",
       UPSTASH_REDIS_REST_TOKEN: "",
+      DATABASE_URL: "",
+      // The live Greenbook lookup has its own check (check:greenbook-live); keep this suite self-contained.
+      GREENBOOK_LIVE: "off",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

@@ -5,6 +5,7 @@ import {
   getCachedOcr,
   setCachedOcr,
 } from "@/lib/ocr-cache";
+import { liveRegistryContext } from "@/lib/greenbook-live";
 import { recordLookup } from "@/lib/lookups";
 import { checkAndRecordRadarSighting, hashDeviceId } from "@/lib/radar-store";
 import { checkVisionBudget } from "@/lib/rate-limit";
@@ -246,10 +247,13 @@ export async function POST(req: NextRequest) {
 
   const rulesStart = performance.now();
 
-  const baseCheck = verifyDrugPack(extracted, {
+  const engineContext = {
     lga: reqData.lga,
     ward: reqData.ward,
-  });
+    sample_pack: modeUsed === "fixture",
+    ...(await liveRegistryContext(extracted.nafdac_reg_no, modeUsed)),
+  };
+  const baseCheck = verifyDrugPack(extracted, engineContext);
 
   const baseHasAnomaly =
     baseCheck.verdict === "STOP_DO_NOT_TAKE" ||
@@ -271,8 +275,7 @@ export async function POST(req: NextRequest) {
   });
 
   const verification = verifyDrugPack(extracted, {
-    lga: reqData.lga,
-    ward: reqData.ward,
+    ...engineContext,
     radar_summary: radarSummary,
   });
 
