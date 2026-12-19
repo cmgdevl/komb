@@ -61,6 +61,32 @@ jobs:
         name: Exhaustive rule matrix
         run: npm run test:exhaustive
 
+  database:
+    name: Radar and lookup log on Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: komb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - id: setup
+        uses: ./.github/actions/setup
+
+      - name: Radar dedupe, 48h window, cluster, feed and lookup totals
+        env:
+          DATABASE_URL: postgres://postgres:komb@localhost:5432/postgres
+        run: npm run test:db
+
   e2e:
     name: End-to-end in Chromium (no live photo reading)
     runs-on: ubuntu-latest
