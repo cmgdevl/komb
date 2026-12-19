@@ -1201,10 +1201,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               id="check"
               ref={scannerRef}
               aria-labelledby="check-heading"
-              className="relative scroll-mt-24 md:rounded-panel md:border md:border-line md:bg-card md:p-8 md:shadow-panel lg:p-10"
+              className="relative scroll-mt-24 md:rounded-panel md:border md:border-line md:bg-card md:p-8 md:shadow-panel"
             >
               <div className="relative md:flex md:flex-col md:items-center md:text-center">
-                <div className="pointer-events-none absolute -right-10 -top-6 w-40 md:relative md:right-auto md:top-auto md:mb-6 md:w-36">
+                <div className="pointer-events-none absolute -right-10 -top-6 w-40 md:relative md:right-auto md:top-auto md:mb-5 md:w-28">
                   <KombLens active={loading} />
                 </div>
                 <h1
@@ -1272,7 +1272,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               </div>
 
               {/* Desktops: suggested next steps, like prompts in an assistant */}
-              <div className="mt-6 hidden flex-wrap justify-center gap-2 md:flex">
+              <div className="mt-5 hidden flex-wrap justify-center gap-2 md:flex">
                 <button
                   type="button"
                   onClick={openManualEntry}
@@ -1314,7 +1314,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 onChange={(e) => handlePhotoPick("back", e)}
               />
 
-              <div className="mt-6 rounded-tile border border-line bg-card p-3 text-left md:mt-8 md:border-line-strong md:bg-raised">
+              <div className="mt-6 rounded-tile border border-line bg-card p-3 text-left md:mt-7 md:border-line-strong md:bg-raised">
                 <div className="mb-3 flex items-center justify-between gap-3 px-1">
                   <h2 className="text-sm font-medium text-ink">Snap front and back of pack</h2>
                   <span className="font-mono-tabular text-xs text-ink-3">{photoCount}/2 loaded</span>
@@ -1329,7 +1329,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   ).map((s) =>
                     s.photo ? (
                       <div key={s.slot} className="relative overflow-hidden rounded-xl border border-line-strong bg-raised">
-                        <img src={s.photo.previewUrl} alt={s.alt} className="h-36 w-full object-cover sm:h-40" />
+                        <img src={s.photo.previewUrl} alt={s.alt} className="h-36 w-full object-cover sm:h-40 md:h-36" />
                         <span className="font-mono-tabular absolute bottom-2 left-2 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white">
                           {s.tag}
                         </span>
@@ -1348,7 +1348,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                         type="button"
                         disabled={loading || !isOnline}
                         onClick={() => s.input.current?.click()}
-                        className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-raised p-3 text-center transition-colors hover:border-brand hover:bg-brand-tint disabled:cursor-not-allowed disabled:opacity-50 sm:h-40 md:bg-card"
+                        className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-raised p-3 text-center transition-colors hover:border-brand hover:bg-brand-tint disabled:cursor-not-allowed disabled:opacity-50 sm:h-40 md:h-36 md:bg-card"
                       >
                         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-tint text-brand">
                           <s.Icon className="h-4 w-4" strokeWidth={1.5} />

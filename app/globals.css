@@ -122,6 +122,15 @@
   }
 }
 
+/* One visible keyboard focus ring in both themes. In the base layer, so outline-none on a field
+   (which shows focus with its border instead) still wins. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
 body {
   background-color: var(--color-canvas);
   color: var(--color-ink);
