@@ -202,9 +202,12 @@ function formatLogTime(iso: string): string {
   return d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+// A label read can carry any text. Text starting with = + - @ tab or carriage return would run as a
+// formula in Excel or Sheets, so it gets a leading quote. Real numbers are left alone.
 function csvEscape(val: string | number | boolean | null | undefined): string {
-  const s = val == null ? "" : String(val);
-  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  let s = val == null ? "" : String(val);
+  if (typeof val === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
 
