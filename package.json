@@ -11,11 +11,14 @@
     "check:effects": "tsx scripts/check-no-effects.ts",
     "check:em-dash": "tsx scripts/check-no-em-dash.ts",
     "test:engine": "tsx scripts/test-engine.ts",
+    "test:errors": "tsx scripts/test-errors.ts",
     "test:exhaustive": "tsx scripts/test-exhaustive.ts",
+    "test:errors": "tsx scripts/test-errors.ts",
     "test:e2e": "next build && tsx scripts/test-e2e.ts",
-    "test": "npm run typecheck && npm run check:effects && npm run check:em-dash && npm run test:engine && npm run test:exhaustive && npm run test:e2e",
+    "test": "npm run typecheck && npm run check:effects && npm run check:em-dash && npm run test:engine && npm run test:errors && npm run test:exhaustive && npm run test:e2e",
     "check:sample-data": "tsx scripts/check-sample-data.ts",
-    "ingest:alert": "tsx scripts/ingest-alert.ts"
+    "ingest:alert": "tsx scripts/ingest-alert.ts",
+    "brand:assets": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",
@@ -26,11 +29,14 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "opentype.js": "^1.3.4",
     "playwright": "^1.66.1",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.19.2",
     "typescript": "^5.8.2"

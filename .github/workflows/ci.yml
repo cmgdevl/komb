@@ -51,6 +51,11 @@ jobs:
         name: Engine, radar, rate-limit and alert-ingest tests
         run: npm run test:engine
 
+      - id: errors
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        name: Plain-language error states
+        run: npm run test:errors
+
       - id: exhaustive
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         name: Exhaustive rule matrix
