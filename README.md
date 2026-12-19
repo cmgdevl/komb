@@ -104,7 +104,7 @@ flowchart LR
 <details>
 <summary><b>The scanner screen</b>: photos, samples, typed entry, verdict, correction, report</summary>
 
-All in [`components/KombScanner.tsx`](components/KombScanner.tsx).
+All in [`components/KombScanner.tsx`](components/KombScanner.tsx). Desktops get a light assistant panel; phones (under 768px) get a dark layout with a large photo card and a bottom navigation, from the same tokens ([`docs/BRAND.md`](docs/BRAND.md)).
 
 | Part | What it does |
 | :--- | :--- |
@@ -116,8 +116,9 @@ All in [`components/KombScanner.tsx`](components/KombScanner.tsx).
 | Registry comparator | What the pack says next to what the registry says for that number: green match, amber maker-only difference, red stolen number |
 | Inline correction | Fix a misread field and re-run the rules with no new AI call |
 | Report and scratch code | Pre-filled report text and NAFDAC contacts; the SMS shortcode of the pack's MAS provider (PharmaSecure 38351, Sproxil 38353, Savante 38120, UBQ-t/Kezzler 20966, M-Pedigree 1393) |
-| LGA radar card | Active clusters and tracked batches across all 16 Kwara LGAs, with a stale-data warning when it couldn't refresh |
-| Pharmacy intake ledger | The last 50 checks on this device, exportable as CSV |
+| Kwara LGA radar | Active clusters and tracked batches across all 16 Kwara LGAs, marked as community sightings rather than confirmed alerts, with a stale-data warning when it couldn't refresh |
+| Recent checks | The last 50 checks on this device with date, verdict and flag, exportable as a CSV pharmacy intake log |
+| What the answers mean | The four verdicts in plain words, that no verdict certifies a pack, and the MAS scratch-code shortcodes |
 | Error states | Plain-language notices that never leave an old verdict on screen, with a retry countdown when photo reading is rate limited ([`lib/scan-errors.ts`](lib/scan-errors.ts)) |
 
 </details>

@@ -68,7 +68,7 @@ button, link or logo carries the "safe" signal.
 
 Contrast is WCAG 2 against the background the colour is actually used on. AA needs 4.5:1 for body text.
 
-There are 19 colours. Before adding one, check whether an existing token already does the job.
+There are 23 colours. Before adding one, check whether an existing token already does the job.
 
 ### Brand
 
@@ -76,6 +76,9 @@ There are 19 colours. Before adding one, check whether an existing token already
 |---|---|---|---|
 | `brand` | `#2f3a8f` | Logo tile, every primary button (Check photo, Check against NAFDAC rules, Try again, Retake photo), links, focus rings, online and radar icons, radar progress bars, MAS SMS button | 9.9:1 on white |
 | `brand-hover` | `#252e72` | Hover state of brand buttons | 12.3:1 |
+| `brand-tint` | `#eceefa` | Icon tiles, the photo slot hover, the scanner lens light | brand text on it 8.6:1 |
+| `brand-deep` | `#2f3a8f` | The logo tile, in both themes (white mark on Indigo) | |
+| `on-fill` | `#ffffff` | Text and icons on any brand or verdict fill (buttons, badges) | |
 
 ### Ink (text)
 
@@ -91,6 +94,7 @@ There are 19 colours. Before adding one, check whether an existing token already
 |---|---|---|
 | `canvas` | `#f6f5f0` | Page background, inputs, photo drop zones, notes (footer, radar notices, error icon tile), browser theme colour |
 | `card` | `#ffffff` | Cards and panels, the "Need back or side photo" result card |
+| `raised` | `#fbfaf7` | A surface step inside a card: findings, stat tiles, recent checks, the photo composer |
 | `line` | `#e2dfd6` | Card borders, dividers |
 | `line-strong` | `#d6d2c7` | Input, button and drop-zone borders, error card and notes |
 
@@ -120,3 +124,33 @@ instruction to the person holding the medicine.
 `ink-hover`, `line-dashed`, `subtle`, `stop-deep`, `caution-deep`, `safe-deep`, `info-deep`,
 `info-tint` and `info-line` were merged into the tokens above. The black manual-check button became
 Indigo, so every primary action now looks the same.
+
+## Two presentations: light on desktops, dark on phones
+
+Below 768px the app switches to a dark presentation, inspired by phone assistant apps: a large photo card,
+typed entry and radar cards, and a bottom navigation within thumb reach. Tablets and desktops keep the
+light presentation: a centred assistant panel with the scanner lens and suggested next steps.
+
+Both use the same token names. Only the values change, in one media query in `app/globals.css`, so a
+component never checks which theme it is in. Dark values, all AA on their surface:
+
+| Token | Dark value | Contrast |
+|---|---|---|
+| `canvas` / `card` / `raised` | `#0d0f13` / `#15181e` / `#1c2027` | |
+| `ink` / `ink-2` / `ink-3` | `#f1f2f4` / `#b9bfc8` / `#9098a4` | 17.1 / 9.6 / 6.1 on card |
+| `brand` | `#a3acff` | 8.4:1 on card; `on-fill` `#0d0f13` on it 9.0:1 |
+| `stop` / `caution` / `safe` / `info` | `#ff9184` / `#f8bd5c` / `#63d6a8` / `#b3bdcb` | 7.9 / 9.6 / 8.6 on their tints, 9.4 on card |
+
+On dark, fills are light and the text on them is dark (`on-fill`), so verdict badges and buttons keep
+their contrast. The logo tile stays `brand-deep` with a white mark in both themes.
+
+## The scanner lens
+
+`components/KombLens.tsx`: the Barcode K inside a ticked bezel, like the window of a barcode reader. It is
+the one rendered object on the screen and replaces a generic AI orb. While a pack is being read, a scan
+line sweeps across the bars; with reduced motion turned on, nothing moves.
+
+## Motion
+
+One curve (`--ease-komb`), used for the verdict's entrance (a 6px rise), the error notice and the lens scan
+line. Hovers change colour or border only. `prefers-reduced-motion` turns animation off everywhere.
