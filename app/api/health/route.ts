@@ -1,12 +1,26 @@
 import { NextResponse } from "next/server";
+import { db, hasDatabase } from "@/lib/db";
 import { getRadarBackendName } from "@/lib/radar-store";
 import { getCatalogSummary } from "@/lib/seed-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+async function databaseStatus(): Promise<"connected" | "unreachable" | "not_configured"> {
+  if (!hasDatabase()) return "not_configured";
+  try {
+    const pool = await db();
+    await pool.query("SELECT 1");
+    return "connected";
+  } catch (err) {
+    console.error("[health] database unreachable", err);
+    return "unreachable";
+  }
+}
+
 export async function GET() {
   const catalog = getCatalogSummary();
+  const database = await databaseStatus();
   return NextResponse.json({
     status: "ok",
     service: "komb-api",
@@ -16,6 +30,7 @@ export async function GET() {
       process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite",
     key_configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     radar_backend: getRadarBackendName(),
+    database,
     counts: catalog.counts,
     timestamp: new Date().toISOString(),
   });

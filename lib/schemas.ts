@@ -191,7 +191,7 @@ export interface MasProvider {
 }
 
 export interface RadarSummary {
-  backend: "upstash_redis" | "local_file" | "offline_unavailable";
+  backend: "postgres" | "upstash_redis" | "local_file" | "offline_unavailable";
   lga: string;
   batch_key: string | null;
   unique_sightings_48h: number;

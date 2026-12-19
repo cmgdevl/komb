@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { db, hasDatabase } from "@/lib/db";
 import type { RadarSummary } from "@/lib/schemas";
 import { normalizeRegNo, normalizeText } from "@/lib/verification-engine";
 
@@ -206,7 +207,88 @@ function parseRedisHgetall(raw: unknown): Record<string, SightingEntry> {
 }
 
 export function getRadarBackendName(): RadarSummary["backend"] {
+  if (hasDatabase()) return "postgres";
   return getUpstashConfig() ? "upstash_redis" : "local_file";
+}
+
+export function hashDeviceId(rawId: string): string {
+  return hashDevice(rawId);
+}
+
+function sortItems(items: ActiveRadarItem[]): ActiveRadarItem[] {
+  return items.sort(
+    (a, b) =>
+      Number(b.cluster_active) - Number(a.cluster_active) ||
+      b.unique_sightings_48h - a.unique_sightings_48h ||
+      b.last_seen_iso.localeCompare(a.last_seen_iso)
+  );
+}
+
+async function postgresCheckAndRecord(params: {
+  radarKey: string;
+  deviceHash: string;
+  lga: string;
+  ward?: string;
+  batch: string;
+  product: string;
+  hasAnomaly: boolean;
+  nowMs: number;
+}): Promise<{ bucket: Record<string, SightingEntry>; counted: boolean; duplicate: boolean }> {
+  const pool = await db();
+  const now = new Date(params.nowMs);
+  const windowStart = new Date(params.nowMs - WINDOW_MS);
+  let counted = false;
+  let duplicate = false;
+
+  if (params.hasAnomaly) {
+    // A device counts once per batch per 48h; an older sighting from the same device is refreshed.
+    const res = await pool.query(
+      `INSERT INTO radar_sightings (radar_key, device_hash, lga, ward, batch, product, seen_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (radar_key, device_hash) DO UPDATE
+         SET seen_at = EXCLUDED.seen_at, ward = EXCLUDED.ward, lga = EXCLUDED.lga,
+             batch = EXCLUDED.batch, product = EXCLUDED.product
+         WHERE radar_sightings.seen_at < $8
+       RETURNING device_hash`,
+      [
+        params.radarKey,
+        params.deviceHash,
+        params.lga,
+        params.ward ?? null,
+        params.batch,
+        params.product,
+        now,
+        windowStart,
+      ]
+    );
+    counted = (res.rowCount ?? 0) > 0;
+    duplicate = !counted;
+  }
+
+  const rows = await pool.query<{
+    device_hash: string;
+    lga: string;
+    ward: string | null;
+    batch: string;
+    product: string;
+    seen_at: Date;
+  }>(
+    `SELECT device_hash, lga, ward, batch, product, seen_at
+       FROM radar_sightings
+      WHERE radar_key = $1 AND seen_at >= $2 AND seen_at <= $3`,
+    [params.radarKey, windowStart, new Date(params.nowMs + 60_000)]
+  );
+  const bucket: Record<string, SightingEntry> = {};
+  for (const r of rows.rows) {
+    bucket[r.device_hash] = {
+      ts: r.seen_at.getTime(),
+      ward: r.ward ?? undefined,
+      lga: r.lga,
+      batch: r.batch,
+      product: r.product,
+    };
+  }
+  return { bucket, counted, duplicate };
 }
 
 /**
@@ -225,7 +307,7 @@ export async function checkAndRecordRadarSighting(params: {
 }): Promise<RadarSummary> {
   const batchClean = normalizeRegNo(params.batchNo);
   const upstash = getUpstashConfig();
-  const backend: RadarSummary["backend"] = upstash ? "upstash_redis" : "local_file";
+  const backend = getRadarBackendName();
 
   if (!batchClean) {
     return {
@@ -246,6 +328,31 @@ export async function checkAndRecordRadarSighting(params: {
   const productDisplay = params.productName?.trim() || productKey.replace(/_/g, " ");
   const redisKey = buildRadarKey(params.lga, batchClean, productKey);
   const deviceHash = hashDevice(params.deviceId);
+
+  if (hasDatabase()) {
+    try {
+      const { bucket, counted, duplicate } = await postgresCheckAndRecord({
+        radarKey: redisKey,
+        deviceHash,
+        lga: params.lga,
+        ward: params.ward?.trim() || undefined,
+        batch: batchClean,
+        product: productDisplay,
+        hasAnomaly: params.hasAnomaly,
+        nowMs,
+      });
+      return summarizeBucket({
+        backend: "postgres",
+        lga: params.lga,
+        batchKey: `${batchClean} (${productKey.replace(/_/g, " ")})`,
+        bucket,
+        countedThisDevice: counted,
+        duplicateSuppressed: duplicate,
+      });
+    } catch (err) {
+      console.error("[radar] postgres unavailable, using fallback", err);
+    }
+  }
 
   if (upstash) {
     try {
@@ -337,6 +444,49 @@ export async function listActiveRadarItems(nowMs = Date.now()): Promise<{
   items: ActiveRadarItem[];
 }> {
   const upstash = getUpstashConfig();
+
+  if (hasDatabase()) {
+    try {
+      const pool = await db();
+      const res = await pool.query<{
+        radar_key: string;
+        lga: string;
+        batch: string;
+        product: string;
+        sightings: number;
+        wards: string[];
+        last_seen: Date;
+      }>(
+        `SELECT radar_key,
+                (array_agg(lga ORDER BY seen_at DESC))[1]     AS lga,
+                (array_agg(batch ORDER BY seen_at DESC))[1]   AS batch,
+                (array_agg(product ORDER BY seen_at DESC))[1] AS product,
+                count(*)::int                                  AS sightings,
+                coalesce(array_agg(DISTINCT ward) FILTER (WHERE ward IS NOT NULL AND ward <> ''), '{}') AS wards,
+                max(seen_at)                                   AS last_seen
+           FROM radar_sightings
+          WHERE seen_at >= $1 AND seen_at <= $2
+          GROUP BY radar_key
+          ORDER BY count(*) DESC, max(seen_at) DESC
+          LIMIT 50`,
+        [new Date(nowMs - WINDOW_MS), new Date(nowMs + 60_000)]
+      );
+      const items: ActiveRadarItem[] = res.rows.map((r) => ({
+        key: r.radar_key,
+        lga: r.lga,
+        batch: r.batch,
+        product: r.product,
+        unique_sightings_48h: r.sightings,
+        threshold: CLUSTER_THRESHOLD,
+        cluster_active: r.sightings >= CLUSTER_THRESHOLD,
+        wards: r.wards,
+        last_seen_iso: r.last_seen.toISOString(),
+      }));
+      return { backend: "postgres", items: sortItems(items) };
+    } catch (err) {
+      console.error("[radar] postgres feed unavailable, using fallback", err);
+    }
+  }
 
   if (upstash) {
     try {

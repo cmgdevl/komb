@@ -1,0 +1,105 @@
+// Runs the radar and the lookup log against a real Postgres (DATABASE_URL), then deletes its rows.
+// Skips when DATABASE_URL is not set, so `npm test` and CI do not need a database.
+import { randomBytes } from "node:crypto";
+import { closeDatabase, db, hasDatabase } from "../lib/db";
+import { lookupInsights, recordLookup } from "../lib/lookups";
+import { checkAndRecordRadarSighting, listActiveRadarItems } from "../lib/radar-store";
+import type { ScanResponse } from "../lib/schemas";
+
+let failures = 0;
+function check(ok: boolean, label: string) {
+  console.log(`${ok ? "PASS" : "FAIL"} ${label}`);
+  if (!ok) failures++;
+}
+
+async function main() {
+  if (!hasDatabase()) {
+    console.log("test:db skipped: DATABASE_URL is not set");
+    return;
+  }
+  const tag = randomBytes(3).toString("hex");
+  const lga = `Komb Test ${tag}`;
+  const batch = `TST${tag.toUpperCase()}`;
+  const base = { lga, productName: "Testamol 500", batchNo: batch, hasAnomaly: true };
+
+  try {
+    const first = await checkAndRecordRadarSighting({ ...base, ward: "Ward A", deviceId: `phone-1-${tag}` });
+    check(first.backend === "postgres", `backend is postgres (got ${first.backend})`);
+    check(first.unique_sightings_48h === 1 && first.counted_this_device, "first phone counts 1/3");
+
+    const repeat = await checkAndRecordRadarSighting({ ...base, deviceId: `phone-1-${tag}` });
+    check(repeat.unique_sightings_48h === 1 && repeat.duplicate_suppressed, "same phone again stays 1/3");
+
+    const clean = await checkAndRecordRadarSighting({ ...base, hasAnomaly: false, deviceId: `phone-9-${tag}` });
+    check(clean.unique_sightings_48h === 1 && !clean.counted_this_device, "a clean read does not vote");
+
+    await checkAndRecordRadarSighting({ ...base, ward: "Ward B", deviceId: `phone-2-${tag}` });
+    const third = await checkAndRecordRadarSighting({ ...base, deviceId: `phone-3-${tag}` });
+    check(third.unique_sightings_48h === 3 && third.cluster_active, "three phones raise a cluster");
+
+    const old = Date.now() - 49 * 60 * 60 * 1000;
+    const stale = await checkAndRecordRadarSighting({
+      ...base,
+      lga: `${lga} old`,
+      deviceId: `phone-1-${tag}`,
+      nowMs: old,
+    });
+    check(stale.counted_this_device, "a sighting recorded 49h ago");
+    const fresh = await checkAndRecordRadarSighting({ ...base, lga: `${lga} old`, deviceId: `phone-1-${tag}` });
+    check(fresh.counted_this_device && fresh.unique_sightings_48h === 1, "after 48h the same phone counts again");
+
+    const feed = await listActiveRadarItems();
+    const item = feed.items.find((i) => i.batch === batch && i.lga === lga);
+    check(feed.backend === "postgres" && Boolean(item), "feed lists the batch");
+    check(Boolean(item?.cluster_active) && item?.unique_sightings_48h === 3, "feed shows 3/3 and cluster");
+    check(JSON.stringify(item?.wards.sort()) === JSON.stringify(["Ward A", "Ward B"]), "feed keeps wards");
+
+    const response = {
+      scan_id: `TEST-${tag}`,
+      mode_used: "manual",
+      vision_cache_hit: false,
+      extracted: {
+        product_name: "Testamol 500",
+        nafdac_reg_no: "04-0000",
+        batch_no: batch,
+        stated_manufacturer: "Test Pharma",
+      },
+      verification: {
+        verdict: "CAUTION_CHECK_FURTHER",
+        findings: [
+          { severity: "WARNING", code: "TEST_WARNING" },
+          { severity: "INFO", code: "TEST_INFO" },
+        ],
+        radar: { counted_this_device: false },
+      },
+    } as unknown as ScanResponse;
+    const before = (await lookupInsights(7))?.total_checks ?? 0;
+    const stored = await recordLookup(response, { lga, ward: " ", deviceHash: `hash-${tag}` });
+    check(stored, "lookup recorded");
+    const pool = await db();
+    const row = await pool.query("SELECT * FROM scan_lookups WHERE scan_id = $1", [`TEST-${tag}`]);
+    check(row.rowCount === 1, "lookup row exists");
+    check(row.rows[0]?.ward === null, "blank ward stored as null");
+    check(JSON.stringify(row.rows[0]?.reasons) === JSON.stringify(["TEST_WARNING"]), "reasons skip INFO notes");
+    const after = await lookupInsights(7);
+    check((after?.total_checks ?? 0) === before + 1, "insights count the new lookup");
+    check(Boolean(after?.by_lga.find((l) => l.lga === lga && l.flagged === 1)), "insights group by LGA with flags");
+  } finally {
+    const pool = await db();
+    await pool.query("DELETE FROM radar_sightings WHERE lga LIKE $1", [`${lga}%`]);
+    await pool.query("DELETE FROM scan_lookups WHERE scan_id = $1", [`TEST-${tag}`]);
+    await closeDatabase();
+  }
+
+  if (failures > 0) {
+    console.error(`test:db: ${failures} failed`);
+    process.exit(1);
+  }
+  console.log("test:db: all passed");
+}
+
+main().catch(async (err) => {
+  console.error(err);
+  await closeDatabase().catch(() => undefined);
+  process.exit(1);
+});
