@@ -2,7 +2,8 @@
   "name": "komb",
   "version": "0.1.0",
   "private": true,
-  "description": "Komb: Autonomous Fake Drug Scanner & Outbreak Radar (Kwara AI Summit 2.0 Prototype)",
+  "description": "Komb: check a medicine pack before you take it (Kwara AI Summit 2.0 prototype)",
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
