@@ -1,0 +1,18 @@
+<section id="agents">
+<p class="eyebrow">Building with AI agents</p>
+<h2 class="title">Built with AI agents, checked by a person</h2>
+<div class="agents">
+<div class="agent"><h3>Gemini CLI</h3><p>Built the first prototype.</p></div>
+<div class="agent"><h3>Claude Code</h3><p>Audited it against the live NAFDAC sources, fixed and tested what it found, moved the demo to sample data and built the redesign.</p></div>
+<div class="agent"><h3>Gemini 3.1 Flash Lite</h3><p>Works inside Komb: reads pack photos, and the ingestion agent uses it to turn alert notices into records, checking every number against the registry first.</p></div>
+</div>
+<div class="catches">
+<div class="crow head"><div>What the agent got wrong</div><div>How it is checked now</div></div>
+<div class="crow"><div><p>A genuine iron supplement was stopped because a fake had stolen its number.</p></div><div><p>Stolen numbers are split from fabricated ones; the real owner passes, and a test pins it.</p></div></div>
+<div class="crow"><div><p>A blurry photo of a fake once came back green.</p></div><div><p>An unsure read is never cleared: any unsure field gives Pause.</p></div></div>
+<div class="crow"><div><p>A tilted photo of a genuine pack was stopped on 2 of 3 reads.</p></div><div><p>Matcher fixed and the exact read pinned as engine test 21; the same photo then passed 5 of 5.</p></div></div>
+</div>
+<div class="decided"><h3>Decided by a person:</h3><p>inform, never certify. No percentage scores. Sample data only. Every fix gets a test.</p></div>
+<div class="foot"><p>Every agent mistake is logged in AGENT_LOG.md in the repo</p><p>3 / 5</p></div>
+<aside>We built Komb with coding agents, and we logged every time they were wrong. The full record is in AGENT_LOG.md in the repo. Three examples. The first version blocked a genuine iron supplement because a counterfeit had copied its number; we split stolen numbers from fabricated ones and added a test. A live run showed a blurry fake coming back green; now any field the model is unsure of means Pause. And when we photographed our own genuine sample pack at an angle, the model read the factory address into the maker field and Komb said Stop twice out of three; we fixed the matcher and the exact read is now engine test 21. After the fix the same photo came back green five times out of five.</aside>
+</section>

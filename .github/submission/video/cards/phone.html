@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="card.css"><style>
+body{flex-direction:row;align-items:center;justify-content:flex-start;gap:110px;padding:0 0 0 240px}
+.ph{height:960px;width:564px;border-radius:44px;border:10px solid #15181c;overflow:hidden;background:#fff;flex:none}
+.ph img{width:100%;display:block}
+.cap{max-width:900px}
+.cap .k{font-size:28px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#2f3a8f;margin-bottom:22px}
+.cap h2{font-size:64px;line-height:1.1;font-weight:700;margin-bottom:26px}
+.cap p{font-size:34px;line-height:1.45;color:#4b525b}
+.cap .note{margin-top:34px;font-size:26px;color:#4b525b;border-left:5px solid #c9c4b7;padding-left:20px}
+</style></head><body><div class="ph"><img id="i"></div><div class="cap"><p class="k" id="k"></p><h2 id="h"></h2><p id="d"></p><p class="note" id="n"></p></div>
+<script>const q=new URLSearchParams(location.search);document.getElementById('i').src=q.get('img');for(const id of ['k','h','d','n']){const e=document.getElementById(id);e.textContent=q.get(id)||'';if(!q.get(id))e.remove();}</script></body></html>

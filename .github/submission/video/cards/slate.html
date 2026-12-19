@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="card.css"><style>
+.slate{border:4px dashed #c9c4b7;border-radius:28px;padding:64px 72px}
+.slate .k{font-size:28px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#b54708;margin-bottom:20px}
+.slate h2{font-size:64px;line-height:1.1;font-weight:700;margin-bottom:28px}
+.slate p{font-size:34px;line-height:1.45;color:#4b525b;max-width:1500px}
+</style></head><body><div class="slate"><p class="k" id="k"></p><h2 id="h"></h2><p id="d"></p></div>
+<script>const q=new URLSearchParams(location.search);for(const id of ['k','h','d'])document.getElementById(id).textContent=q.get(id);</script></body></html>
