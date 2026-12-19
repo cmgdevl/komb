@@ -14,6 +14,12 @@ import { entityMatches, getCoreEntityTokens, getProductTokens, normalizeText } f
 //   npm run check:sample-data
 
 const UA = "komb-sample-check/1.0";
+// Only the fictional records are checked here; the real NAFDAC records sit beside them.
+const SAMPLE = {
+  greenbook_registry: seed.greenbook_registry.filter((r) => r.source === "sample"),
+  nafdac_alerts: seed.nafdac_alerts.filter((a) => a.source === "sample"),
+  blacklisted_manufacturers: seed.blacklisted_manufacturers.filter((b) => b.source === "sample"),
+};
 const PAGE = 1000;
 const MAX_ROWS = 5000;
 const results: Array<{ item: string; ok: boolean; note: string }> = [];
@@ -72,18 +78,18 @@ async function search(item: string, query: string, judge: (rows: GreenbookRow[])
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
 
 const sampleNrns = unique([
-  ...seed.greenbook_registry.map((e) => e.nafdac_reg_no),
-  ...seed.nafdac_alerts.flatMap((a) => [...a.fabricated_reg_numbers, ...a.cloned_reg_numbers]),
+  ...SAMPLE.greenbook_registry.map((e) => e.nafdac_reg_no),
+  ...SAMPLE.nafdac_alerts.flatMap((a) => [...a.fabricated_reg_numbers, ...a.cloned_reg_numbers]),
 ]);
 
 const ingredientWords = new Set([
-  ...seed.greenbook_registry.flatMap((e) => getProductTokens(e.active_ingredient)),
-  ...seed.nafdac_alerts.flatMap((a) => getProductTokens(a.active_ingredient)),
+  ...SAMPLE.greenbook_registry.flatMap((e) => getProductTokens(e.active_ingredient)),
+  ...SAMPLE.nafdac_alerts.flatMap((a) => getProductTokens(a.active_ingredient)),
 ]);
 const sampleBrandWords = unique(
   [
-    ...seed.greenbook_registry.map((e) => e.product_name),
-    ...seed.nafdac_alerts.flatMap((a) => [a.product_name, a.genuine_target ?? "", ...a.mimicked_brands]),
+    ...SAMPLE.greenbook_registry.map((e) => e.product_name),
+    ...SAMPLE.nafdac_alerts.flatMap((a) => [a.product_name, a.genuine_target ?? "", ...a.mimicked_brands]),
     ...seed.demo_fixtures.map((f) => f.pack.product_name ?? ""),
   ]
     .flatMap((name) => getProductTokens(name))
@@ -91,9 +97,9 @@ const sampleBrandWords = unique(
 );
 
 const sampleCompanies = unique([
-  ...seed.greenbook_registry.flatMap((e) => [e.manufacturer, ...e.aliases]),
-  ...seed.nafdac_alerts.flatMap((a) => a.stated_manufacturer.split("/").map((s) => s.trim())),
-  ...seed.blacklisted_manufacturers.flatMap((b) => [b.manufacturer_name, b.local_marketer]),
+  ...SAMPLE.greenbook_registry.flatMap((e) => [e.manufacturer, ...e.aliases]),
+  ...SAMPLE.nafdac_alerts.flatMap((a) => a.stated_manufacturer.split("/").map((s) => s.trim())),
+  ...SAMPLE.blacklisted_manufacturers.flatMap((b) => [b.manufacturer_name, b.local_marketer]),
 ]);
 
 async function checkNrns() {
@@ -139,9 +145,9 @@ async function checkCompanies() {
 }
 
 async function checkPatternLinks() {
-  for (const alert of seed.nafdac_alerts) {
+  for (const alert of SAMPLE.nafdac_alerts) {
     const item = `${alert.alert_id} pattern link`;
-    const number = alert.pattern_of.match(/\d{3}\/\d{4}/)?.[0];
+    const number = (alert.pattern_of ?? "").match(/\d{3}\/\d{4}/)?.[0];
     try {
       if (!number) throw new Error(`no alert number in "${alert.pattern_of}"`);
       const res = await fetch(alert.source_url, { headers: { "User-Agent": UA } });

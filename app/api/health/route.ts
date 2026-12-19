@@ -30,6 +30,7 @@ export async function GET() {
       process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite",
     key_configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     radar_backend: getRadarBackendName(),
+    greenbook_live: process.env.GREENBOOK_LIVE?.trim().toLowerCase() !== "off",
     database,
     counts: catalog.counts,
     timestamp: new Date().toISOString(),

@@ -64,6 +64,7 @@ import type {
   LayerStatus,
   ScanResponse,
   VerdictLevel,
+  VerificationFinding,
 } from "@/lib/schemas";
 import { getFixtureById, type OfficialSamplePhoto } from "@/lib/seed-store";
 import { verifyDrugPack } from "@/lib/verification-engine";
@@ -363,6 +364,15 @@ function PastAnswer({ result }: { result: ScanResponse }) {
   );
 }
 
+// Says what a source link opens: the real alert a sample copies, or NAFDAC's own page.
+function sourceLinkText(f: VerificationFinding): string {
+  if (f.layer === "GREENBOOK_3WAY") return "NAFDAC Greenbook";
+  if (f.source_kind === "sample") {
+    return f.layer === "ALERT_DB" ? "Real NAFDAC alert this sample copies" : "Real NAFDAC notice this sample copies";
+  }
+  return f.layer === "ALERT_DB" ? "NAFDAC alert notice" : "NAFDAC notice";
+}
+
 export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const frontInputRef = useRef<HTMLInputElement | null>(null);
   const backInputRef = useRef<HTMLInputElement | null>(null);
@@ -439,9 +449,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     setEditMaker(scanRes.extracted.stated_manufacturer || "");
   }
 
-  function runOfflineLocal(extracted: ScanResponse["extracted"]): ScanResponse {
+  function runOfflineLocal(extracted: ScanResponse["extracted"], samplePack = false): ScanResponse {
     const start = performance.now();
     const verification = verifyDrugPack(extracted, {
+      sample_pack: samplePack,
       lga,
       ward: ward.trim() || undefined,
       radar_summary: {
@@ -734,7 +745,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       "fixture",
       { mode: "fixture", fixture_id: fixtureId },
       { id: nextAskId(), kind: "fixture", text: `Run the test case: ${label}` },
-      fixture ? () => runOfflineLocal(fixture.pack) : undefined
+      fixture ? () => runOfflineLocal(fixture.pack, true) : undefined
     );
   }
 
@@ -1242,7 +1253,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   </ul>
                 </div>
                 <p className="font-mono-tabular text-[10.5px] leading-snug text-ink-3">
-                  {catalog.sample_data ? "Sample dataset: " : ""}
+                  {catalog.sample_data ? "Real and sample records: " : ""}
                   {catalog.counts.nafdac_alerts} alerts · {catalog.counts.blacklisted_manufacturers} blacklisted ·{" "}
                   {catalog.counts.greenbook_records} registry · {catalog.counts.mas_vendors} MAS
                 </p>
@@ -1262,7 +1273,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 >
                   <Info className="h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
                   <p className="truncate">
-                    <span className="font-semibold text-ink">Sample data.</span> All packs are fictional, patterned on 2026 NAFDAC alerts. Contacts &amp; MAS codes are real.
+                    <span className="font-semibold text-ink">Sample data.</span> The demo packs are fictional, patterned on 2026 NAFDAC alerts. Real packs are checked against real NAFDAC alerts and the live Greenbook.
                   </p>
                 </div>
               )}
@@ -1536,7 +1547,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                                       rel="noreferrer"
                                       className="rounded-md border border-line bg-raised px-1.5 py-0.5 text-left text-[10.5px] font-medium text-brand hover:border-brand"
                                     >
-                                      {catalog.sample_data ? "Real NAFDAC alert this sample copies" : "Official NAFDAC source"}
+                                      {sourceLinkText(f)}
                                     </a>
                                   )}
                                 </div>
