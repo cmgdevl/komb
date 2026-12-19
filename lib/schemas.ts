@@ -163,6 +163,8 @@ export type LayerName =
 
 export type LayerStatus = "PASS" | "WARN" | "FAIL" | "INFO";
 
+export type FindingSourceKind = "sample" | "nafdac" | "greenbook_live";
+
 export interface VerificationFinding {
   layer: LayerName;
   severity: "CRITICAL" | "WARNING" | "INFO";
@@ -170,6 +172,8 @@ export interface VerificationFinding {
   title: string;
   detail: string;
   source_url?: string;
+  // Which kind of record the finding rests on, so wording and links stay honest.
+  source_kind?: FindingSourceKind;
 }
 
 export interface GreenbookComparison {

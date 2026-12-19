@@ -427,14 +427,18 @@ async function runTests() {
   // the fictional dataset names its source as a sample, each sample alert links
   // to the real alert it copies, and the report packet is marked as a test.
   assert.equal(seedData.sample_data, true);
-  for (const a of seedData.nafdac_alerts) {
-    assert.match(a.pattern_of, /^NAFDAC Public Alert \d{3}\/2026$/, a.alert_id);
+  for (const a of seedData.nafdac_alerts.filter((x) => x.source === "sample")) {
+    assert.match(a.pattern_of ?? "", /^NAFDAC Public Alert \d{3}\/2026$/, a.alert_id);
     assert.ok(a.source_url.startsWith("https://nafdac.gov.ng/"), a.alert_id);
   }
-  for (const b of seedData.blacklisted_manufacturers) assert.equal(b.source_url, "", b.manufacturer_name);
+  for (const b of seedData.blacklisted_manufacturers.filter((x) => x.source === "sample")) {
+    assert.equal(b.source_url, "", b.manufacturer_name);
+  }
   const NAFDAC_CLAIM = /NAFDAC (issued|has|public alert|alert|greenbook|blacklist)|blacklisted by NAFDAC|NAFDAC's/i;
   const sampleRuns = [
-    ...seedData.demo_fixtures.map((f) => verifyDrugPack(getFixtureById(f.id)!.pack, { lga: f.default_lga, reference_date: "2026-12" })),
+    ...seedData.demo_fixtures.map((f) =>
+      verifyDrugPack(getFixtureById(f.id)!.pack, { lga: f.default_lga, reference_date: "2026-12", sample_pack: true })
+    ),
     verifyDrugPack({ ...lonart, stated_manufacturer: "Crestwood Saunders Ltd" }, { lga: "Ilorin South", reference_date: "2026-12" }),
     verifyDrugPack({ ...lonart, product_name: "Amoxiclan 625mg", nafdac_reg_no: "C7-5630", batch_no: "OK3N", stated_manufacturer: "Ourika Laboratories Ltd" }, { lga: "Ilorin South", reference_date: "2026-12" }),
   ];
@@ -505,6 +509,83 @@ async function runTests() {
   assert.equal(generic.verdict, "NO_ALERT_VERIFY_MAS", generic.findings.map((f) => f.code).join());
   const ownMaker = sameMolecule({ stated_manufacturer: "Kovira Pharmaceuticals Ltd" });
   assert.notEqual(ownMaker.verdict, "STOP_DO_NOT_TAKE", "registered maker on a renamed pack is not stopped");
+  passed++;
+
+  // 23. Real NAFDAC records sit beside the sample ones and are named as NAFDAC's.
+  const real = (over: Partial<typeof lonart>, ctx: Partial<Parameters<typeof verifyDrugPack>[1]> = {}) =>
+    verifyDrugPack(
+      { ...lonart, low_confidence_fields: [], exp_date: "2028-09", ...over },
+      { lga: "Ilorin South", reference_date: "2026-12", ...ctx }
+    );
+  // Alert 042/2026: fabricated number 02-3457 on BPPL artemether/lumefantrine.
+  const bppl = real({
+    product_name: "BPPL Artemether/Lumefantrine 80mg/480mg",
+    active_ingredient: "Artemether/Lumefantrine",
+    nafdac_reg_no: "02-3457",
+    batch_no: "BP5203",
+    stated_manufacturer: "Bandaram Pharma Packteh Ltd",
+  });
+  assert.equal(bppl.verdict, "STOP_DO_NOT_TAKE");
+  const bpplAlert = bppl.findings.find((f) => f.code === "NAFDAC_ALERT_042/2026");
+  assert.ok(bpplAlert && bpplAlert.title === "Matched NAFDAC alert 042/2026" && bpplAlert.source_kind === "nafdac", bpplAlert?.title);
+  const packet = bppl.next_actions.nafdac_report_packet;
+  assert.ok(packet && !packet.subject.includes("SAMPLE DATA TEST"), "a real alert gives a real report");
+  // Alert 023/2026: Projeanil printing genuine Feroglobin's 04-6433 is stopped; genuine Feroglobin is not.
+  const projeanil = real({
+    product_name: "Projeanil",
+    active_ingredient: "Proguanil",
+    nafdac_reg_no: "04-6433",
+    batch_no: "BN600",
+    stated_manufacturer: "Apple King Industry PVC",
+  });
+  assert.equal(projeanil.verdict, "STOP_DO_NOT_TAKE");
+  const feroglobin = real({
+    product_name: "Feroglobin B12 Capsules",
+    active_ingredient: "Iron / Vitamin B12 / Folic Acid",
+    nafdac_reg_no: "04-6433",
+    batch_no: "VB1234",
+    stated_manufacturer: "Vitabiotics Nigeria Ltd",
+  });
+  assert.equal(feroglobin.verdict, "NO_ALERT_VERIFY_MAS", feroglobin.findings.map((f) => f.code).join());
+  assert.ok(feroglobin.headline.includes("NAFDAC Greenbook"), feroglobin.headline);
+  // Alert 024/2026 is batch-specific: only Augmentin batch AC3N is stopped.
+  const augmentin = (batch: string) =>
+    real({ product_name: "Augmentin 625mg Tablets", active_ingredient: "Amoxicillin/Clavulanic Acid", nafdac_reg_no: "04-1928", batch_no: batch, stated_manufacturer: "GlaxoSmithKline Pharmaceuticals Nigeria Ltd" });
+  assert.equal(augmentin("AC3N").verdict, "STOP_DO_NOT_TAKE");
+  assert.notEqual(augmentin("GS7781").verdict, "STOP_DO_NOT_TAKE");
+  // A company on NAFDAC's warning list.
+  const mofus = real({ stated_manufacturer: "Mofus Nig. Ltd" });
+  const mofusHit = mofus.findings.find((f) => f.code === "BLACKLISTED_MANUFACTURER");
+  assert.ok(mofus.verdict === "STOP_DO_NOT_TAKE" && mofusHit?.source_kind === "nafdac" && mofusHit.title.includes("NAFDAC warning list"));
+  passed++;
+
+  // 24. A number Komb does not hold, looked up live in the NAFDAC Greenbook.
+  const liveEmzor = {
+    nafdac_reg_no: "04-0412",
+    product_name: "Emzor Paracetamol Tablet",
+    active_ingredient: "Paracetamol",
+    strength: "500 mg",
+    manufacturer: "Emzor Pharmaceutical Industries Limited",
+    aliases: [],
+    status: "Active",
+    source: "greenbook_live" as const,
+  };
+  const emzorPack = { product_name: "Emzor Paracetamol", active_ingredient: "Paracetamol", nafdac_reg_no: "04-0412", batch_no: "EZ1001", stated_manufacturer: "Emzor Pharmaceutical Industries Ltd" };
+  const liveMatch = real(emzorPack, { live_registry_record: liveEmzor });
+  assert.equal(liveMatch.verdict, "NO_ALERT_VERIFY_MAS", liveMatch.findings.map((f) => f.code).join());
+  assert.ok(liveMatch.headline.includes("live NAFDAC Greenbook"), liveMatch.headline);
+  const liveClone = real({ ...emzorPack, product_name: "Zedmol 500", stated_manufacturer: "Fake Labs Ltd" }, { live_registry_record: liveEmzor });
+  assert.equal(liveClone.verdict, "CAUTION_CHECK_FURTHER", "a live mismatch pauses, it does not stop");
+  assert.ok(liveClone.findings.some((f) => f.code === "LIVE_GREENBOOK_PRODUCT_MISMATCH"));
+  const lapsed = real(emzorPack, { live_registry_record: { ...liveEmzor, status: "Expired" } });
+  assert.ok(lapsed.verdict === "CAUTION_CHECK_FURTHER" && lapsed.findings.some((f) => f.code === "REGISTRATION_NOT_ACTIVE"));
+  const renewing = real(emzorPack, { live_registry_record: { ...liveEmzor, status: "ONGOING_RENEWAL" } });
+  assert.equal(renewing.verdict, "NO_ALERT_VERIFY_MAS", "renewal in progress is not flagged");
+  const notFound = real(emzorPack, { live_lookup: "not_found" });
+  assert.equal(notFound.verdict, "NO_ALERT_VERIFY_MAS", "a Greenbook miss is never a warning on its own");
+  assert.ok(notFound.findings.some((f) => f.code === "REG_NO_NOT_IN_LOCAL_GREENBOOK" && f.detail.includes("does not list every")));
+  const wrongNumber = real(emzorPack, { live_registry_record: { ...liveEmzor, nafdac_reg_no: "04-9999" } });
+  assert.ok(!wrongNumber.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"), "a live record for another number is ignored");
   passed++;
 
   console.log(`engine: ${passed} passed`);
