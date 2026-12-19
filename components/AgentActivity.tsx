@@ -8,18 +8,15 @@ import { Bot } from "lucide-react";
 // page load through a small external store (no effects).
 
 interface AgentStatus {
+  available: boolean;
+  checks?: { total_checks: number; real_checks: number; top_lga: { lga: string; checks: number } | null };
   pending: number;
   approved: number;
   not_medicine: number;
   last_run: { ran_at: string; listed: number; new_found: number } | null;
   items: Array<{ alert_id: string; status: string; record: { product_name: string } }>;
 }
-interface Insights {
-  total_checks: number;
-  real_checks: number;
-  by_lga: Array<{ lga: string; checks: number; flagged: number }>;
-}
-type Snapshot = { agent: AgentStatus | null; insights: Insights | null } | null;
+type Snapshot = { agent: AgentStatus | null } | null;
 
 let snapshot: Snapshot = null;
 let started = false;
@@ -34,8 +31,8 @@ function subscribe(onChange: () => void) {
   listeners.add(onChange);
   if (!started) {
     started = true;
-    Promise.all([getJson<AgentStatus>("/api/agent/alerts"), getJson<Insights>("/api/insights")]).then(([agent, insights]) => {
-      snapshot = { agent, insights };
+    getJson<AgentStatus>("/api/agent/alerts").then((agent) => {
+      snapshot = { agent: agent?.available ? agent : null };
       for (const l of listeners) l();
     });
   }
@@ -54,11 +51,11 @@ function ago(iso: string): string {
 export function AgentActivity() {
   const data = useSyncExternalStore(subscribe, () => snapshot, () => null);
   const agent = data?.agent ?? null;
-  const insights = data?.insights ?? null;
-  if (data && !agent && !insights) return null;
+  const insights = agent?.checks ?? null;
+  if (data && !agent) return null;
 
   const pendingItems = agent?.items.filter((i) => i.status === "pending").slice(0, 3) ?? [];
-  const topLga = insights?.by_lga[0];
+  const topLga = insights?.top_lga;
 
   return (
     <section id="agents" aria-labelledby="agents-heading" className="border-b border-line p-4" data-testid="agent-activity">
