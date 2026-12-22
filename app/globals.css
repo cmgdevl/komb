@@ -46,13 +46,38 @@
 
   --ease-komb: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-rise: komb-rise 320ms var(--ease-komb) both;
+  --animate-page: komb-page 280ms var(--ease-komb) both;
+  --animate-tab: komb-tab 220ms var(--ease-komb) both;
   --animate-scan: komb-scan 1600ms var(--ease-komb) infinite;
   --animate-dot: komb-dot 1200ms ease-in-out infinite;
+  --animate-shimmer: komb-shimmer 1500ms linear infinite;
 
   @keyframes komb-rise {
     from {
       opacity: 0;
-      transform: translateY(6px);
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes komb-page {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes komb-tab {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
     }
     to {
       opacity: 1;
@@ -76,6 +101,15 @@
     }
     100% {
       transform: translateY(110%);
+    }
+  }
+
+  @keyframes komb-shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
     }
   }
 }
@@ -169,11 +203,51 @@ body {
   background: linear-gradient(to top, var(--color-canvas) 82%, color-mix(in srgb, var(--color-canvas) 0%, transparent));
 }
 
+.komb-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-raised) 25%,
+    color-mix(in srgb, var(--color-line-strong) 55%, var(--color-raised)) 50%,
+    var(--color-raised) 75%
+  );
+  background-size: 200% 100%;
+  animation: komb-shimmer 1500ms linear infinite;
+}
+
+.komb-stagger-1 {
+  animation-delay: 45ms;
+}
+
+.komb-stagger-2 {
+  animation-delay: 95ms;
+}
+
+.komb-stagger-3 {
+  animation-delay: 145ms;
+}
+
+.komb-stagger-4 {
+  animation-delay: 195ms;
+}
+
 @media (max-width: 639px) {
   input,
   select,
   textarea {
     font-size: 16px;
+  }
+}
+
+@media print {
+  header,
+  aside,
+  nav,
+  .komb-no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #14161b !important;
   }
 }
 

@@ -60,6 +60,17 @@ CREATE TABLE IF NOT EXISTS safety_reports (
   reviewed_at         timestamptz
 );
 CREATE INDEX IF NOT EXISTS safety_reports_created_at ON safety_reports (created_at);
+
+CREATE TABLE IF NOT EXISTS lga_subscriptions (
+  id          bigserial   PRIMARY KEY,
+  lga         text        NOT NULL,
+  channel     text        NOT NULL,
+  destination text        NOT NULL,
+  active      boolean     NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (lga, channel, destination)
+);
+CREATE INDEX IF NOT EXISTS lga_subscriptions_lga ON lga_subscriptions (lga) WHERE active = true;
 `;
 
 let pool: Pool | null = null;

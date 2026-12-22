@@ -2,7 +2,7 @@
 // Skips when DATABASE_URL is not set, so `npm test` and CI do not need a database.
 import { randomBytes } from "node:crypto";
 import { closeDatabase, db, hasDatabase } from "../lib/db";
-import { lookupInsights, recordLookup } from "../lib/lookups";
+import { getLookupByScanId, lookupInsights, recordLookup } from "../lib/lookups";
 import { checkAndRecordRadarSighting, listActiveRadarItems } from "../lib/radar-store";
 import {
   countSafetyReports,
@@ -10,6 +10,11 @@ import {
   submitSafetyReport,
   updateSafetyReportStatus,
 } from "../lib/reports";
+import {
+  countActiveSubscriptions,
+  deactivateLgaSubscription,
+  upsertLgaSubscription,
+} from "../lib/subscriptions";
 import type { ScanResponse } from "../lib/schemas";
 
 let failures = 0;
@@ -118,6 +123,25 @@ async function main() {
     const afterForward = await countSafetyReports();
     check(afterForward.open === beforeReports.open, "forwarded report leaves open count");
 
+    const receipt = await getLookupByScanId(`TEST-${tag}`);
+    check(receipt === null, "invalid prefix scan_id rejected safely");
+    const validScanId = `KMB-${tag.toUpperCase()}`;
+    await recordLookup({ ...response, scan_id: validScanId } as unknown as ScanResponse, {
+      lga,
+      ward: "Tanke",
+      deviceHash: `hash-${tag}`,
+    });
+    const loadedReceipt = await getLookupByScanId(validScanId);
+    check(Boolean(loadedReceipt && loadedReceipt.scan_id === validScanId && loadedReceipt.lga === lga), "shareable lookup receipt loads by scan_id");
+
+    const subEmail = `komb-test-${tag}@example.ng`;
+    const beforeSubs = await countActiveSubscriptions();
+    const createdSub = await upsertLgaSubscription({ lga: "Ilorin South", channel: "email", destination: subEmail });
+    check(createdSub.persisted && createdSub.active, "LGA alert subscription saved");
+    check((await countActiveSubscriptions()) === beforeSubs + 1, "active subscription count incremented");
+    const removedSub = await deactivateLgaSubscription({ lga: "Ilorin South", channel: "email", destination: subEmail });
+    check(removedSub && (await countActiveSubscriptions()) === beforeSubs, "LGA alert subscription deactivated");
+
     await pool.query(
       `INSERT INTO greenbook_cache (reg_no, found, record, checked_at)
        VALUES ($1, true, $2, now())
@@ -129,8 +153,9 @@ async function main() {
   } finally {
     const pool = await db();
     await pool.query("DELETE FROM radar_sightings WHERE lga LIKE $1", [`${lga}%`]);
-    await pool.query("DELETE FROM scan_lookups WHERE scan_id = $1", [`TEST-${tag}`]);
+    await pool.query("DELETE FROM scan_lookups WHERE scan_id IN ($1, $2)", [`TEST-${tag}`, `KMB-${tag.toUpperCase()}`]);
     await pool.query("DELETE FROM safety_reports WHERE lga = $1", [lga]);
+    await pool.query("DELETE FROM lga_subscriptions WHERE destination = $1", [`komb-test-${tag}@example.ng`]);
     await pool.query("DELETE FROM greenbook_cache WHERE reg_no = $1", [`T9-${tag}`]);
     await closeDatabase();
   }

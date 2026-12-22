@@ -40,6 +40,45 @@ export async function recordLookup(
   }
 }
 
+export interface LookupReceipt {
+  scan_id: string;
+  created_at: string;
+  mode: string;
+  lga: string;
+  ward: string | null;
+  product: string | null;
+  reg_no: string | null;
+  batch: string | null;
+  manufacturer: string | null;
+  verdict: string;
+  reasons: string[];
+  radar_counted: boolean;
+}
+
+export async function getLookupByScanId(scanId: string): Promise<LookupReceipt | null> {
+  if (!hasDatabase()) return null;
+  const clean = scanId.trim().toUpperCase();
+  if (!/^(?:KMB|LOC)-[A-Z0-9]{4,16}$/.test(clean)) return null;
+  try {
+    const pool = await db();
+    const res = await pool.query<Omit<LookupReceipt, "created_at"> & { created_at: Date }>(
+      `SELECT scan_id, created_at, mode, lga, ward, product, reg_no, batch, manufacturer,
+              verdict, reasons, radar_counted
+         FROM scan_lookups
+        WHERE scan_id = $1
+        ORDER BY created_at DESC
+        LIMIT 1`,
+      [clean]
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    return { ...row, created_at: new Date(row.created_at).toISOString() };
+  } catch (err) {
+    console.error("[lookups] could not load receipt", clean, err);
+    return null;
+  }
+}
+
 export interface LookupInsights {
   window_days: number;
   total_checks: number;
