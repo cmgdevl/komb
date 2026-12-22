@@ -892,9 +892,9 @@ export function KombScanner({
   const radarStale = Boolean(radarFeed && (radarError || !isOnline));
   const radarAlert = Boolean(radarFeed && radarFeed.active_clusters > 0);
   const fieldClass =
-    "w-full rounded-xl border border-line-strong bg-card px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-3 outline-none transition-colors focus:border-brand sm:text-[13px]";
+    "komb-field w-full px-3.5 py-2.5 text-sm placeholder:text-ink-3 outline-none sm:text-[13px]";
   const editFieldClass = (field: string) =>
-    `${fieldClass} ${lowConf.has(field) ? "border-caution-line bg-caution-tint/40" : ""}`;
+    `${fieldClass} ${lowConf.has(field) ? "bg-caution-tint/60 ring-1 ring-caution-line" : ""}`;
 
   const layerCount = result?.verification.layers_checked.length ?? 0;
   const readStep = !result
@@ -929,54 +929,50 @@ export function KombScanner({
         <aside
           id="komb-panel"
           aria-label="Kwara LGA radar and recent checks"
-          className={`flex min-h-0 flex-col overflow-y-auto border-line bg-rail lg:static lg:flex lg:w-[320px] lg:shrink-0 lg:border-r xl:w-[344px] ${
-            panelOpen ? "absolute inset-0 z-20 flex" : "hidden"
+          className={`flex min-h-0 flex-col gap-4 overflow-y-auto bg-rail/60 p-4 shadow-[inset_-1px_0_0_var(--color-line)] lg:static lg:flex lg:w-[328px] lg:shrink-0 xl:w-[356px] ${
+            panelOpen ? "absolute inset-0 z-20 flex bg-rail" : "hidden"
           }`}
         >
-          <div className="border-b border-line p-3.5">
-            <button
-              type="button"
-              onClick={startNewCheck}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs font-medium text-ink shadow-float transition-colors hover:border-brand hover:text-brand"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-              New check
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={startNewCheck}
+            className="komb-surface komb-surface-interactive flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-semibold text-ink"
+          >
+            <Plus className="h-4 w-4 text-brand" strokeWidth={1.75} />
+            New verification
+          </button>
 
-          <section id="radar" aria-labelledby="radar-heading" className="border-b border-line p-4">
+          <section id="radar" aria-labelledby="radar-heading" className="komb-surface p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">
-                  <Radio className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-brand">
+                  <Radio className="h-4 w-4" strokeWidth={1.6} />
                 </span>
                 <div className="min-w-0">
-                  <h2 id="radar-heading" className="text-[13px] font-semibold text-ink">
+                  <h2 id="radar-heading" className="text-[13px] font-semibold tracking-[-0.01em] text-ink">
                     Kwara LGA radar
                   </h2>
-                  <p className="text-[11px] text-ink-3">
+                  <p className="font-mono-tabular text-[10.5px] text-ink-3">
                     48h sightings
                     {radarFeed && radarUpdatedAt ? ` · ${formatClock(radarUpdatedAt)}` : ""}
                   </p>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  disabled={radarLoading}
-                  onClick={() => void refreshRadarFeed()}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong bg-card px-2.5 text-[11px] font-medium text-ink transition-colors hover:border-brand disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3 w-3 ${radarLoading ? "animate-spin" : ""}`} strokeWidth={1.5} />
-                  Refresh
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={radarLoading}
+                onClick={() => void refreshRadarFeed()}
+                className="komb-inset inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-medium text-ink transition-colors hover:text-brand disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3 w-3 ${radarLoading ? "animate-spin" : ""}`} strokeWidth={1.6} />
+                Refresh
+              </button>
             </div>
 
             {radarStale && (
               <p
                 role="status"
-                className="mt-2.5 flex items-start gap-2 rounded-xl border border-line-strong bg-raised px-2.5 py-2 text-[11px] leading-snug text-ink-2"
+                className="komb-inset mt-3 flex items-start gap-2 px-3 py-2 text-[11px] leading-snug text-ink-2"
               >
                 <WifiOff className="mt-px h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
                 <span>
@@ -988,48 +984,50 @@ export function KombScanner({
 
             {!radarFeed ? (
               radarError ? (
-                <div role="status" className="mt-3 rounded-xl border border-line-strong bg-raised p-3 text-xs text-ink-2">
+                <div role="status" className="komb-inset mt-3 p-3.5 text-xs text-ink-2">
                   <p className="font-medium text-ink">Radar unavailable</p>
                   <p className="mt-0.5 text-[11px] leading-snug">Your own checks still work.</p>
                   <button
                     type="button"
                     onClick={() => void refreshRadarFeed()}
                     disabled={radarLoading || !isOnline}
-                    className="mt-2 inline-flex items-center gap-1 rounded-lg border border-line-strong bg-card px-2.5 py-1 text-[11px] font-medium text-ink hover:border-brand disabled:opacity-50"
+                    className="mt-2.5 inline-flex h-8 items-center gap-1 rounded-xl bg-card px-3 text-[11px] font-medium text-ink shadow-float hover:text-brand disabled:opacity-50"
                   >
                     <RefreshCw className={`h-3 w-3 ${radarLoading ? "animate-spin" : ""}`} strokeWidth={1.5} />
                     Try again
                   </button>
                 </div>
               ) : (
-                <div className="mt-3 rounded-xl bg-raised p-3 text-center text-[11px] text-ink-3" aria-busy="true">
+                <div className="komb-inset mt-3 p-3.5 text-center text-[11px] text-ink-3" aria-busy="true">
                   Loading sightings...
                 </div>
               )
             ) : (
               <>
-                <div className={`mt-3 grid grid-cols-2 gap-2 ${radarStale ? "opacity-70" : ""}`}>
-                  <div className="rounded-xl border border-line bg-card px-3 py-2.5">
-                    <p className="text-[10.5px] text-ink-3">Active alerts</p>
+                <div className={`komb-inset mt-3 grid grid-cols-2 divide-x divide-line ${radarStale ? "opacity-70" : ""}`}>
+                  <div className="px-3.5 py-3">
+                    <p className="text-[10.5px] font-medium text-ink-3">Active alerts</p>
                     <p
                       data-testid="radar-active-clusters"
-                      className={`font-mono-tabular mt-0.5 text-lg font-semibold ${radarAlert ? "text-stop" : "text-ink"}`}
+                      className={`font-mono-tabular mt-1 text-2xl font-semibold tracking-[-0.02em] ${radarAlert ? "text-stop" : "text-ink"}`}
                     >
                       {radarFeed.active_clusters}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-line bg-card px-3 py-2.5">
-                    <p className="text-[10.5px] text-ink-3">Watched (48h)</p>
-                    <p className="font-mono-tabular mt-0.5 text-lg font-semibold text-ink">{radarFeed.total_tracked_batches}</p>
+                  <div className="px-3.5 py-3">
+                    <p className="text-[10.5px] font-medium text-ink-3">Watched (48h)</p>
+                    <p className="font-mono-tabular mt-1 text-2xl font-semibold tracking-[-0.02em] text-ink">
+                      {radarFeed.total_tracked_batches}
+                    </p>
                   </div>
                 </div>
 
                 {radarFeed.items.length === 0 ? (
-                  <p className="mt-2.5 rounded-xl border border-dashed border-line-strong px-3 py-2.5 text-center text-[11px] leading-snug text-ink-3">
-                    No flagged batches in 48h. 3 separate phones trigger an LGA alert.
+                  <p className="mt-3 text-[11.5px] leading-relaxed text-ink-3">
+                    No flagged batches in 48h. 3 separate phones flagging one batch trigger an LGA alert.
                   </p>
                 ) : (
-                  <ul className="mt-2.5 space-y-1.5">
+                  <ul className="mt-3 space-y-2">
                     {radarFeed.items.slice(0, 6).map((item) => {
                       const pct = Math.min(100, Math.round((item.unique_sightings_48h / item.threshold) * 100));
                       return (
@@ -1038,29 +1036,29 @@ export function KombScanner({
                           data-testid="radar-item"
                           data-batch={item.batch}
                           data-cluster={String(item.cluster_active)}
-                          className={`rounded-xl border p-2.5 ${item.cluster_active ? "border-stop-line bg-stop-tint" : "border-line bg-card"}`}
+                          className={`rounded-2xl p-3 ${item.cluster_active ? "bg-stop-tint" : "komb-inset"}`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="truncate text-[11.5px] font-medium text-ink">
+                              <p className="truncate text-[12px] font-semibold text-ink">
                                 {item.lga} · <span className="font-mono-tabular">{item.batch}</span>
                               </p>
-                              <p className="mt-0.5 truncate text-[10.5px] text-ink-2">
+                              <p className="mt-0.5 truncate text-[11px] text-ink-2">
                                 {item.product}
                                 {item.wards.length > 0 ? ` · ${item.wards.join(", ")}` : ""}
                               </p>
                             </div>
                             <span
-                              className={`font-mono-tabular shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                                item.cluster_active ? "bg-stop-fill text-on-fill" : "border border-line bg-raised text-ink"
+                              className={`font-mono-tabular shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                item.cluster_active ? "bg-stop-fill text-on-fill" : "bg-card text-ink shadow-float"
                               }`}
                             >
                               {item.cluster_active
                                 ? `${item.unique_sightings_48h} · Alert`
-                                : `${item.unique_sightings_48h} of ${item.threshold}`}
+                                : `${item.unique_sightings_48h} / ${item.threshold}`}
                             </span>
                           </div>
-                          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-line">
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-canvas">
                             <div
                               className={`h-full rounded-full ${item.cluster_active ? "bg-stop-fill" : "bg-brand-fill"}`}
                               style={{ width: `${pct}%` }}
@@ -1073,10 +1071,10 @@ export function KombScanner({
                 )}
                 <Link
                   href="/radar"
-                  className="mt-2.5 flex items-center justify-between rounded-xl border border-line bg-card px-3 py-2 text-[11.5px] font-medium text-brand hover:border-brand"
+                  className="komb-inset mt-3 flex h-9 items-center justify-between px-3 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand-tint"
                 >
                   <span>Open all 16 Kwara LGAs</span>
-                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
                 </Link>
               </>
             )}
@@ -1084,25 +1082,25 @@ export function KombScanner({
 
           <AgentActivity />
 
-          <section id="history" aria-labelledby="history-heading" className="flex-1 border-b border-line p-4">
+          <section id="history" aria-labelledby="history-heading" className="komb-surface flex-1 p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h2 id="history-heading" className="text-[13px] font-semibold text-ink">
+                <h2 id="history-heading" className="text-[13px] font-semibold tracking-[-0.01em] text-ink">
                   Recent checks
                 </h2>
                 <span
                   data-testid="ledger-count"
-                  className="font-mono-tabular rounded-full border border-line bg-card px-2 py-0.5 text-[10.5px] font-medium text-ink-2"
+                  className="font-mono-tabular rounded-full bg-brand-tint px-2 py-0.5 text-[10.5px] font-semibold text-brand"
                 >
                   {logs.length}
                 </span>
               </div>
               {logs.length > 0 && (
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleExportCsv}
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-line-strong bg-card px-2.5 text-[11px] font-medium text-ink transition-colors hover:border-brand"
+                    className="komb-inset inline-flex h-8 items-center gap-1 px-2.5 text-[11px] font-medium text-ink transition-colors hover:text-brand"
                   >
                     <Download className="h-3 w-3" strokeWidth={1.5} />
                     CSV
@@ -1110,7 +1108,7 @@ export function KombScanner({
                   <button
                     type="button"
                     onClick={() => clearScanLogs()}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-card text-ink-3 transition-colors hover:border-stop hover:text-stop"
+                    className="komb-inset inline-flex h-8 w-8 items-center justify-center text-ink-3 transition-colors hover:text-stop"
                     aria-label="Clear scan log"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -1120,11 +1118,11 @@ export function KombScanner({
             </div>
 
             {logs.length === 0 ? (
-              <p className="mt-2.5 rounded-xl border border-dashed border-line-strong px-3 py-3 text-center text-[11px] leading-snug text-ink-3">
-                Checked packs appear here on this device for re-opening or CSV export.
+              <p className="komb-inset mt-3 px-3.5 py-4 text-center text-[11.5px] leading-relaxed text-ink-3">
+                Checked products appear here on this device for re-opening or CSV export.
               </p>
             ) : (
-              <ul className="mt-2.5 space-y-1.5">
+              <ul className="mt-3 space-y-1.5">
                 {logs.slice(0, 20).map((item) => {
                   const badge = logBadge(item.verdict);
                   return (
@@ -1132,16 +1130,16 @@ export function KombScanner({
                       <button
                         type="button"
                         onClick={() => openSavedCheck(item)}
-                        className="w-full rounded-xl border border-line bg-card px-3 py-2 text-left text-xs transition-colors hover:border-brand"
+                        className="komb-inset w-full px-3 py-2.5 text-left text-xs transition-colors hover:bg-brand-tint/60"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="min-w-0 truncate text-[12px] font-medium text-ink">{item.product_name}</p>
-                          <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${badge.cls}`}>
+                          <p className="min-w-0 truncate text-[12px] font-semibold text-ink">{item.product_name}</p>
+                          <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
                             {badge.label}
                           </span>
                         </div>
                         <p className="font-mono-tabular mt-0.5 truncate text-[10.5px] text-ink-3">
-                          {formatLogTime(item.scanned_at)} · {item.nafdac_reg_no || "No NRN"} · {item.lga}
+                          {formatLogTime(item.scanned_at)} · {item.nafdac_reg_no || "No code"} · {item.lga}
                         </p>
                       </button>
                     </li>
@@ -1151,18 +1149,18 @@ export function KombScanner({
             )}
           </section>
 
-          <section id="guide" aria-labelledby="guide-heading" className="p-3.5">
+          <section id="guide" aria-labelledby="guide-heading" className="komb-surface p-3.5">
             <button
               type="button"
               onClick={() => setShowGuide((v) => !v)}
               aria-expanded={showGuide}
-              className="flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 py-2 text-left text-xs font-medium text-ink transition-colors hover:border-brand"
+              className="flex w-full items-center justify-between gap-2 rounded-xl px-1.5 py-1 text-left text-xs font-semibold text-ink transition-colors hover:text-brand"
             >
               <span id="guide-heading">What the answers mean &amp; MAS codes</span>
               {showGuide ? (
-                <ChevronUp className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.5} />
+                <ChevronUp className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.6} />
               ) : (
-                <ChevronDown className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.5} />
+                <ChevronDown className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.6} />
               )}
             </button>
 
@@ -1177,15 +1175,15 @@ export function KombScanner({
                           <p.Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
                         </span>
                         <span className="min-w-0">
-                          <span className={`block text-xs font-medium ${p.heading}`}>{p.label}</span>
+                          <span className={`block text-xs font-semibold ${p.heading}`}>{p.label}</span>
                           <span className="mt-0.5 block text-[11px] leading-snug text-ink-2">{g.text}</span>
                         </span>
                       </li>
                     );
                   })}
                 </ul>
-                <div className="rounded-xl border border-line bg-card p-3">
-                  <p className="text-[11px] font-medium text-ink">MAS scratch-code shortcodes</p>
+                <div className="komb-inset p-3">
+                  <p className="text-[11px] font-semibold text-ink">MAS scratch-code shortcodes</p>
                   <ul className="font-mono-tabular mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] text-ink-2">
                     {catalog.mas_vendors.map((v) => (
                       <li key={`${v.vendor}-${v.shortcode}`}>
@@ -1195,7 +1193,7 @@ export function KombScanner({
                   </ul>
                 </div>
                 <p className="font-mono-tabular text-[10.5px] leading-snug text-ink-3">
-                  NAFDAC index: {catalog.counts.nafdac_alerts} alerts · {catalog.counts.blacklisted_manufacturers} blacklisted ·{" "}
+                  Index: {catalog.counts.nafdac_alerts} alerts · {catalog.counts.blacklisted_manufacturers} blacklisted ·{" "}
                   {catalog.counts.greenbook_records} registry + live Greenbook · {catalog.counts.mas_vendors} MAS
                 </p>
               </div>
@@ -1217,15 +1215,19 @@ export function KombScanner({
               )}
 
               {!hasConversation && (
-                <div className="mx-auto max-w-2xl space-y-4 pb-2">
-                  <div className="flex flex-col items-center pt-0.5 text-center sm:pt-5">
-                    <div className="w-14 sm:w-20">
+                <div className="mx-auto max-w-3xl space-y-5 pb-2">
+                  <div className="flex flex-col items-center pt-1 text-center sm:pt-4">
+                    <div className="w-14 sm:w-18">
                       <KombLens />
                     </div>
-                    <h1 className="mt-2.5 max-w-[18ch] text-[25px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance text-ink sm:mt-3 sm:text-[36px]">
-                      Verify any product before you trust it
+                    <p className="font-mono-tabular mt-3 text-[11px] font-medium tracking-[0.16em] text-brand uppercase">
+                      01 / Universal product scanner
+                    </p>
+                    <h1 className="mt-2 max-w-[18ch] text-[clamp(28px,3.6vw,44px)] font-semibold leading-[1.04] tracking-[-0.035em] text-balance text-ink">
+                      Verify any product before you{" "}
+                      <span className="font-editorial font-normal italic text-brand">trust</span> it
                     </h1>
-                    <p className="mt-1.5 max-w-md text-[12.5px] leading-relaxed text-pretty text-ink-2 sm:mt-2 sm:text-[14px]">
+                    <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-pretty text-ink-2 sm:text-[14.5px]">
                       AI reads labels, barcodes, and QR links; deterministic code checks official NAFDAC alerts,
                       Greenbook, SON marks, and GS1 check digits.
                     </p>
@@ -1233,7 +1235,7 @@ export function KombScanner({
                       role="group"
                       aria-label="Product category"
                       data-testid="category-picker"
-                      className="mt-3 flex flex-wrap items-center justify-center gap-1.5"
+                      className="komb-segment mt-4 justify-center"
                     >
                       {PRODUCT_CATEGORIES.map((cat) => {
                         const active = category === cat.id;
@@ -1244,10 +1246,10 @@ export function KombScanner({
                             data-testid={`cat-pill-${cat.id}`}
                             aria-pressed={active}
                             onClick={() => setCategory(cat.id)}
-                            className={`h-8 rounded-full border px-3 text-[11.5px] font-medium transition-colors ${
+                            className={`h-8 rounded-xl px-3 text-[11.5px] font-medium transition-all ${
                               active
-                                ? "border-brand bg-brand-fill text-on-fill"
-                                : "border-line bg-card text-ink-2 hover:border-brand hover:text-ink"
+                                ? "bg-brand-fill text-on-fill shadow-float"
+                                : "text-ink-2 hover:text-ink"
                             }`}
                           >
                             {cat.shortLabel}
@@ -1255,7 +1257,7 @@ export function KombScanner({
                         );
                       })}
                     </div>
-                    <p className="font-mono-tabular mt-2 hidden flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-ink-3 sm:flex">
+                    <p className="font-mono-tabular mt-2.5 hidden flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-ink-3 sm:flex">
                       <span>{getCategoryMeta(category).regulator}</span>
                       <span aria-hidden="true">·</span>
                       <span>{catalog.counts.nafdac_alerts} NAFDAC alerts</span>
@@ -1266,20 +1268,20 @@ export function KombScanner({
                     </p>
                   </div>
 
-                  <div className="rounded-tile border border-line-strong bg-card p-3.5 shadow-panel sm:p-4">
-                    <div className="grid grid-cols-2 gap-2">
+                  <div className="komb-slab p-4 sm:p-5">
+                    <div className="grid grid-cols-2 gap-3">
                       <button
                         type="button"
                         disabled={loading || !isOnline}
                         onClick={() => setCameraSlot("front")}
-                        className="flex items-center gap-2.5 rounded-xl border border-dashed border-brand/40 bg-brand-tint/50 px-3 py-2.5 text-left transition-colors hover:border-brand hover:bg-brand-tint disabled:opacity-45 sm:gap-3 sm:px-3.5 sm:py-3"
+                        className="komb-inset group flex items-center gap-3 p-3.5 text-left transition-all hover:bg-brand-tint/70 disabled:opacity-45 sm:p-4"
                       >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-fill text-on-fill sm:h-9 sm:w-9">
-                          <Camera className="h-4 w-4" strokeWidth={1.5} />
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-fill text-on-fill shadow-[0_8px_20px_-8px_rgba(47,58,143,0.65)] transition-transform group-hover:scale-105">
+                          <Camera className="h-4.5 w-4.5" strokeWidth={1.6} />
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate text-xs font-semibold text-ink">1. Front photo</span>
-                          <span className="hidden truncate text-[11px] text-ink-2 sm:block">
+                          <span className="block truncate text-[13px] font-semibold text-ink">1. Front photo</span>
+                          <span className="hidden truncate text-[11.5px] text-ink-2 sm:block">
                             {frontPhoto ? "Front added · tap to replace" : "Live camera, barcode or upload"}
                           </span>
                         </span>
@@ -1288,29 +1290,29 @@ export function KombScanner({
                         type="button"
                         disabled={loading || !isOnline}
                         onClick={() => setCameraSlot("back")}
-                        className="flex items-center gap-2.5 rounded-xl border border-dashed border-line-strong bg-raised/60 px-3 py-2.5 text-left transition-colors hover:border-brand hover:bg-brand-tint/40 disabled:opacity-45 sm:gap-3 sm:px-3.5 sm:py-3"
+                        className="komb-inset group flex items-center gap-3 p-3.5 text-left transition-all hover:bg-brand-tint/70 disabled:opacity-45 sm:p-4"
                       >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-brand sm:h-9 sm:w-9">
-                          <ImagePlus className="h-4 w-4" strokeWidth={1.5} />
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card text-brand shadow-float transition-transform group-hover:scale-105">
+                          <ImagePlus className="h-4.5 w-4.5" strokeWidth={1.6} />
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate text-xs font-semibold text-ink">2. Back / code photo</span>
-                          <span className="hidden truncate text-[11px] text-ink-2 sm:block">
+                          <span className="block truncate text-[13px] font-semibold text-ink">2. Back / code photo</span>
+                          <span className="hidden truncate text-[11.5px] text-ink-2 sm:block">
                             {backPhoto ? "Back added · tap to replace" : "NAFDAC, SON, EAN barcode or QR"}
                           </span>
                         </span>
                       </button>
                     </div>
 
-                    <div className="my-3.5 flex items-center gap-3">
+                    <div className="my-4 flex items-center gap-3">
                       <span className="h-px flex-1 bg-line" />
-                      <span className="text-[11px] font-medium text-ink-3">
-                        or verify a NAFDAC no, EAN barcode, SON code, or QR URL
+                      <span className="font-mono-tabular text-[10.5px] font-medium tracking-[0.06em] text-ink-3 uppercase">
+                        or verify a code instantly
                       </span>
                       <span className="h-px flex-1 bg-line" />
                     </div>
 
-                    <form data-testid="quick-nrn-form" onSubmit={handleQuickNrnSubmit} className="grid gap-2 sm:grid-cols-12">
+                    <form data-testid="quick-nrn-form" onSubmit={handleQuickNrnSubmit} className="grid gap-2.5 sm:grid-cols-12">
                       <input
                         data-testid="quick-nrn-input"
                         value={quickNrn}
@@ -1331,34 +1333,38 @@ export function KombScanner({
                         type="submit"
                         data-testid="quick-nrn-submit"
                         disabled={loading || (!quickNrn.trim() && !quickName.trim())}
-                        className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-fill px-4 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover disabled:opacity-45 sm:col-span-2"
+                        className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-fill px-4 text-xs font-semibold text-on-fill shadow-float transition-colors hover:bg-brand-fill-hover disabled:opacity-45 sm:col-span-2"
                       >
-                        <Search className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        <Search className="h-3.5 w-3.5" strokeWidth={1.6} />
                         Check
                       </button>
                     </form>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Link
                       href="/alerts"
-                      className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-card px-3.5 py-2.5 shadow-float transition-colors hover:border-brand"
+                      className="komb-surface komb-surface-interactive flex items-center justify-between gap-3 px-4 py-3.5"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-ink">NAFDAC records</p>
-                        <p className="truncate text-[11px] text-ink-2">Alerts, blacklist &amp; Greenbook</p>
+                        <p className="truncate text-[13px] font-semibold text-ink">Official records &amp; MAS</p>
+                        <p className="truncate text-[11.5px] text-ink-2">Alerts, blacklist &amp; Greenbook</p>
                       </div>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
+                      <span className="komb-inset flex h-8 w-8 shrink-0 items-center justify-center text-brand">
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      </span>
                     </Link>
                     <Link
                       href="/radar"
-                      className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-card px-3.5 py-2.5 shadow-float transition-colors hover:border-brand"
+                      className="komb-surface komb-surface-interactive flex items-center justify-between gap-3 px-4 py-3.5"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-ink">Kwara 48h radar</p>
-                        <p className="truncate text-[11px] text-ink-2">All 16 Kwara State LGAs</p>
+                        <p className="truncate text-[13px] font-semibold text-ink">Kwara 48h radar</p>
+                        <p className="truncate text-[11.5px] text-ink-2">All 16 Kwara State LGAs</p>
                       </div>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
+                      <span className="komb-inset flex h-8 w-8 shrink-0 items-center justify-center text-brand">
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      </span>
                     </Link>
                   </div>
                 </div>
@@ -1425,7 +1431,7 @@ export function KombScanner({
                       )}
                     </div>
 
-                    <div className={`rounded-tile border p-4 ${vStyle.card}`}>
+                    <div className={`komb-slab p-5 ${vStyle.card}`}>
                       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1574,23 +1580,21 @@ export function KombScanner({
                       </p>
                     )}
 
-                    <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-                      <div className="min-w-0 space-y-2.5 xl:col-span-7">
+                    <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+                      <div className="min-w-0 space-y-3 xl:col-span-7">
                         {gbComp && (
                           <div
                             data-testid="greenbook-comparison"
                             data-match={String(gbComp.match)}
                             data-mismatch={gbComp.mismatch ?? ""}
-                            className={`rounded-2xl border bg-card p-3.5 ${
-                              gbComp.match ? "border-safe-line" : gbComp.mismatch === "maker" ? "border-caution-line" : "border-stop-line"
-                            }`}
+                            className="komb-surface p-4"
                           >
-                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                               <span className="text-xs font-semibold text-ink">
                                 NAFDAC Greenbook · <span className="font-mono-tabular">{gbComp.reg_no}</span>
                               </span>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
                                   gbComp.match
                                     ? "bg-safe-tint text-safe"
                                     : gbComp.mismatch === "maker"
@@ -1601,19 +1605,19 @@ export function KombScanner({
                                 {gbComp.match ? "Match" : gbComp.mismatch === "maker" ? "Maker differs" : "Stolen number"}
                               </span>
                             </div>
-                            <div className="grid gap-2 sm:grid-cols-2">
-                              <div className="rounded-xl bg-raised px-2.5 py-2 text-xs">
-                                <p className="text-[10px] uppercase tracking-wide text-ink-3">On this pack</p>
-                                <p className="mt-0.5 truncate font-medium text-ink">{gbComp.scanned_product}</p>
+                            <div className="grid gap-2.5 sm:grid-cols-2">
+                              <div className="komb-inset px-3 py-2.5 text-xs">
+                                <p className="font-mono-tabular text-[10px] uppercase tracking-[0.08em] text-ink-3">On this pack</p>
+                                <p className="mt-0.5 truncate font-semibold text-ink">{gbComp.scanned_product}</p>
                                 <p className="truncate text-[11px] text-ink-2">{gbComp.scanned_manufacturer}</p>
                               </div>
                               <div
-                                className={`rounded-xl px-2.5 py-2 text-xs ${
+                                className={`rounded-2xl px-3 py-2.5 text-xs ${
                                   gbComp.match ? "bg-safe-tint" : gbComp.mismatch === "maker" ? "bg-caution-tint" : "bg-stop-tint"
                                 }`}
                               >
-                                <p className="text-[10px] uppercase tracking-wide text-ink-3">Registered owner</p>
-                                <p className="mt-0.5 truncate font-medium text-ink">{gbComp.official_product}</p>
+                                <p className="font-mono-tabular text-[10px] uppercase tracking-[0.08em] text-ink-3">Registered owner</p>
+                                <p className="mt-0.5 truncate font-semibold text-ink">{gbComp.official_product}</p>
                                 <p className="truncate text-[11px] text-ink-2">{gbComp.official_manufacturer}</p>
                               </div>
                             </div>
@@ -1621,20 +1625,15 @@ export function KombScanner({
                         )}
 
                         {result.verification.barcode_analysis && (
-                          <div
-                            data-testid="barcode-card"
-                            className={`rounded-2xl border bg-card p-3.5 ${
-                              result.verification.barcode_analysis.valid ? "border-safe-line" : "border-caution-line"
-                            }`}
-                          >
+                          <div data-testid="barcode-card" className="komb-surface p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                                <Barcode className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
+                                <Barcode className="h-4 w-4 text-brand" strokeWidth={1.6} />
                                 {result.verification.barcode_analysis.format} ·{" "}
                                 <span className="font-mono-tabular">{result.verification.barcode_analysis.normalized}</span>
                               </span>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
                                   result.verification.barcode_analysis.valid
                                     ? "bg-safe-tint text-safe"
                                     : "bg-caution-tint text-caution"
@@ -1652,24 +1651,15 @@ export function KombScanner({
                         )}
 
                         {result.verification.qr_audit && (
-                          <div
-                            data-testid="qr-audit-card"
-                            className={`rounded-2xl border bg-card p-3.5 ${
-                              result.verification.qr_audit.status === "SPOOFED"
-                                ? "border-stop-line"
-                                : result.verification.qr_audit.status === "SUSPICIOUS"
-                                  ? "border-caution-line"
-                                  : "border-safe-line"
-                            }`}
-                          >
+                          <div data-testid="qr-audit-card" className="komb-surface p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                                <QrCode className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
+                                <QrCode className="h-4 w-4 text-brand" strokeWidth={1.6} />
                                 Verification QR ·{" "}
                                 <span className="font-mono-tabular">{result.verification.qr_audit.hostname || "link"}</span>
                               </span>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
                                   result.verification.qr_audit.status === "SPOOFED"
                                     ? "bg-stop-tint text-stop"
                                     : result.verification.qr_audit.status === "SUSPICIOUS"
@@ -1685,36 +1675,36 @@ export function KombScanner({
                         )}
 
                         {result.verification.findings.length > 0 && (
-                          <ul className="space-y-1.5">
+                          <ul className="space-y-2">
                             {result.verification.findings.map((f, idx) => (
                               <li
                                 key={`${f.code}-${idx}`}
                                 data-testid="finding"
                                 data-code={f.code}
-                                className="rounded-xl border border-line bg-card px-3 py-2.5 text-xs"
+                                className="komb-surface px-4 py-3 text-xs"
                               >
                                 <div className="flex items-start justify-between gap-2">
-                                  <p className="font-medium text-ink">{f.title}</p>
+                                  <p className="font-semibold text-ink">{f.title}</p>
                                   {f.source_url && (
                                     <a
                                       href={f.source_url}
                                       target="_blank"
                                       rel="noreferrer"
-                                      className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg border border-line bg-raised px-2.5 text-[11px] font-medium text-brand hover:border-brand"
+                                      className="komb-inset inline-flex h-8 shrink-0 items-center whitespace-nowrap px-2.5 text-[11px] font-semibold text-brand hover:bg-brand-tint"
                                     >
                                       {sourceLinkText(f)}
                                     </a>
                                   )}
                                 </div>
-                                <p className="mt-0.5 text-[11.5px] leading-snug text-ink-2">{f.detail}</p>
+                                <p className="mt-1 text-[11.5px] leading-relaxed text-ink-2">{f.detail}</p>
                               </li>
                             ))}
                           </ul>
                         )}
                       </div>
 
-                      <div className="min-w-0 space-y-2.5 xl:col-span-5">
-                        <div className="rounded-2xl border border-line bg-card p-3.5 shadow-float">
+                      <div className="min-w-0 space-y-3 xl:col-span-5">
+                        <div className="komb-surface p-4">
                           <div className="mb-2 flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-ink">Pack label</span>
                             <button
@@ -1864,10 +1854,10 @@ export function KombScanner({
             </div>
           </div>
 
-          <div className="komb-composer-dock shrink-0 border-t border-line/80 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 lg:px-7">
-            <div className="w-full space-y-2">
+          <div className="komb-composer-dock shrink-0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 lg:px-7">
+            <div className="w-full space-y-2.5">
               {showManual && (
-                <div ref={manualRef} className="rounded-tile border border-line-strong bg-card p-3 shadow-composer motion-safe:animate-rise">
+                <div ref={manualRef} className="komb-slab p-4 motion-safe:animate-rise">
                   <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
                     <p className="text-sm font-medium text-ink">Type what is printed on the pack</p>
                     <button
@@ -1961,15 +1951,15 @@ export function KombScanner({
                 onChange={(e) => handlePhotoPick("back", e)}
               />
 
-              <div className="rounded-tile border border-line-strong bg-card p-2.5 shadow-composer">
+              <div className="komb-slab p-3">
                 {photoCount > 0 ? (
                   <div className="flex items-center gap-2.5 px-1 pb-2.5 pt-0.5">
                     {[frontPhoto, backPhoto].map((p) =>
                       p ? (
-                        <div key={p.slot} className="relative h-16 w-16 overflow-hidden rounded-xl border border-line">
+                        <div key={p.slot} className="relative h-16 w-16 overflow-hidden rounded-xl shadow-float">
                           <img
                             src={p.previewUrl}
-                            alt={p.slot === "front" ? "Front label of medicine pack" : "Back or side label of medicine pack"}
+                            alt={p.slot === "front" ? "Front label of product pack" : "Back or side label of product pack"}
                             className="komb-pack-thumb h-full w-full object-cover"
                           />
                           <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 text-[10px] font-medium text-white">
@@ -2003,10 +1993,10 @@ export function KombScanner({
                     disabled={loading || !isOnline}
                     onClick={() => frontInputRef.current?.click()}
                     aria-label="Front panel photo"
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors disabled:opacity-45 sm:text-[13px] ${
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors disabled:opacity-45 sm:text-[13px] ${
                       frontPhoto
-                        ? "border-brand/40 bg-brand-tint text-brand"
-                        : "border-dashed border-line-strong bg-raised/70 text-ink-2 hover:border-brand hover:bg-brand-tint/60 hover:text-brand"
+                        ? "bg-brand-tint text-brand"
+                        : "komb-inset text-ink-2 hover:bg-brand-tint/70 hover:text-brand"
                     }`}
                   >
                     <Camera className="h-4 w-4 shrink-0" strokeWidth={1.5} />
@@ -2017,10 +2007,10 @@ export function KombScanner({
                     disabled={loading || !isOnline}
                     onClick={() => backInputRef.current?.click()}
                     aria-label="Back or side panel photo"
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors disabled:opacity-45 sm:px-3 sm:text-[13px] ${
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition-colors disabled:opacity-45 sm:px-3 sm:text-[13px] ${
                       backPhoto
-                        ? "border-brand/40 bg-brand-tint text-brand"
-                        : "border-dashed border-line-strong bg-raised/70 text-ink-2 hover:border-brand hover:bg-brand-tint/60 hover:text-brand"
+                        ? "bg-brand-tint text-brand"
+                        : "komb-inset text-ink-2 hover:bg-brand-tint/70 hover:text-brand"
                     }`}
                   >
                     <ImagePlus className="h-4 w-4 shrink-0" strokeWidth={1.5} />
@@ -2031,7 +2021,7 @@ export function KombScanner({
                     disabled={loading || !isOnline}
                     onClick={() => setCameraSlot(frontPhoto ? "back" : "front")}
                     aria-label="Open live camera viewfinder"
-                    className="hidden h-9 items-center gap-1.5 rounded-xl border border-line bg-raised/50 px-3 text-xs font-medium text-ink-2 transition-colors hover:border-brand hover:text-brand disabled:opacity-45 sm:inline-flex sm:text-[13px]"
+                    className="komb-inset hidden h-9 items-center gap-1.5 px-3 text-xs font-medium text-ink-2 transition-colors hover:bg-brand-tint/70 hover:text-brand disabled:opacity-45 sm:inline-flex sm:text-[13px]"
                   >
                     <Video className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                     <span>Live cam</span>
@@ -2041,10 +2031,10 @@ export function KombScanner({
                     onClick={() => (showManual ? setShowManual(false) : openManualEntry())}
                     aria-expanded={showManual}
                     aria-label="Cut blister strip or offline? Enter pack details manually"
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors sm:px-3 sm:text-[13px] ${
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition-colors sm:px-3 sm:text-[13px] ${
                       showManual
-                        ? "border-brand/40 bg-brand-tint text-brand"
-                        : "border-line bg-raised/50 text-ink-2 hover:border-line-strong hover:text-ink"
+                        ? "bg-brand-tint text-brand"
+                        : "komb-inset text-ink-2 hover:text-ink"
                     }`}
                   >
                     <Keyboard className="h-4 w-4 shrink-0" strokeWidth={1.5} />
@@ -2057,7 +2047,7 @@ export function KombScanner({
                       data-testid="scan-photos"
                       disabled={loading || photoCount === 0 || !isOnline || rateLimitSecondsLeft > 0}
                       onClick={handleScanPhotos}
-                      className="inline-flex h-9 items-center gap-2 rounded-xl bg-brand-fill px-4 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover disabled:cursor-not-allowed disabled:border disabled:border-line disabled:bg-raised disabled:text-ink-3 sm:text-[13px]"
+                      className="inline-flex h-9 items-center gap-2 rounded-xl bg-brand-fill px-4 text-xs font-semibold text-on-fill shadow-float transition-colors hover:bg-brand-fill-hover disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-3 disabled:shadow-none sm:text-[13px]"
                     >
                       {loading ? (
                         <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />

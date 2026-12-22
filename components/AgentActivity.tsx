@@ -20,14 +20,14 @@ export function AgentActivity() {
   const topLga = insights?.top_lga;
 
   return (
-    <section id="agents" aria-labelledby="agents-heading" className="border-b border-line p-4" data-testid="agent-activity">
+    <section id="agents" aria-labelledby="agents-heading" className="komb-surface p-4" data-testid="agent-activity">
       <div className="flex min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">
-            <Bot className="h-4 w-4" strokeWidth={1.5} />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-brand">
+            <Bot className="h-4 w-4" strokeWidth={1.6} />
           </span>
           <div className="min-w-0">
-            <h2 id="agents-heading" className="text-[13px] font-semibold text-ink">
+            <h2 id="agents-heading" className="text-[13px] font-semibold tracking-[-0.01em] text-ink">
               NAFDAC watcher
             </h2>
             <p className="text-[11px] text-ink-3">Live alerts &amp; weekly checks</p>
@@ -35,10 +35,10 @@ export function AgentActivity() {
         </div>
         <Link
           href="/review"
-          className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong bg-card px-2.5 text-[11px] font-medium text-brand transition-colors hover:border-brand"
+          className="komb-inset inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-semibold text-brand transition-colors hover:bg-brand-tint"
         >
           Review
-          <ArrowRight className="h-3 w-3" strokeWidth={1.5} />
+          <ArrowRight className="h-3 w-3" strokeWidth={1.6} />
         </Link>
       </div>
 
@@ -51,19 +51,19 @@ export function AgentActivity() {
         <ul className="mt-3 space-y-2.5 text-[11.5px] leading-snug text-ink-2">
           {agent && (
             <li>
-              <p className="font-medium text-ink">Alert queue</p>
+              <p className="font-semibold text-ink">Alert queue</p>
               <p className="mt-0.5">
                 {agent.last_run
                   ? `Checked NAFDAC ${ago(agent.last_run.ran_at)} (${agent.last_run.listed} notices).`
                   : "Checks NAFDAC alerts every 6 hours."}{" "}
-                <span className="font-medium text-ink">{agent.pending}</span> pending,{" "}
-                <span className="font-medium text-ink">{agent.approved}</span> approved.
+                <span className="font-semibold text-ink">{agent.pending}</span> pending,{" "}
+                <span className="font-semibold text-ink">{agent.approved}</span> approved.
               </p>
               {pendingItems.length > 0 && (
-                <ul className="mt-1.5 space-y-1 font-mono-tabular text-[10.5px] text-ink-3">
+                <ul className="mt-2 space-y-1.5 font-mono-tabular text-[10.5px] text-ink-3">
                   {pendingItems.map((i) => (
-                    <li key={i.alert_id} className="truncate rounded-md bg-card/70 px-2 py-1 ring-1 ring-line/60">
-                      <span className="font-medium text-ink-2">{i.alert_id}</span> · {i.record.product_name}
+                    <li key={i.alert_id} className="komb-inset truncate px-2.5 py-1.5">
+                      <span className="font-semibold text-ink-2">{i.alert_id}</span> · {i.record.product_name}
                     </li>
                   ))}
                 </ul>
@@ -72,7 +72,7 @@ export function AgentActivity() {
           )}
           {insights && (
             <li>
-              <p className="font-medium text-ink">Checks this week</p>
+              <p className="font-semibold text-ink">Checks this week</p>
               <p className="mt-0.5">
                 {insights.total_checks} {insights.total_checks === 1 ? "check" : "checks"}
                 {topLga ? `, most in ${topLga.lga} (${topLga.checks})` : ""}.{" "}

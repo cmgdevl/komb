@@ -28,17 +28,17 @@ export function AppHeader({ extraAction }: { extraAction?: React.ReactNode }) {
   const isOnline = useOnline();
 
   return (
-    <header className="shrink-0 border-b border-line bg-rail/95 backdrop-blur-md">
-      <div className="flex h-14 items-center justify-between gap-2 px-4 sm:gap-3 lg:px-6">
-        <div className="flex min-w-0 items-center gap-4">
+    <header className="sticky top-0 z-30 shrink-0 bg-canvas/85 backdrop-blur-xl shadow-[0_1px_0_var(--color-line)]">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
+        <div className="flex min-w-0 items-center gap-6">
           <Link href="/" className="flex h-9 shrink-0 items-center gap-2.5 rounded-xl" aria-label="Komb home">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-deep text-white shadow-float transition-transform duration-150 hover:scale-[1.03]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-deep text-white shadow-[0_6px_18px_-6px_rgba(47,58,143,0.65)] transition-transform duration-150 hover:scale-[1.04]">
               <KombMark className="h-4 w-auto" />
             </span>
-            <span className="text-[16px] font-semibold tracking-[-0.02em] text-ink">Komb</span>
+            <span className="text-[16px] font-semibold tracking-[-0.025em] text-ink">Komb</span>
           </Link>
 
-          <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+          <nav aria-label="Primary" className="komb-segment hidden md:inline-flex">
             {NAV_ITEMS.map(({ href, label, Icon }) => {
               const active = pathname === href || pathname.startsWith(`${href}/`);
               return (
@@ -46,13 +46,13 @@ export function AppHeader({ extraAction }: { extraAction?: React.ReactNode }) {
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-200 ${
+                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-[12.5px] font-medium transition-all duration-200 ${
                     active
-                      ? "bg-card text-brand shadow-float ring-1 ring-line"
-                      : "text-ink-2 hover:bg-card/70 hover:text-ink"
+                      ? "bg-card text-ink shadow-float"
+                      : "text-ink-2 hover:text-ink"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <Icon className={`h-3.5 w-3.5 ${active ? "text-brand" : ""}`} strokeWidth={1.6} />
                   {label}
                 </Link>
               );
@@ -60,18 +60,18 @@ export function AppHeader({ extraAction }: { extraAction?: React.ReactNode }) {
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
           <span
             data-testid="online-status"
-            className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 text-xs font-medium transition-colors duration-200 ${
-              isOnline ? "border-line bg-card text-ink" : "border-caution-line bg-caution-tint text-caution"
+            className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors duration-200 ${
+              isOnline ? "komb-inset text-ink" : "bg-caution-tint text-caution"
             }`}
           >
             {isOnline ? (
-              <Wifi className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
+              <Wifi className="h-3.5 w-3.5 text-brand" strokeWidth={1.6} />
             ) : (
-              <WifiOff className="h-3.5 w-3.5 text-caution" strokeWidth={1.5} />
+              <WifiOff className="h-3.5 w-3.5 text-caution" strokeWidth={1.6} />
             )}
             <span>
               {isOnline ? (
@@ -89,7 +89,7 @@ export function AppHeader({ extraAction }: { extraAction?: React.ReactNode }) {
 
       <nav
         aria-label="Mobile navigation"
-        className="grid grid-cols-5 border-t border-line/70 bg-rail px-1 md:hidden"
+        className="grid grid-cols-5 bg-rail/70 px-1 shadow-[inset_0_1px_0_var(--color-line)] md:hidden"
       >
         {NAV_ITEMS.map(({ href, shortLabel, Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -98,15 +98,15 @@ export function AppHeader({ extraAction }: { extraAction?: React.ReactNode }) {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`relative flex h-10 items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-200 ${
+              className={`relative flex h-11 items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-200 ${
                 active ? "text-brand" : "text-ink-2 hover:text-ink"
               }`}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+              <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
               <span className="truncate">{shortLabel}</span>
               <span
                 aria-hidden="true"
-                className={`absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand transition-transform duration-200 ${
+                className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-brand transition-transform duration-200 ${
                   active ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
                 }`}
               />

@@ -44,39 +44,45 @@ export function VerificationReceipt({
     <div className="komb-grade flex min-h-dvh flex-col text-ink">
       <AppHeader />
 
-      <main className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 py-6 lg:px-6">
-        <div className="komb-no-print flex flex-wrap items-center justify-between gap-2">
+      <section className="komb-page-band komb-no-print w-full px-4 py-7 sm:px-6 lg:px-10">
+        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-mono-tabular text-xs font-medium text-ink-3">Komb verification receipt</p>
-            <h1 className="font-mono-tabular text-xl font-semibold tracking-tight text-ink">{receipt.scan_id}</h1>
+            <p className="font-mono-tabular text-[11px] font-medium tracking-[0.16em] text-brand uppercase">
+              Verification Receipt
+            </p>
+            <h1 className="font-mono-tabular mt-1.5 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              {receipt.scan_id}
+            </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void copyShareUrl()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-card px-3 text-xs font-medium text-ink hover:border-brand"
+              className="komb-surface komb-surface-interactive inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-ink"
             >
-              {copiedLink ? <Check className="h-3.5 w-3.5 text-safe" strokeWidth={1.5} /> : <Link2 className="h-3.5 w-3.5" strokeWidth={1.5} />}
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-safe" strokeWidth={1.6} /> : <Link2 className="h-3.5 w-3.5 text-brand" strokeWidth={1.6} />}
               {copiedLink ? "Link copied" : "Copy link"}
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-card px-3 text-xs font-medium text-ink hover:border-brand"
+              className="komb-surface komb-surface-interactive inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-ink"
             >
-              <Printer className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <Printer className="h-3.5 w-3.5 text-brand" strokeWidth={1.6} />
               Print / PDF
             </button>
           </div>
         </div>
+      </section>
 
+      <main className="mx-auto w-full max-w-3xl flex-1 space-y-5 px-4 py-6 sm:px-6 lg:py-8">
         <article
           data-testid="verification-receipt"
-          className={`rounded-tile border p-5 shadow-panel motion-safe:animate-rise ${vStyle.card}`}
+          className={`komb-slab p-6 motion-safe:animate-rise ${vStyle.card}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${vStyle.badge}`}>
-              <VerdictIcon className="h-4 w-4" strokeWidth={1.5} />
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold ${vStyle.badge}`}>
+              <VerdictIcon className="h-4 w-4" strokeWidth={1.6} />
               {vStyle.label}
             </span>
             <span className="font-mono-tabular text-xs text-ink-3">
@@ -84,37 +90,39 @@ export function VerificationReceipt({
             </span>
           </div>
 
-          <h2 className={`mt-3 text-lg font-semibold ${vStyle.heading}`}>
-            {receipt.product || "Unnamed medicine pack"}
+          <h2 className={`mt-4 text-xl font-semibold tracking-[-0.02em] ${vStyle.heading}`}>
+            {receipt.product || "Unnamed product"}
           </h2>
           <p className="mt-1 text-xs text-ink-2">
             Checked in {receipt.ward ? `${receipt.ward}, ` : ""}
             {receipt.lga} LGA, Kwara State ({receipt.mode.replace("_", " ")})
           </p>
 
-          <dl className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-line bg-card p-4 text-xs sm:grid-cols-3">
+          <dl className="komb-surface mt-5 grid grid-cols-2 gap-4 p-4 text-xs sm:grid-cols-3">
             <div>
-              <dt className="text-[10px] uppercase tracking-wide text-ink-3">NAFDAC number</dt>
-              <dd className="font-mono-tabular mt-0.5 font-semibold text-ink">{receipt.reg_no || "None"}</dd>
+              <dt className="font-mono-tabular text-[10px] uppercase tracking-[0.1em] text-ink-3">Code / NAFDAC no</dt>
+              <dd className="font-mono-tabular mt-1 font-semibold text-ink">{receipt.reg_no || "None"}</dd>
             </div>
             <div>
-              <dt className="text-[10px] uppercase tracking-wide text-ink-3">Batch number</dt>
-              <dd className="font-mono-tabular mt-0.5 font-semibold text-ink">{receipt.batch || "None"}</dd>
+              <dt className="font-mono-tabular text-[10px] uppercase tracking-[0.1em] text-ink-3">Batch / Serial</dt>
+              <dd className="font-mono-tabular mt-1 font-semibold text-ink">{receipt.batch || "None"}</dd>
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <dt className="text-[10px] uppercase tracking-wide text-ink-3">Manufacturer</dt>
-              <dd className="mt-0.5 font-medium text-ink">{receipt.manufacturer || "Not recorded"}</dd>
+              <dt className="font-mono-tabular text-[10px] uppercase tracking-[0.1em] text-ink-3">Manufacturer</dt>
+              <dd className="mt-1 font-semibold text-ink">{receipt.manufacturer || "Not recorded"}</dd>
             </div>
           </dl>
 
           {receipt.reasons.length > 0 && (
-            <div className="mt-3 rounded-2xl border border-line bg-card p-3.5 text-xs">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-2">Triggered NAFDAC rules</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="komb-surface mt-4 p-4 text-xs">
+              <p className="font-mono-tabular text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+                Triggered rules
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {receipt.reasons.map((code) => (
                   <span
                     key={code}
-                    className="font-mono-tabular rounded-lg border border-line bg-raised px-2 py-1 text-[11px] font-medium text-ink"
+                    className="komb-inset font-mono-tabular px-2.5 py-1 text-[11px] font-medium text-ink"
                   >
                     {code}
                   </span>
@@ -123,28 +131,29 @@ export function VerificationReceipt({
             </div>
           )}
 
-          <p className="mt-4 text-[11.5px] leading-relaxed text-ink-2">
-            This receipt records what Komb checked against NAFDAC alerts, blacklisted companies, and Greenbook records at the time shown. It is not a laboratory certificate of chemical purity.
+          <p className="mt-5 text-[11.5px] leading-relaxed text-ink-2">
+            This receipt records what Komb checked against official NAFDAC alerts, blacklisted companies, Greenbook
+            records, and deterministic code validators at the time shown. It is not a laboratory certificate of chemical purity.
           </p>
         </article>
 
-        <div className="komb-no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card p-4 text-xs shadow-float">
-          <div className="flex flex-wrap items-center gap-3 text-ink-2">
-            <a href={`tel:${contacts.complaints_toll_free}`} className="inline-flex items-center gap-1 font-medium text-ink hover:text-brand">
-              <Phone className="h-3.5 w-3.5" strokeWidth={1.5} />
+        <div className="komb-no-print komb-surface flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
+          <div className="flex flex-wrap items-center gap-4 text-ink-2">
+            <a href={`tel:${contacts.complaints_toll_free}`} className="inline-flex items-center gap-1.5 font-semibold text-ink hover:text-brand">
+              <Phone className="h-3.5 w-3.5 text-brand" strokeWidth={1.6} />
               NAFDAC {contacts.complaints_toll_free}
             </a>
-            <a href={`mailto:${contacts.sf_alert_email}`} className="inline-flex items-center gap-1 font-medium text-ink hover:text-brand">
-              <Mail className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <a href={`mailto:${contacts.sf_alert_email}`} className="inline-flex items-center gap-1.5 font-semibold text-ink hover:text-brand">
+              <Mail className="h-3.5 w-3.5 text-brand" strokeWidth={1.6} />
               {contacts.sf_alert_email}
             </a>
           </div>
           <Link
-            href={recheckParams.toString() ? `/?${recheckParams.toString()}` : "/"}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-fill px-3.5 font-medium text-on-fill hover:bg-brand-fill-hover"
+            href={recheckParams.toString() ? `/scan?${recheckParams.toString()}` : "/scan"}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-fill px-4 font-semibold text-on-fill shadow-float hover:bg-brand-fill-hover"
           >
-            Re-check this pack
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+            Re-check this item
+            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
           </Link>
         </div>
       </main>

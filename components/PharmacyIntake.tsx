@@ -246,47 +246,56 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
     : [];
 
   const inputClass =
-    "w-full rounded-xl border border-line-strong bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-3 outline-none focus:border-brand";
+    "komb-field w-full px-3.5 py-2.5 text-xs placeholder:text-ink-3 outline-none";
 
   return (
     <div className="komb-grade flex min-h-dvh flex-col text-ink">
       <AppHeader />
 
-      <main className="w-full flex-1 space-y-5 px-4 py-6 sm:px-6 lg:px-10">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <section className="komb-page-band w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Pharmacy stock intake</h1>
-            <p className="mt-1 text-xs leading-relaxed text-ink-2 sm:text-sm">
-              Screen up to 100 incoming cartons at once against NAFDAC alerts, blacklisted companies, Greenbook records, and expiry dates.
+            <p className="font-mono-tabular text-[11px] font-medium tracking-[0.16em] text-brand uppercase">
+              02 / Wholesale &amp; Retail Stock Intake
+            </p>
+            <h1 className="mt-2 text-[clamp(28px,3.4vw,42px)] font-semibold leading-[1.06] tracking-[-0.035em] text-ink">
+              Screen incoming stock before you{" "}
+              <span className="font-editorial font-normal italic text-brand">pay.</span>
+            </h1>
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-ink-2 sm:text-sm">
+              Check up to 100 cartons at once against NAFDAC alerts, blacklisted makers, Greenbook records, GS1
+              barcodes, and expiry dates.
             </p>
           </div>
-          <div className="komb-no-print flex shrink-0 flex-wrap items-center gap-2">
+          <div className="komb-no-print flex shrink-0 flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => setShowCsvImport((v) => !v)}
-              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line-strong bg-card px-3.5 text-xs font-medium text-ink hover:border-brand"
+              className="komb-surface komb-surface-interactive inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-xs font-semibold text-ink"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <FileSpreadsheet className="h-3.5 w-3.5 text-brand" strokeWidth={1.6} />
               {showCsvImport ? "Hide CSV import" : "Import CSV manifest"}
             </button>
             <button
               type="button"
               onClick={() => setRows((prev) => [...prev, makeRow()].slice(0, 100))}
-              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line-strong bg-card px-3.5 text-xs font-medium text-ink hover:border-brand"
+              className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-fill px-4 text-xs font-semibold text-on-fill shadow-float transition-colors hover:bg-brand-fill-hover"
             >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
               Add carton row
             </button>
           </div>
         </div>
+      </section>
 
+      <main className="w-full flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
         {showCsvImport && (
-          <section className="komb-no-print rounded-2xl border border-line-strong bg-card p-4 shadow-float motion-safe:animate-tab">
+          <section className="komb-no-print komb-surface p-5 motion-safe:animate-tab">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-ink">
                 Paste CSV rows or upload a manifest (product, nafdac_reg_no, batch_no, exp_date, manufacturer, qty)
               </p>
-              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3 text-xs font-medium text-brand hover:border-brand">
+              <label className="komb-inset inline-flex h-8 cursor-pointer items-center gap-1.5 px-3 text-xs font-semibold text-brand transition-colors hover:bg-brand-tint">
                 Upload .csv file
                 <input type="file" accept=".csv,text/csv,text/plain" onChange={handleCsvFile} className="hidden" />
               </label>
@@ -297,14 +306,14 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               placeholder={"Emzor Paracetamol 500mg, 04-0411, EM2601, 2028-06, Emzor Pharmaceutical Industries Ltd, 20\nAugmentin 625mg Tablets, 04-1928, AC3N, 2027-04, GlaxoSmithKline, 10"}
-              className="font-mono-tabular mt-2.5 w-full rounded-xl border border-line-strong bg-canvas p-3 text-xs text-ink placeholder:text-ink-3 outline-none focus:border-brand"
+              className="komb-field font-mono-tabular mt-3 w-full p-3.5 text-xs placeholder:text-ink-3 outline-none"
             />
-            <div className="mt-2.5 flex justify-end">
+            <div className="mt-3 flex justify-end">
               <button
                 type="button"
                 data-testid="load-csv-rows-btn"
                 onClick={handleImportCsv}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-fill px-4 text-xs font-medium text-on-fill hover:bg-brand-fill-hover"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-fill px-5 text-xs font-semibold text-on-fill shadow-float hover:bg-brand-fill-hover"
               >
                 Load into intake table
               </button>
@@ -312,10 +321,10 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
           </section>
         )}
 
-        <form onSubmit={handleRunBatch} className="komb-no-print space-y-3 rounded-tile border border-line-strong bg-card p-4 shadow-float">
-          <div className="grid gap-2.5 sm:grid-cols-3">
+        <form onSubmit={handleRunBatch} className="komb-no-print komb-slab space-y-4 p-5 sm:p-6">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label htmlFor="intake-lga" className="mb-1 block text-[11px] font-medium text-ink-2">
+              <label htmlFor="intake-lga" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-3">
                 Receiving Kwara LGA
               </label>
               <select
@@ -332,7 +341,7 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="intake-supplier" className="mb-1 block text-[11px] font-medium text-ink-2">
+              <label htmlFor="intake-supplier" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-3">
                 Distributor / Invoice Reference (optional)
               </label>
               <input
@@ -345,17 +354,17 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5 pt-1">
             {rows.map((row, idx) => (
               <div
                 key={row.id}
                 data-testid="intake-draft-row"
-                className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-raised/50 p-2.5 sm:grid-cols-[minmax(0,2.6fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,1.4fr)_minmax(0,2.2fr)_minmax(96px,1.1fr)]"
+                className="komb-inset grid grid-cols-1 gap-2 p-2.5 sm:grid-cols-[minmax(0,2.6fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,1.4fr)_minmax(0,2.2fr)_minmax(96px,1.1fr)]"
               >
                 <input
                   value={row.product_name}
                   onChange={(e) => updateRow(row.id, { product_name: e.target.value })}
-                  placeholder={`#${idx + 1} Medicine name`}
+                  placeholder={`#${idx + 1} Product or medicine name`}
                   aria-label={`Row ${idx + 1} medicine name`}
                   className={inputClass}
                 />
@@ -401,36 +410,36 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
                     type="button"
                     onClick={() => removeRow(row.id)}
                     aria-label={`Remove row ${idx + 1}`}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-ink-3 hover:border-stop hover:text-stop"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card text-ink-3 shadow-float transition-colors hover:text-stop"
                   >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
                   </button>
                 </div>
               </div>
             ))}
           </div>
 
-          {error && <p className="text-xs text-stop">{error}</p>}
+          {error && <p className="text-xs font-medium text-stop">{error}</p>}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <span className="font-mono-tabular text-xs text-ink-3">
-              {rows.length} {rows.length === 1 ? "line" : "lines"} ready (max 100 per delivery)
+              {rows.length} {rows.length === 1 ? "line" : "lines"} ready · max 100 per delivery
             </span>
             <button
               type="submit"
               data-testid="run-batch-screen-btn"
               disabled={screening}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-fill px-5 text-xs font-semibold text-on-fill hover:bg-brand-fill-hover disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-fill px-6 text-xs font-semibold text-on-fill shadow-float transition-colors hover:bg-brand-fill-hover disabled:opacity-50"
             >
-              {screening ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" strokeWidth={1.5} />}
+              {screening ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" strokeWidth={1.6} />}
               Screen delivery batch
             </button>
           </div>
         </form>
 
         {report && (
-          <section data-testid="batch-report" className="space-y-4 motion-safe:animate-rise">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <section data-testid="batch-report" className="space-y-5 motion-safe:animate-rise">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-mono-tabular text-xs font-semibold text-brand">
                   {report.batch_id} · {report.elapsed_ms}ms
@@ -444,126 +453,124 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-card px-3.5 text-xs font-medium text-ink hover:border-brand"
+                  className="komb-surface komb-surface-interactive inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-ink"
                 >
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <Download className="h-3.5 w-3.5 text-brand" strokeWidth={1.6} />
                   Export CSV
                 </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-card px-3.5 text-xs font-medium text-ink hover:border-brand"
+                  className="komb-surface komb-surface-interactive inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-ink"
                 >
-                  <Printer className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <Printer className="h-3.5 w-3.5 text-brand" strokeWidth={1.6} />
                   Print slip
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="komb-slab grid grid-cols-2 divide-y divide-line sm:grid-cols-4 sm:divide-x sm:divide-y-0">
               <button
                 type="button"
                 onClick={() => setVerdictFilter("ALL")}
-                className={`rounded-2xl border p-3.5 text-left transition-colors ${
-                  verdictFilter === "ALL" ? "border-brand bg-brand-tint/40" : "border-line bg-card hover:border-brand"
+                className={`p-5 text-left transition-colors ${
+                  verdictFilter === "ALL" ? "bg-brand-tint/45" : "hover:bg-raised/40"
                 }`}
               >
-                <p className="text-xs text-ink-3">Total lines</p>
-                <p className="font-mono-tabular mt-1 text-2xl font-semibold text-ink">{report.summary.total}</p>
+                <p className="text-xs font-medium text-ink-3">Total lines</p>
+                <p className="font-mono-tabular mt-2 text-3xl font-semibold tracking-[-0.03em] text-ink">
+                  {report.summary.total}
+                </p>
               </button>
               <button
                 type="button"
                 onClick={() => setVerdictFilter("STOP_DO_NOT_TAKE")}
-                className={`rounded-2xl border p-3.5 text-left transition-colors ${
-                  verdictFilter === "STOP_DO_NOT_TAKE"
-                    ? "border-stop-line bg-stop-tint"
-                    : "border-line bg-card hover:border-stop-line"
+                className={`p-5 text-left transition-colors ${
+                  verdictFilter === "STOP_DO_NOT_TAKE" ? "bg-stop-tint" : "hover:bg-stop-tint/40"
                 }`}
               >
-                <p className="flex items-center gap-1 text-xs text-stop">
-                  <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <p className="flex items-center gap-1.5 text-xs font-medium text-stop">
+                  <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.6} />
                   Quarantine (Stop)
                 </p>
-                <p data-testid="batch-quarantine-count" className="font-mono-tabular mt-1 text-2xl font-semibold text-stop">
+                <p data-testid="batch-quarantine-count" className="font-mono-tabular mt-2 text-3xl font-semibold tracking-[-0.03em] text-stop">
                   {report.summary.quarantine}
                 </p>
               </button>
               <button
                 type="button"
                 onClick={() => setVerdictFilter("CAUTION_CHECK_FURTHER")}
-                className={`rounded-2xl border p-3.5 text-left transition-colors ${
-                  verdictFilter === "CAUTION_CHECK_FURTHER"
-                    ? "border-caution-line bg-caution-tint"
-                    : "border-line bg-card hover:border-caution-line"
+                className={`p-5 text-left transition-colors ${
+                  verdictFilter === "CAUTION_CHECK_FURTHER" ? "bg-caution-tint" : "hover:bg-caution-tint/40"
                 }`}
               >
-                <p className="flex items-center gap-1 text-xs text-caution">
-                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <p className="flex items-center gap-1.5 text-xs font-medium text-caution">
+                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.6} />
                   Inspect (Pause)
                 </p>
-                <p className="font-mono-tabular mt-1 text-2xl font-semibold text-caution">{report.summary.inspect}</p>
+                <p className="font-mono-tabular mt-2 text-3xl font-semibold tracking-[-0.03em] text-caution">
+                  {report.summary.inspect}
+                </p>
               </button>
               <button
                 type="button"
                 onClick={() => setVerdictFilter("NO_ALERT_VERIFY_MAS")}
-                className={`rounded-2xl border p-3.5 text-left transition-colors ${
-                  verdictFilter === "NO_ALERT_VERIFY_MAS"
-                    ? "border-safe-line bg-safe-tint"
-                    : "border-line bg-card hover:border-safe-line"
+                className={`p-5 text-left transition-colors ${
+                  verdictFilter === "NO_ALERT_VERIFY_MAS" ? "bg-safe-tint" : "hover:bg-safe-tint/40"
                 }`}
               >
-                <p className="flex items-center gap-1 text-xs text-safe">
-                  <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <p className="flex items-center gap-1.5 text-xs font-medium text-safe">
+                  <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.6} />
                   No warning on file
                 </p>
-                <p data-testid="batch-clear-count" className="font-mono-tabular mt-1 text-2xl font-semibold text-safe">
+                <p data-testid="batch-clear-count" className="font-mono-tabular mt-2 text-3xl font-semibold tracking-[-0.03em] text-safe">
                   {report.summary.clear}
                 </p>
               </button>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-line bg-card shadow-float">
+            <div className="komb-slab overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-line bg-raised/60 text-[11px] text-ink-3">
+                <thead className="bg-raised/55 text-[11px] uppercase tracking-[0.06em] text-ink-3">
                   <tr>
-                    <th className="px-3.5 py-2.5 font-medium">#</th>
-                    <th className="px-3.5 py-2.5 font-medium">Medicine</th>
-                    <th className="px-3.5 py-2.5 font-medium">NAFDAC / Batch</th>
-                    <th className="px-3.5 py-2.5 font-medium">Qty</th>
-                    <th className="px-3.5 py-2.5 font-medium">Verdict</th>
-                    <th className="px-3.5 py-2.5 font-medium">Reason</th>
+                    <th className="px-4 py-3.5 font-semibold">#</th>
+                    <th className="px-4 py-3.5 font-semibold">Product</th>
+                    <th className="px-4 py-3.5 font-semibold">NAFDAC / Batch</th>
+                    <th className="px-4 py-3.5 font-semibold">Qty</th>
+                    <th className="px-4 py-3.5 font-semibold">Verdict</th>
+                    <th className="px-4 py-3.5 font-semibold">Reason</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {visibleResults.map((r) => {
                     const p = verdictPalette(r.verdict);
                     return (
-                      <tr key={r.row_index} data-testid="batch-result-row" data-verdict={r.verdict}>
-                        <td className="font-mono-tabular px-3.5 py-3 text-ink-3">{r.row_index}</td>
-                        <td className="px-3.5 py-3">
+                      <tr key={r.row_index} data-testid="batch-result-row" data-verdict={r.verdict} className="transition-colors hover:bg-raised/30">
+                        <td className="font-mono-tabular px-4 py-3.5 text-ink-3">{r.row_index}</td>
+                        <td className="px-4 py-3.5">
                           <p className="font-semibold text-ink">{r.product_name}</p>
                           <p className="text-[11px] text-ink-3">{r.stated_manufacturer || "No maker"}</p>
                         </td>
-                        <td className="font-mono-tabular px-3.5 py-3 text-ink-2">
+                        <td className="font-mono-tabular px-4 py-3.5 text-ink-2">
                           <p>{r.nafdac_reg_no || "No NRN"}</p>
                           <p className="text-[11px] text-ink-3">
                             {r.batch_no || "No batch"}
                             {r.exp_date ? ` · Exp ${r.exp_date}` : ""}
                           </p>
                         </td>
-                        <td className="font-mono-tabular px-3.5 py-3 text-ink">{r.quantity}</td>
-                        <td className="px-3.5 py-3">
-                          <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${p.badge}`}>
-                            <p.Icon className="h-3 w-3" strokeWidth={1.5} />
+                        <td className="font-mono-tabular px-4 py-3.5 text-ink">{r.quantity}</td>
+                        <td className="px-4 py-3.5">
+                          <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[10.5px] font-semibold ${p.badge}`}>
+                            <p.Icon className="h-3 w-3" strokeWidth={1.6} />
                             {p.label}
                           </span>
                         </td>
-                        <td className="px-3.5 py-3 text-ink-2">
+                        <td className="px-4 py-3.5 text-ink-2">
                           <p>{r.top_finding_title || r.headline}</p>
                           {r.nafdac_reg_no && (
                             <Link
-                              href={`/?nrn=${encodeURIComponent(r.nafdac_reg_no)}&name=${encodeURIComponent(r.product_name)}`}
-                              className="komb-no-print mt-0.5 inline-block text-[11px] font-medium text-brand hover:underline"
+                              href={`/scan?nrn=${encodeURIComponent(r.nafdac_reg_no)}&name=${encodeURIComponent(r.product_name)}`}
+                              className="komb-no-print mt-1 inline-block text-[11px] font-semibold text-brand hover:underline"
                             >
                               Open full check
                             </Link>

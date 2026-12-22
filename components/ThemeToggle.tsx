@@ -28,7 +28,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       role="radiogroup"
       aria-label="Theme"
       onKeyDown={onKeyDown}
-      className={`inline-flex items-center gap-0.5 rounded-xl border border-line bg-card p-0.5 ${className}`}
+      className={`komb-segment rounded-full p-0.5 ${className}`}
     >
       {OPTIONS.map(({ value, label, Icon }) => {
         const selected = choice === value;
@@ -43,8 +43,8 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
             tabIndex={selected ? 0 : -1}
             data-theme-option={value}
             onClick={() => setThemeChoice(value)}
-            className={`flex h-8 w-8 items-center justify-center rounded-[0.6rem] transition-colors ${
-              selected ? "bg-brand-tint text-brand" : "text-ink-3 hover:text-ink"
+            className={`flex h-8 w-8 items-center justify-center rounded-full transition-all ${
+              selected ? "bg-card text-brand shadow-float" : "text-ink-3 hover:text-ink"
             }`}
           >
             <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />

@@ -9,40 +9,40 @@
   --color-brand-deep: #2f3a8f;
   --color-on-fill: #ffffff;
 
-  --color-ink: #14161b;
-  --color-ink-2: #484e58;
-  --color-ink-3: #5d6470;
+  --color-ink: #0f1115;
+  --color-ink-2: #4b515c;
+  --color-ink-3: #68707d;
 
-  --color-canvas: #f5f4ef;
-  --color-rail: #eeede7;
+  --color-canvas: #f2f1ec;
+  --color-rail: #eae9e2;
   --color-card: #ffffff;
-  --color-raised: #f0efe9;
-  --color-line: #e2dfd6;
-  --color-line-strong: #d4d0c5;
+  --color-raised: #e8e6de;
+  --color-line: rgb(15 17 21 / 0.075);
+  --color-line-strong: rgb(15 17 21 / 0.13);
 
   --color-stop: #b42318;
   --color-stop-fill: #b42318;
-  --color-stop-tint: #fef3f2;
-  --color-stop-line: #fecdca;
+  --color-stop-tint: #fef2f1;
+  --color-stop-line: rgb(180 35 24 / 0.22);
 
   --color-caution: #b54708;
   --color-caution-fill: #b54708;
-  --color-caution-tint: #fffaeb;
-  --color-caution-line: #fedf89;
+  --color-caution-tint: #fff9eb;
+  --color-caution-line: rgb(181 71 8 / 0.24);
 
   --color-safe: #0f5d46;
   --color-safe-fill: #0f5d46;
   --color-safe-tint: #ecfdf5;
-  --color-safe-line: #a7f3d0;
+  --color-safe-line: rgb(15 93 70 / 0.22);
 
   --color-info: #475467;
   --color-info-fill: #475467;
 
   --radius-panel: 1.75rem;
-  --radius-tile: 1.25rem;
-  --shadow-panel: 0 1px 2px rgb(20 22 27 / 0.04), 0 12px 32px -12px rgb(20 22 27 / 0.1);
-  --shadow-float: 0 1px 2px rgb(20 22 27 / 0.04), 0 6px 20px -8px rgb(20 22 27 / 0.08);
-  --shadow-composer: 0 2px 6px rgb(20 22 27 / 0.05), 0 14px 32px -10px rgb(20 22 27 / 0.14);
+  --radius-tile: 1.375rem;
+  --shadow-panel: 0 1px 2px rgb(8 9 11 / 0.04), 0 18px 44px -20px rgb(8 9 11 / 0.14);
+  --shadow-float: 0 1px 2px rgb(8 9 11 / 0.04), 0 10px 26px -14px rgb(8 9 11 / 0.1);
+  --shadow-composer: 0 2px 6px rgb(8 9 11 / 0.05), 0 20px 44px -16px rgb(8 9 11 / 0.16);
 
   --ease-komb: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -137,41 +137,41 @@
   --color-brand-hover: #b4bcff;
   --color-brand-fill: #4955c9;
   --color-brand-fill-hover: #5864d8;
-  --color-brand-tint: #1b2040;
+  --color-brand-tint: rgb(73 85 201 / 0.18);
   --color-on-fill: #ffffff;
 
-  --color-ink: #f3f4f6;
-  --color-ink-2: #a8b0be;
-  --color-ink-3: #8f97a8;
+  --color-ink: #f3f3f4;
+  --color-ink-2: #a2a3ac;
+  --color-ink-3: #7c7f8a;
 
   --color-canvas: #08090b;
-  --color-rail: #0e0f13;
-  --color-card: #0e0f13;
-  --color-raised: #131419;
-  --color-line: #232734;
-  --color-line-strong: #32384a;
+  --color-rail: #0d0e12;
+  --color-card: #111319;
+  --color-raised: #171a22;
+  --color-line: rgb(255 255 255 / 0.065);
+  --color-line-strong: rgb(255 255 255 / 0.11);
 
   --color-stop: #fca5a5;
   --color-stop-fill: #c83228;
-  --color-stop-tint: #231315;
-  --color-stop-line: #5c2326;
+  --color-stop-tint: rgb(200 50 40 / 0.14);
+  --color-stop-line: rgb(252 165 165 / 0.22);
 
   --color-caution: #fcd34d;
   --color-caution-fill: #b45309;
-  --color-caution-tint: #211a10;
-  --color-caution-line: #573d18;
+  --color-caution-tint: rgb(180 83 9 / 0.15);
+  --color-caution-line: rgb(252 211 77 / 0.24);
 
   --color-safe: #6ee7b7;
   --color-safe-fill: #0f7657;
-  --color-safe-tint: #0f211b;
-  --color-safe-line: #1f4e3f;
+  --color-safe-tint: rgb(15 118 87 / 0.16);
+  --color-safe-line: rgb(110 231 183 / 0.22);
 
   --color-info: #cbd5e1;
   --color-info-fill: #475467;
 
-  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 12px 32px -12px rgb(0 0 0 / 0.6);
-  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 22px -8px rgb(0 0 0 / 0.55);
-  --shadow-composer: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 14px 36px -8px rgb(0 0 0 / 0.72);
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 22px 50px -22px rgb(0 0 0 / 0.82);
+  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 32px -18px rgb(0 0 0 / 0.72);
+  --shadow-composer: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 20px 48px -16px rgb(0 0 0 / 0.88);
 }
 
 @layer base {
@@ -199,21 +199,140 @@ body {
 }
 
 .komb-lens-light {
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand) 16%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand) 18%, transparent), transparent);
 }
 
 .komb-grade {
-  --komb-grade-strength: 6%;
+  --komb-grade-strength: 5%;
   background:
-    radial-gradient(1040px 460px at 50% -140px, color-mix(in srgb, var(--color-brand) var(--komb-grade-strength), transparent), transparent 72%),
+    radial-gradient(1200px 440px at 50% -180px, color-mix(in srgb, var(--color-brand) var(--komb-grade-strength), transparent), transparent 72%),
     var(--color-canvas);
 }
 
 :root[data-theme="dark"] .komb-grade {
-  --komb-grade-strength: 11%;
+  --komb-grade-strength: 12%;
   background:
-    radial-gradient(1040px 460px at 50% -140px, color-mix(in srgb, var(--color-brand-fill) var(--komb-grade-strength), transparent), transparent 72%),
+    radial-gradient(1200px 460px at 50% -180px, color-mix(in srgb, var(--color-brand-fill) var(--komb-grade-strength), transparent), transparent 72%),
     var(--color-canvas);
+}
+
+.komb-surface {
+  background: var(--color-card);
+  border-radius: 1.375rem;
+  box-shadow:
+    0 0 0 1px rgb(15 17 21 / 0.045),
+    var(--shadow-float);
+}
+
+:root[data-theme="dark"] .komb-surface {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.03) 0%, rgb(255 255 255 / 0) 100%), var(--color-card);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.085),
+    0 0 0 1px rgb(255 255 255 / 0.05),
+    0 18px 40px -20px rgb(0 0 0 / 0.8);
+}
+
+.komb-surface-interactive {
+  transition: transform 240ms var(--ease-out-expo), box-shadow 240ms ease, background-color 200ms ease;
+}
+
+.komb-surface-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-brand) 26%, transparent),
+    0 18px 40px -18px color-mix(in srgb, var(--color-brand) 24%, rgb(8 9 11 / 0.14));
+}
+
+:root[data-theme="dark"] .komb-surface-interactive:hover {
+  box-shadow:
+    inset 0 1px 0 rgb(180 188 255 / 0.24),
+    0 0 0 1px rgb(154 164 255 / 0.24),
+    0 22px 48px -20px rgb(0 0 0 / 0.9);
+}
+
+.komb-slab {
+  background: var(--color-card);
+  border-radius: 1.375rem;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgb(15 17 21 / 0.045),
+    var(--shadow-panel);
+}
+
+:root[data-theme="dark"] .komb-slab {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.035) 0%, rgb(255 255 255 / 0) 100%), var(--color-card);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    0 0 0 1px rgb(255 255 255 / 0.055),
+    0 22px 50px -22px rgb(0 0 0 / 0.88);
+}
+
+.komb-inset {
+  background: color-mix(in srgb, var(--color-raised) 74%, var(--color-canvas));
+  border-radius: 1rem;
+  box-shadow: inset 0 1px 2px rgb(8 9 11 / 0.045);
+}
+
+:root[data-theme="dark"] .komb-inset {
+  background: rgb(255 255 255 / 0.032);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.komb-field {
+  background: color-mix(in srgb, var(--color-raised) 62%, var(--color-card));
+  border-radius: 0.875rem;
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px rgb(15 17 21 / 0.07);
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.komb-field:focus {
+  background: var(--color-card);
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-brand),
+    0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent);
+}
+
+:root[data-theme="dark"] .komb-field {
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.075);
+}
+
+:root[data-theme="dark"] .komb-field:focus {
+  background: rgb(255 255 255 / 0.065);
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-brand),
+    0 0 0 3px rgb(154 164 255 / 0.16);
+}
+
+.komb-page-band {
+  background:
+    radial-gradient(900px 320px at 14% -80px, color-mix(in srgb, var(--color-brand) 9%, transparent), transparent 72%),
+    color-mix(in srgb, var(--color-rail) 68%, var(--color-canvas));
+  box-shadow: inset 0 -1px 0 var(--color-line);
+}
+
+:root[data-theme="dark"] .komb-page-band {
+  background:
+    radial-gradient(900px 340px at 14% -80px, rgb(73 85 201 / 0.2), transparent 72%),
+    linear-gradient(180deg, #0d0f15 0%, #08090b 100%);
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.06);
+}
+
+.komb-segment {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--color-raised) 82%, var(--color-canvas));
+  box-shadow: inset 0 1px 2px rgb(8 9 11 / 0.05);
+}
+
+:root[data-theme="dark"] .komb-segment {
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
 }
 
 .komb-composer-dock {
