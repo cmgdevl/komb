@@ -350,44 +350,44 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
               <div
                 key={row.id}
                 data-testid="intake-draft-row"
-                className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-raised/50 p-2.5 sm:grid-cols-12"
+                className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-raised/50 p-2.5 sm:grid-cols-[minmax(0,2.6fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,1.4fr)_minmax(0,2.2fr)_minmax(96px,1.1fr)]"
               >
                 <input
                   value={row.product_name}
                   onChange={(e) => updateRow(row.id, { product_name: e.target.value })}
                   placeholder={`#${idx + 1} Medicine name`}
                   aria-label={`Row ${idx + 1} medicine name`}
-                  className={`sm:col-span-3 ${inputClass}`}
+                  className={inputClass}
                 />
                 <input
                   value={row.nafdac_reg_no}
                   onChange={(e) => updateRow(row.id, { nafdac_reg_no: e.target.value })}
                   placeholder="NAFDAC no"
                   aria-label={`Row ${idx + 1} NAFDAC reg no`}
-                  className={`font-mono-tabular sm:col-span-2 ${inputClass}`}
+                  className={`font-mono-tabular ${inputClass}`}
                 />
                 <input
                   value={row.batch_no}
                   onChange={(e) => updateRow(row.id, { batch_no: e.target.value })}
                   placeholder="Batch no"
                   aria-label={`Row ${idx + 1} batch no`}
-                  className={`font-mono-tabular sm:col-span-2 ${inputClass}`}
+                  className={`font-mono-tabular ${inputClass}`}
                 />
                 <input
                   value={row.exp_date}
                   onChange={(e) => updateRow(row.id, { exp_date: e.target.value })}
                   placeholder="Expiry (2028-06)"
                   aria-label={`Row ${idx + 1} expiry`}
-                  className={`font-mono-tabular sm:col-span-2 ${inputClass}`}
+                  className={`font-mono-tabular ${inputClass}`}
                 />
                 <input
                   value={row.stated_manufacturer}
                   onChange={(e) => updateRow(row.id, { stated_manufacturer: e.target.value })}
                   placeholder="Manufacturer"
                   aria-label={`Row ${idx + 1} manufacturer`}
-                  className={`sm:col-span-2 ${inputClass}`}
+                  className={inputClass}
                 />
-                <div className="flex items-center gap-1.5 sm:col-span-1">
+                <div className="flex items-center gap-1.5">
                   <input
                     type="number"
                     min={1}
@@ -395,7 +395,7 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
                     value={row.quantity}
                     onChange={(e) => updateRow(row.id, { quantity: Math.max(1, Number(e.target.value) || 1) })}
                     aria-label={`Row ${idx + 1} quantity`}
-                    className={`font-mono-tabular ${inputClass}`}
+                    className={`font-mono-tabular min-w-[54px] text-center ${inputClass}`}
                   />
                   <button
                     type="button"

@@ -240,6 +240,55 @@ async function main() {
       expect(unauthGet.status === 401, `unauthenticated GET got ${unauthGet.status}`);
     });
 
+    await step("API: /api/pharmacy/batch screens mixed delivery manifest accurately", async () => {
+      const res = await fetch(`${base}/api/pharmacy/batch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lga: "Ilorin South",
+          supplier: "Kwara Central Distributors",
+          items: [
+            {
+              product_name: "Emzor Paracetamol 500mg Tablets",
+              nafdac_reg_no: "04-0411",
+              batch_no: "EM2026",
+              exp_date: "2028-06",
+              stated_manufacturer: "Emzor Pharmaceutical Industries Ltd",
+              quantity: 24,
+            },
+            {
+              product_name: "BPPL Artemether/Lumefantrine",
+              nafdac_reg_no: "02-3457",
+              batch_no: "BP5203",
+              exp_date: "2027-09",
+              stated_manufacturer: "Bandaram Pharma Packteh Ltd",
+              quantity: 12,
+            },
+          ],
+        }),
+      });
+      expect(res.ok, `HTTP ${res.status}`);
+      const data = await res.json();
+      expect(data.summary.total === 2, `total ${data.summary.total}`);
+      expect(data.summary.quarantine === 1, `quarantine ${data.summary.quarantine}`);
+      expect(data.summary.clear === 1, `clear ${data.summary.clear}`);
+    });
+
+    await step("API: /api/alerts/subscribe validates input and accepts Kwara LGA subscription", async () => {
+      const bad = await fetch(`${base}/api/alerts/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lga: "Ilorin South", channel: "email", destination: "not-an-email" }),
+      });
+      expect(bad.status === 400, `invalid email got ${bad.status}`);
+      const ok = await fetch(`${base}/api/alerts/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lga: "Ilorin South", channel: "whatsapp", destination: "+2348012345678" }),
+      });
+      expect(ok.status === 201, `valid subscribe got ${ok.status}`);
+    });
+
     await step("Page loads with no console errors, no sample-data banner, Online badge, empty ledger", async () => {
       const context = await browser.newContext();
       const page = await context.newPage();
@@ -296,13 +345,49 @@ async function main() {
       expect((await p.getByTestId("blacklist-card").count()) === seed.blacklisted_manufacturers.length, "all blacklisted shown");
       await p.getByTestId("tab-registry").click();
       expect((await p.getByTestId("registry-card").count()) === seed.greenbook_registry.length, "all registry shown");
+      await p.getByTestId("tab-mas").click();
+      await p.getByText("PharmaSecure").waitFor({ timeout: 5_000 });
 
       await p.goto(`${base}/radar`, { waitUntil: "networkidle" });
       expect((await p.getByTestId("lga-grid").locator("button").count()) === 16, "all 16 Kwara LGAs shown");
+      await p.getByTestId("lga-subscribe-input").fill("+2348012345678");
+      await p.getByTestId("lga-subscribe-btn").click();
+      await p.getByTestId("lga-subscribe-status").waitFor({ timeout: 5_000 });
+
+      await p.goto(`${base}/pharmacy`, { waitUntil: "networkidle" });
+      await p.getByRole("button", { name: "Import CSV manifest" }).click();
+      await p
+        .getByTestId("csv-manifest-input")
+        .fill(
+          "Emzor Paracetamol 500mg, 04-0411, EM2601, 2028-06, Emzor Pharmaceutical Industries Ltd, 20\nAugmentin 625mg Tablets, 04-1928, AC3N, 2027-04, GlaxoSmithKline, 10"
+        );
+      await p.getByTestId("load-csv-rows-btn").click();
+      await p.getByTestId("run-batch-screen-btn").click();
+      await p.getByTestId("batch-report").waitFor({ timeout: 10_000 });
+      expect((await p.getByTestId("batch-quarantine-count").innerText()).trim() === "1", "1 quarantine carton");
+      expect((await p.getByTestId("batch-clear-count").innerText()).trim() === "1", "1 clear carton");
 
       await p.goto(`${base}/review`, { waitUntil: "networkidle" });
       await p.getByRole("heading", { name: /Alert & safety review console/ }).waitFor({ timeout: 5_000 });
+
       expect(errors.length === 0, `console errors on multi-page nav:\n${errors.join("\n")}`);
+      await context.close();
+    });
+
+    await step("Branded 404 page renders cleanly for unknown routes", async () => {
+      const { context, page: p } = await newPage(browser, base);
+      const res = await p.goto(`${base}/nonexistent-komb-route`, { waitUntil: "networkidle" });
+      expect(res?.status() === 404, `status ${res?.status()}`);
+      await p.getByRole("heading", { name: "Page not found" }).waitFor({ timeout: 5_000 });
+      await context.close();
+    });
+
+    await step("Live camera modal opens cleanly and supports closing without errors", async () => {
+      const { context, page: cp } = await newPage(browser, base);
+      await cp.getByRole("button", { name: "Open live camera viewfinder" }).click();
+      await cp.getByTestId("camera-modal").waitFor({ timeout: 5_000 });
+      await cp.getByRole("button", { name: "Close camera" }).click();
+      expect((await cp.getByTestId("camera-modal").count()) === 0, "camera modal closed");
       await context.close();
     });
 
