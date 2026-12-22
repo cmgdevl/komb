@@ -1,5 +1,5 @@
-const CACHE_NAME = "komb-pwa-v3";
-const PRECACHE_URLS = ["/", "/manifest.json", "/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE_NAME = "komb-pwa-v4";
+const PRECACHE_URLS = ["/", "/alerts", "/radar", "/manifest.json", "/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -23,7 +23,6 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
-  // Cache-first for immutable Next.js static chunks so offline hydration works reliably
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(
       caches.match(event.request).then(
@@ -41,7 +40,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first with cache fallback for pages & manifest
   event.respondWith(
     fetch(event.request)
       .then((res) => {

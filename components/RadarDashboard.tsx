@@ -1,0 +1,361 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import {
+  Activity,
+  ArrowRight,
+  Lock,
+  MapPin,
+  Radio,
+  RefreshCw,
+  ShieldAlert,
+} from "lucide-react";
+import { AppHeader } from "@/components/AppHeader";
+import type { ActiveRadarFeedItem, RadarFeedResponse } from "@/lib/client-stores";
+import type { LookupInsights } from "@/lib/lookups";
+import { readJsonSafely } from "@/lib/scan-errors";
+import { verdictPalette } from "@/lib/verdict-ui";
+import type { VerdictLevel } from "@/lib/schemas";
+
+function formatRelative(iso: string): string {
+  const mins = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.round(mins / 60);
+  return `${hrs}h ago`;
+}
+
+export function RadarDashboard({
+  kwaraLgas,
+  initialRadar,
+  initialInsights,
+  insightsProtected,
+  databaseConfigured,
+}: {
+  kwaraLgas: string[];
+  initialRadar: RadarFeedResponse;
+  initialInsights: LookupInsights | null;
+  insightsProtected: boolean;
+  databaseConfigured: boolean;
+}) {
+  const [radar, setRadar] = useState<RadarFeedResponse>(initialRadar);
+  const [insights, setInsights] = useState<LookupInsights | null>(initialInsights);
+  const [token, setToken] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [insightsError, setInsightsError] = useState<string | null>(null);
+  const [selectedLga, setSelectedLga] = useState<string>("ALL");
+
+  async function refreshAll(overrideToken?: string) {
+    setLoading(true);
+    setInsightsError(null);
+    const activeToken = (overrideToken ?? token).trim();
+    try {
+      const radarRes = await fetch("/api/radar", { cache: "no-store" });
+      const radarData = radarRes.ok ? ((await readJsonSafely(radarRes)) as RadarFeedResponse | undefined) : undefined;
+      if (radarData && Array.isArray(radarData.items)) {
+        setRadar(radarData);
+      }
+
+      if (databaseConfigured && (!insightsProtected || activeToken)) {
+        const headers: Record<string, string> = {};
+        if (activeToken) headers.Authorization = `Bearer ${activeToken}`;
+        const insRes = await fetch("/api/insights", { cache: "no-store", headers });
+        if (insRes.status === 401) {
+          setInsightsError("Invalid insights token.");
+        } else if (insRes.ok) {
+          const insData = (await readJsonSafely(insRes)) as LookupInsights | undefined;
+          if (insData) setInsights(insData);
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const lgaRadarMap = new Map<string, { clusters: number; tracked: number }>();
+  for (const item of radar.items) {
+    const prev = lgaRadarMap.get(item.lga) ?? { clusters: 0, tracked: 0 };
+    lgaRadarMap.set(item.lga, {
+      clusters: prev.clusters + (item.cluster_active ? 1 : 0),
+      tracked: prev.tracked + 1,
+    });
+  }
+
+  const lgaInsightMap = new Map<string, { checks: number; flagged: number }>();
+  for (const row of insights?.by_lga ?? []) {
+    lgaInsightMap.set(row.lga, { checks: row.checks, flagged: row.flagged });
+  }
+
+  const visibleItems: ActiveRadarFeedItem[] =
+    selectedLga === "ALL" ? radar.items : radar.items.filter((i) => i.lga === selectedLga);
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+      <AppHeader />
+
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 lg:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight text-ink">Kwara State LGA radar</h1>
+              <span className="font-mono-tabular rounded-full border border-line bg-card px-2.5 py-0.5 text-[11px] text-ink-2">
+                {radar.backend}
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-ink-2 sm:text-sm">
+              Rolling 48-hour batch surveillance across all 16 Kwara LGAs. Three separate phones flagging the same suspect batch trigger an active LGA cluster alert.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void refreshAll()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs font-medium text-ink hover:border-brand disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={1.5} />
+              Refresh live
+            </button>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-fill px-3.5 py-2 text-xs font-medium text-on-fill hover:bg-brand-fill-hover"
+            >
+              Check a pack
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+            </Link>
+          </div>
+        </div>
+
+        <section aria-label="Summary metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+            <p className="text-xs text-ink-3">Active LGA clusters (48h)</p>
+            <p
+              data-testid="dashboard-active-clusters"
+              className={`font-mono-tabular mt-1 text-2xl font-semibold ${radar.active_clusters > 0 ? "text-stop" : "text-ink"}`}
+            >
+              {radar.active_clusters}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+            <p className="text-xs text-ink-3">Watched batches (48h)</p>
+            <p className="font-mono-tabular mt-1 text-2xl font-semibold text-ink">{radar.total_tracked_batches}</p>
+          </div>
+          <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+            <p className="text-xs text-ink-3">Checks (last 7 days)</p>
+            <p className="font-mono-tabular mt-1 text-2xl font-semibold text-ink">
+              {insights ? insights.total_checks : databaseConfigured ? "Locked" : "No DB"}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+            <p className="text-xs text-ink-3">Unique phones (7d)</p>
+            <p className="font-mono-tabular mt-1 text-2xl font-semibold text-ink">
+              {insights ? insights.unique_devices : databaseConfigured ? "Locked" : "No DB"}
+            </p>
+          </div>
+        </section>
+
+        <section aria-labelledby="sightings-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="sightings-heading" className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <Radio className="h-4 w-4 text-brand" strokeWidth={1.5} />
+              Live 48h batch sightings
+            </h2>
+            <select
+              aria-label="Filter sightings by LGA"
+              value={selectedLga}
+              onChange={(e) => setSelectedLga(e.target.value)}
+              className="rounded-xl border border-line-strong bg-card px-3 py-1.5 text-xs text-ink outline-none focus:border-brand"
+            >
+              <option value="ALL">All 16 Kwara LGAs</option>
+              {kwaraLgas.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {visibleItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-line-strong bg-card/50 p-6 text-center text-xs text-ink-3">
+              No flagged batches in the last 48 hours{selectedLga !== "ALL" ? ` for ${selectedLga}` : ""}.
+            </div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {visibleItems.map((item) => {
+                const pct = Math.min(100, Math.round((item.unique_sightings_48h / item.threshold) * 100));
+                return (
+                  <article
+                    key={item.key}
+                    data-testid="dashboard-radar-item"
+                    className={`rounded-2xl border p-4 shadow-float ${
+                      item.cluster_active ? "border-stop-line bg-stop-tint" : "border-line bg-card"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink">
+                          {item.lga} · <span className="font-mono-tabular">{item.batch}</span>
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-2">{item.product}</p>
+                        {item.wards.length > 0 && (
+                          <p className="mt-1 text-[11px] text-ink-3">Wards: {item.wards.join(", ")}</p>
+                        )}
+                      </div>
+                      <span
+                        className={`font-mono-tabular shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          item.cluster_active ? "bg-stop-fill text-on-fill" : "border border-line bg-raised text-ink"
+                        }`}
+                      >
+                        {item.cluster_active
+                          ? `${item.unique_sightings_48h} · Cluster`
+                          : `${item.unique_sightings_48h} / ${item.threshold}`}
+                      </span>
+                    </div>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-line">
+                      <div
+                        className={`h-full rounded-full ${item.cluster_active ? "bg-stop-fill" : "bg-brand-fill"}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-ink-3">Last seen {formatRelative(item.last_seen_iso)}</p>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="lga-grid-heading" className="space-y-3">
+          <h2 id="lga-grid-heading" className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <MapPin className="h-4 w-4 text-brand" strokeWidth={1.5} />
+            16 Kwara State LGAs coverage
+          </h2>
+          <div data-testid="lga-grid" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {kwaraLgas.map((lgaName) => {
+              const r = lgaRadarMap.get(lgaName);
+              const ins = lgaInsightMap.get(lgaName);
+              const hasCluster = Boolean(r && r.clusters > 0);
+              return (
+                <button
+                  key={lgaName}
+                  type="button"
+                  onClick={() => setSelectedLga(selectedLga === lgaName ? "ALL" : lgaName)}
+                  className={`rounded-2xl border p-3 text-left transition-colors ${
+                    hasCluster
+                      ? "border-stop-line bg-stop-tint"
+                      : selectedLga === lgaName
+                        ? "border-brand bg-brand-tint"
+                        : "border-line bg-card hover:border-brand"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="truncate text-xs font-semibold text-ink">{lgaName}</p>
+                    {hasCluster && <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-stop" strokeWidth={1.5} />}
+                  </div>
+                  <p className="font-mono-tabular mt-1 text-[11px] text-ink-2">
+                    {r ? `${r.tracked} watched` : "0 watched"}
+                    {ins ? ` · ${ins.checks} checks` : ""}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section aria-labelledby="insights-heading" className="space-y-3">
+          <h2 id="insights-heading" className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <Activity className="h-4 w-4 text-brand" strokeWidth={1.5} />
+            7-day check breakdown
+          </h2>
+
+          {!databaseConfigured ? (
+            <p className="rounded-2xl border border-line bg-card p-4 text-xs text-ink-2">
+              Weekly lookup totals require Postgres (<code className="font-mono-tabular">DATABASE_URL</code>). The 48-hour LGA radar above still tracks batches.
+            </p>
+          ) : !insights ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void refreshAll(token);
+              }}
+              className="rounded-2xl border border-line-strong bg-card p-4 shadow-float"
+            >
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <Lock className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.5} />
+                Insights token required
+              </p>
+              <p className="mt-1 text-xs text-ink-2">
+                This server protects <code className="font-mono-tabular">/api/insights</code> with <code className="font-mono-tabular">INSIGHTS_TOKEN</code>.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <input
+                  type="password"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  placeholder="Enter INSIGHTS_TOKEN"
+                  className="min-w-[220px] flex-1 rounded-xl border border-line-strong bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-brand"
+                />
+                <button
+                  type="submit"
+                  disabled={loading || !token.trim()}
+                  className="rounded-xl bg-brand-fill px-4 py-2 text-xs font-medium text-on-fill hover:bg-brand-fill-hover disabled:opacity-50"
+                >
+                  Unlock insights
+                </button>
+              </div>
+              {insightsError && <p className="mt-2 text-xs text-stop">{insightsError}</p>}
+            </form>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-2">By verdict</h3>
+                {insights.by_verdict.length === 0 ? (
+                  <p className="mt-3 text-xs text-ink-3">No checks logged in the last 7 days.</p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {insights.by_verdict.map((v) => {
+                      const p = verdictPalette(v.verdict as VerdictLevel);
+                      const pct = insights.total_checks > 0 ? Math.round((v.checks / insights.total_checks) * 100) : 0;
+                      return (
+                        <li key={v.verdict} className="space-y-1 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`font-medium ${p.heading}`}>{p.label}</span>
+                            <span className="font-mono-tabular text-ink-2">
+                              {v.checks} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised">
+                            <div className="h-full rounded-full bg-brand-fill" style={{ width: `${pct}%` }} />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-2">Top checked medicines</h3>
+                {insights.top_products.length === 0 ? (
+                  <p className="mt-3 text-xs text-ink-3">No medicines checked in the last 7 days.</p>
+                ) : (
+                  <ul className="mt-3 divide-y divide-line text-xs">
+                    {insights.top_products.map((p) => (
+                      <li key={p.product} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                        <span className="truncate font-medium text-ink">{p.product}</span>
+                        <span className="font-mono-tabular shrink-0 text-ink-2">
+                          {p.checks} checks{p.flagged > 0 ? ` · ${p.flagged} flagged` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
