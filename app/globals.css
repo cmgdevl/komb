@@ -343,6 +343,31 @@ body {
   background-size: 200px 200px;
 }
 
+.komb-footer-wordmark {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 246, 250, 0.24) 0%,
+    rgba(154, 164, 255, 0.16) 48%,
+    rgba(73, 85, 201, 0.04) 84%,
+    rgba(5, 5, 5, 0) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.komb-footer-scrim {
+  background:
+    linear-gradient(
+      to bottom,
+      #050505 0%,
+      rgba(5, 5, 5, 0.86) 24%,
+      rgba(5, 5, 5, 0.56) 64%,
+      rgba(5, 5, 5, 0.88) 100%
+    );
+}
+
 @media (max-width: 639px) {
   input,
   select,

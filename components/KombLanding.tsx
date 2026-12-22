@@ -15,7 +15,6 @@ import {
   Radio,
   ScanLine,
   ShieldCheck,
-  Sparkles,
   Sprout,
   UtensilsCrossed,
   X,
@@ -118,6 +117,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
 
   const heroVideoRef = useCallback((el: HTMLVideoElement | null) => attachMotionVideo(el), []);
   const engineVideoRef = useCallback((el: HTMLVideoElement | null) => attachMotionVideo(el), []);
+  const footerVideoRef = useCallback((el: HTMLVideoElement | null) => attachMotionVideo(el), []);
 
   function handleQuickVerify(e: React.FormEvent) {
     e.preventDefault();
@@ -431,7 +431,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         </div>
       </section>
 
-      <section className="relative z-10 w-full border-t border-white/10 bg-[#050505] pb-12 pt-20 sm:pt-24">
+      <section className="relative z-10 w-full border-t border-white/10 bg-[#050505] py-20 sm:py-24">
         <div className="w-full px-5 sm:px-8 lg:px-12">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Link
@@ -485,52 +485,208 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
               </span>
             </Link>
           </div>
-
-          <div className="komb-glass mt-8 flex flex-col items-start justify-between gap-6 rounded-[24px] px-6 py-10 sm:flex-row sm:items-center sm:px-10">
-            <div>
-              <p className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] tracking-[0.14em] text-[#9aa4ff] uppercase">
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
-                Works online &amp; offline
-              </p>
-              <h2 className="mt-2 text-[clamp(24px,3vw,36px)] font-semibold tracking-[-0.025em] text-white">
-                Got a product in your hand right now?
-              </h2>
-            </div>
-            <Link href="/scan" className="komb-halo-btn h-12 shrink-0 px-7 text-[14px]">
-              <ScanLine className="h-4 w-4" strokeWidth={1.75} />
-              <span>Start instant check</span>
-            </Link>
-          </div>
-
-          <footer className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs text-white/48 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#2f3a8f] text-white">
-                <KombMark className="h-3 w-auto" />
-              </span>
-              <span className="font-medium text-white/80">Komb</span>
-              <span>·</span>
-              <span>AI reads packaging; deterministic code checks official records and GS1 math.</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <Link href="/scan" className="inline-flex h-9 items-center rounded-lg px-2.5 hover:text-white">
-                Scanner
-              </Link>
-              <Link href="/pharmacy" className="inline-flex h-9 items-center rounded-lg px-2.5 hover:text-white">
-                Stock intake
-              </Link>
-              <Link href="/alerts" className="inline-flex h-9 items-center rounded-lg px-2.5 hover:text-white">
-                Records
-              </Link>
-              <Link href="/radar" className="inline-flex h-9 items-center rounded-lg px-2.5 hover:text-white">
-                Radar
-              </Link>
-              <Link href="/review" className="inline-flex h-9 items-center rounded-lg px-2.5 hover:text-white">
-                Review
-              </Link>
-            </div>
-          </footer>
         </div>
       </section>
+
+      <footer className="relative z-10 w-full overflow-hidden border-t border-white/10 bg-[#050505]">
+        <video
+          ref={footerVideoRef}
+          src={HERO_VIDEO_URL}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+          className="komb-video-settle pointer-events-none absolute inset-0 h-full w-full -scale-y-100 object-cover object-bottom opacity-60 brightness-75"
+        />
+        <div className="komb-footer-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+
+        <div className="relative z-10 w-full">
+          <div className="grid w-full grid-cols-1 gap-8 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:items-end lg:px-12 lg:py-20">
+            <div className="lg:col-span-7">
+              <div className="komb-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-mono-tabular text-[11px] tracking-[0.14em] text-white/80 uppercase">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                <span>Works online &amp; offline · Zero account required</span>
+              </div>
+              <h2 className="mt-5 max-w-[16ch] text-[clamp(32px,4.4vw,62px)] font-semibold leading-[1.01] tracking-[-0.035em] text-white">
+                Check what is in your hand before you{" "}
+                <span className="font-editorial font-normal italic text-[#b4bcff]">buy</span> it.
+              </h2>
+            </div>
+
+            <div className="flex flex-col items-start gap-4 lg:col-span-5 lg:items-end">
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="/scan" className="komb-halo-btn h-12 px-7 text-[14px]">
+                  <ScanLine className="h-4 w-4" strokeWidth={1.75} />
+                  <span>Launch live scanner</span>
+                </Link>
+                <Link
+                  href="/pharmacy"
+                  className="komb-glass inline-flex h-12 items-center gap-2 rounded-full px-6 text-[13.5px] font-medium text-white transition-transform hover:scale-[1.02]"
+                >
+                  <span>Screen stock manifest</span>
+                  <ArrowUpRight className="h-4 w-4 text-[#9aa4ff]" strokeWidth={1.5} />
+                </Link>
+              </div>
+              <p className="font-mono-tabular text-[11.5px] text-white/55 lg:text-right">
+                NAFDAC Toll-Free:{" "}
+                <a href={`tel:${catalog.nafdac_contacts.complaints_toll_free}`} className="text-white/85 underline-offset-4 hover:underline">
+                  {catalog.nafdac_contacts.complaints_toll_free}
+                </a>{" "}
+                · Adverse reaction SMS:{" "}
+                <span className="text-white/85">PRASCOR {catalog.nafdac_contacts.adr_sms_shortcode}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="grid w-full grid-cols-1 divide-y divide-white/10 border-y border-white/10 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-12">
+            <div className="flex flex-col justify-between gap-6 px-5 py-8 sm:border-b sm:border-r sm:border-white/10 sm:px-8 lg:col-span-4 lg:border-b-0 lg:px-12">
+              <div>
+                <Link href="/" className="inline-flex h-9 items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2f3a8f] text-white shadow-[0_0_20px_rgba(73,85,201,0.55)]">
+                    <KombMark className="h-3.5 w-auto" />
+                  </span>
+                  <span className="text-[17px] font-semibold tracking-[-0.02em] text-white">Komb</span>
+                </Link>
+                <p className="mt-4 max-w-sm text-[13.5px] leading-relaxed text-white/62">
+                  AI reads packaging labels, barcodes, and QR links. Deterministic code checks official NAFDAC
+                  alerts, Greenbook records, SON certification syntax, and GS1 check digits.
+                </p>
+              </div>
+              <p className="font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-white/42">
+                Never certifies chemical purity · Built for Nigeria
+              </p>
+            </div>
+
+            <div className="px-5 py-8 sm:border-b sm:border-white/10 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:border-white/10">
+              <p className="font-mono-tabular text-[11px] font-medium tracking-[0.16em] text-[#9aa4ff] uppercase">
+                Scannable categories
+              </p>
+              <ul className="mt-4 space-y-1 text-[13.5px] text-white/70">
+                {PRODUCT_CATEGORIES.map((cat) => (
+                  <li key={cat.id}>
+                    <Link
+                      href={`/scan?category=${cat.id}`}
+                      className="inline-flex h-9 items-center gap-2 transition-colors hover:text-white"
+                    >
+                      <span>{cat.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="px-5 py-8 sm:border-r sm:border-white/10 sm:px-8 lg:col-span-2">
+              <p className="font-mono-tabular text-[11px] font-medium tracking-[0.16em] text-[#9aa4ff] uppercase">
+                Platform
+              </p>
+              <ul className="mt-4 space-y-1 text-[13.5px] text-white/70">
+                <li>
+                  <Link href="/scan" className="inline-flex h-9 items-center transition-colors hover:text-white">
+                    Live scanner
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/pharmacy" className="inline-flex h-9 items-center transition-colors hover:text-white">
+                    Bulk stock intake
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/alerts" className="inline-flex h-9 items-center transition-colors hover:text-white">
+                    Records &amp; MAS hub
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/radar" className="inline-flex h-9 items-center transition-colors hover:text-white">
+                    Kwara 48h radar
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/review" className="inline-flex h-9 items-center transition-colors hover:text-white">
+                    Human review queue
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div className="px-5 py-8 sm:px-8 lg:col-span-3 lg:pr-12">
+              <p className="font-mono-tabular text-[11px] font-medium tracking-[0.16em] text-[#9aa4ff] uppercase">
+                Official sources
+              </p>
+              <ul className="mt-4 space-y-1 text-[13.5px] text-white/70">
+                <li>
+                  <a
+                    href={catalog.nafdac_contacts.greenbook_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <span>NAFDAC Greenbook</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-white/40" strokeWidth={1.5} />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://nafdac.gov.ng/category/recalls-and-alerts/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <span>NAFDAC Recalls &amp; Alerts</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-white/40" strokeWidth={1.5} />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://son.gov.ng/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <span>SON MANCAP / SONCAP</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-white/40" strokeWidth={1.5} />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={catalog.nafdac_contacts.med_safety_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <span>Med Safety App</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-white/40" strokeWidth={1.5} />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`mailto:${catalog.nafdac_contacts.sf_alert_email}`}
+                    className="font-mono-tabular inline-flex h-9 items-center text-[12.5px] text-white/75 transition-colors hover:text-white"
+                  >
+                    {catalog.nafdac_contacts.sf_alert_email}
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="relative w-full overflow-hidden px-3 pt-4 sm:px-6 lg:px-10">
+            <div
+              aria-hidden="true"
+              className="komb-footer-wordmark pointer-events-none select-none text-center font-bold uppercase leading-[0.82] tracking-[-0.055em]"
+              style={{ fontSize: "clamp(84px, 24.5vw, 370px)" }}
+            >
+              KOMB
+            </div>
+          </div>
+
+          <div className="flex w-full flex-col items-start justify-between gap-2 border-t border-white/10 px-5 py-4 font-mono-tabular text-[11px] tracking-[0.08em] text-white/45 uppercase sm:flex-row sm:items-center sm:px-8 lg:px-12">
+            <span>Komb Verification · Kwara State, Nigeria</span>
+            <span>Dataset {catalog.dataset_version} · {catalog.counts.nafdac_alerts} alerts · {catalog.counts.greenbook_records} Greenbook records</span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
