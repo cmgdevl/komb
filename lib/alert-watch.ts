@@ -4,12 +4,26 @@ import { z } from "zod";
 import { IngestedAlertSchema, classifyAlertWithLiveGuardrails } from "@/lib/alert-ingest";
 import { db, hasDatabase } from "@/lib/db";
 import { lookupLiveGreenbookRecord } from "@/lib/greenbook-live";
+import type { ProductCategory } from "@/lib/product-codes";
 
 const LISTING_URL = "https://nafdac.gov.ng/category/recalls-and-alerts/";
 const UA = "Mozilla/5.0 (compatible; komb-alert-watch/1.0)";
 const MAX_NEW_PER_RUN = 5;
 
-const AgentAlertSchema = IngestedAlertSchema.extend({ is_medicine_alert: z.boolean() });
+const AlertCategorySchema = z.enum([
+  "medicine",
+  "food_beverage",
+  "cosmetics",
+  "electronics",
+  "agro_chemical",
+  "household_general",
+  "non_product",
+]);
+
+const AgentAlertSchema = IngestedAlertSchema.extend({
+  is_medicine_alert: z.boolean(),
+  product_category: AlertCategorySchema.default("medicine"),
+});
 type AgentAlert = z.infer<typeof AgentAlertSchema>;
 
 export interface AlertRecord {
@@ -17,6 +31,7 @@ export interface AlertRecord {
   date_issued: string;
   severity: string;
   product_name: string;
+  product_category?: ProductCategory;
   genuine_target?: string;
   active_ingredient: string;
   fabricated_reg_numbers: string[];
@@ -98,6 +113,18 @@ const INGEST_JSON_SCHEMA = {
   additionalProperties: false,
   properties: {
     is_medicine_alert: { type: "boolean" },
+    product_category: {
+      type: "string",
+      enum: [
+        "medicine",
+        "food_beverage",
+        "cosmetics",
+        "electronics",
+        "agro_chemical",
+        "household_general",
+        "non_product",
+      ],
+    },
     alert_id: { type: "string" },
     date_issued: { type: "string" },
     severity: { type: "string", enum: ["FALSIFIED", "COUNTERFEIT", "SUBSTANDARD", "RECALL"] },
@@ -112,6 +139,7 @@ const INGEST_JSON_SCHEMA = {
   },
   required: [
     "is_medicine_alert",
+    "product_category",
     "alert_id",
     "date_issued",
     "severity",
@@ -157,7 +185,7 @@ async function extract(text: string, alertId: string, apiKey: string): Promise<{
   const interaction = await ai.interactions.create({
     model,
     system_instruction:
-      "You are a NAFDAC regulatory alert normalizer. Set is_medicine_alert to true only when the notice is about a medicine (drug, vaccine, injection, syrup, tablet or similar) sold or likely sold in Nigeria; false for food, drinks, cosmetics, toothpaste, devices or general advice. Extract exact structured facts from the NAFDAC Public Alert notice into the JSON schema. Use ISO YYYY-MM-DD for date_issued when possible. Put a brand name in mimicked_brands ONLY when the counterfeit's brand spelling imitates a genuine brand; leave it empty otherwise. Never invent registration or batch numbers that are not in the notice.",
+      "You are a NAFDAC regulatory alert normalizer. Classify product_category as medicine, food_beverage, cosmetics, electronics, agro_chemical, household_general, or non_product (only for general policy press releases without a specific recalled or counterfeit product). Set is_medicine_alert to true if product_category is medicine. Extract exact structured facts from the NAFDAC Public Alert notice into the JSON schema. Use ISO YYYY-MM-DD for date_issued when possible. Put a brand name in mimicked_brands ONLY when the counterfeit's brand spelling imitates a genuine brand; leave it empty otherwise. Never invent registration or batch numbers that are not in the notice.",
     input: `Normalize this NAFDAC Public Alert notice (No. ${alertId}) into JSON:\n\n${text}`,
     generation_config: { thinking_level: "low", max_output_tokens: 1024 },
     response_format: {
@@ -194,7 +222,7 @@ export function keepNumbersInNotice<T extends { mentioned_reg_numbers: string[];
 export async function runAlertWatch(): Promise<{
   listed: number;
   new_found: number;
-  queued: Array<{ alert_id: string; product: string; model: string; medicine: boolean }>;
+  queued: Array<{ alert_id: string; product: string; model: string; medicine: boolean; category: string }>;
   errors: string[];
 }> {
   if (!hasDatabase()) throw new Error("DATABASE_URL is not set");
@@ -210,7 +238,7 @@ export async function runAlertWatch(): Promise<{
   for (const r of queuedRows.rows) held.add(r.alert_id);
   const fresh = listing.filter((a) => !held.has(a.alert_id));
 
-  const queued: Array<{ alert_id: string; product: string; model: string; medicine: boolean }> = [];
+  const queued: Array<{ alert_id: string; product: string; model: string; medicine: boolean; category: string }> = [];
   const errors: string[] = [];
   for (const alert of fresh.slice(0, MAX_NEW_PER_RUN)) {
     try {
@@ -227,14 +255,24 @@ export async function runAlertWatch(): Promise<{
         lookupLiveGreenbookRecord
       );
       for (const d of dropped) auditNotes.push(`GUARDRAIL: dropped "${d}", which the model returned but the notice does not contain.`);
-      const record = { ...normalizedRecord, source: "nafdac" as const };
-      const status = data.is_medicine_alert ? "pending" : "not_medicine";
+      const record: AlertRecord = {
+        ...normalizedRecord,
+        ...(data.product_category !== "non_product" ? { product_category: data.product_category } : {}),
+        source: "nafdac" as const,
+      };
+      const status = data.product_category === "non_product" ? "not_medicine" : "pending";
       await p.query(
         `INSERT INTO alert_queue (alert_id, title, source_url, status, model, record, audit_notes)
          VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (alert_id) DO NOTHING`,
         [alert.alert_id, title, alert.url, status, model, JSON.stringify(record), auditNotes]
       );
-      queued.push({ alert_id: alert.alert_id, product: data.product_name, model, medicine: data.is_medicine_alert });
+      queued.push({
+        alert_id: alert.alert_id,
+        product: data.product_name,
+        model,
+        medicine: data.is_medicine_alert,
+        category: data.product_category,
+      });
     } catch (err) {
       errors.push(`${alert.alert_id}: ${err instanceof Error ? err.message : String(err)}`);
     }

@@ -2,16 +2,24 @@ import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { approvedAlerts } from "@/lib/alert-watch";
-import type { VerdictLevel, VisionExtractedPack } from "@/lib/schemas";
-import { verifyDrugPack } from "@/lib/verification-engine";
+import {
+  ProductCategorySchema,
+  type VerdictLevel,
+  type VisionExtractedPack,
+} from "@/lib/schemas";
+import { verifyProductPack } from "@/lib/verification-engine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const BatchPackItemSchema = z.object({
+  product_category: ProductCategorySchema.optional(),
   product_name: z.string().max(160).optional().nullable(),
   active_ingredient: z.string().max(160).optional().nullable(),
   nafdac_reg_no: z.string().max(40).optional().nullable(),
+  son_cert_no: z.string().max(40).optional().nullable(),
+  barcode_gtin: z.string().max(32).optional().nullable(),
+  qr_url: z.string().max(320).optional().nullable(),
   batch_no: z.string().max(60).optional().nullable(),
   exp_date: z.string().max(30).optional().nullable(),
   stated_manufacturer: z.string().max(160).optional().nullable(),
@@ -31,7 +39,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error_code: "INVALID_REQUEST",
-        message: "Provide lga and 1 to 100 medicine carton entries.",
+        message: "Provide lga and 1 to 100 product carton entries.",
         issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
       },
       { status: 400 }
@@ -48,8 +56,11 @@ export async function POST(req: NextRequest) {
   };
 
   const results = items.map((item, index) => {
+    const category = item.product_category;
     const pack: VisionExtractedPack = {
-      is_medicine_pack: true,
+      is_medicine_pack: !category || category === "medicine",
+      is_scannable_product: true,
+      ...(category ? { product_category: category } : {}),
       image_quality: "good",
       nrn_panel_visible: true,
       manufacturer_panel_visible: true,
@@ -58,6 +69,11 @@ export async function POST(req: NextRequest) {
       active_ingredient: item.active_ingredient?.trim() || null,
       strength: null,
       nafdac_reg_no: item.nafdac_reg_no?.trim() || null,
+      son_cert_no: item.son_cert_no?.trim() || null,
+      barcode_gtin: item.barcode_gtin?.trim() || null,
+      qr_url: item.qr_url?.trim() || null,
+      serial_no: null,
+      seal_intact: null,
       batch_no: item.batch_no?.trim() || null,
       mfg_date: null,
       exp_date: item.exp_date?.trim() || null,
@@ -68,7 +84,7 @@ export async function POST(req: NextRequest) {
       unreadable_fields: [],
       low_confidence_fields: [],
     };
-    const verification = verifyDrugPack(pack, { lga, extra_alerts: extraAlerts });
+    const verification = verifyProductPack(pack, { lga, extra_alerts: extraAlerts });
     counts[verification.verdict] += 1;
     const topFinding =
       verification.findings.find((f) => f.severity === "CRITICAL") ??
@@ -79,8 +95,11 @@ export async function POST(req: NextRequest) {
     return {
       row_index: index + 1,
       quantity: item.quantity ?? 1,
-      product_name: pack.product_name || "Unnamed pack",
+      product_category: verification.product_category ?? "medicine",
+      product_name: pack.product_name || "Unnamed product",
       nafdac_reg_no: pack.nafdac_reg_no,
+      barcode_gtin: pack.barcode_gtin,
+      son_cert_no: pack.son_cert_no,
       batch_no: pack.batch_no,
       exp_date: pack.exp_date,
       stated_manufacturer: pack.stated_manufacturer,

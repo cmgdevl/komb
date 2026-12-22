@@ -5,9 +5,6 @@ import type {
   VisionExtractedPack,
 } from "@/lib/schemas";
 
-/**
- * Shared response + log record builder used by both /api/scan and offline browser execution.
- */
 export function buildScanResponse(params: {
   scanId: string;
   modeUsed: ScanResponse["mode_used"];
@@ -36,11 +33,12 @@ export function buildScanResponse(params: {
     scanned_at: scannedAt,
     mode_used: params.modeUsed,
     model_used: params.modelUsed,
+    product_category: params.verification.product_category ?? params.extracted.product_category,
     lga: params.lga,
     ward: params.ward,
     product_name: params.extracted.product_name || "Unknown Product",
-    nafdac_reg_no: params.extracted.nafdac_reg_no,
-    batch_no: params.extracted.batch_no,
+    nafdac_reg_no: params.extracted.nafdac_reg_no || params.extracted.son_cert_no || params.extracted.barcode_gtin || null,
+    batch_no: params.extracted.batch_no || params.extracted.serial_no || null,
     verdict: params.verification.verdict,
     has_anomaly: hasAnomaly,
     top_flag: topFlag,

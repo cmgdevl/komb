@@ -7,9 +7,17 @@ import {
 import { checkVisionBudget, resetLocalRateLimit } from "../lib/rate-limit";
 import type { VisionExtractedPack } from "../lib/schemas";
 import {
+  auditVerificationUrl,
+  classifyNafdacPrefix,
+  detectQuickCodeKind,
+  validateGtin,
+  validateSonCode,
+} from "../lib/product-codes";
+import {
   isValidNafdacSyntax,
   parseExpiryYearMonth,
   verifyDrugPack,
+  verifyProductPack,
 } from "../lib/verification-engine";
 import seedData from "../data/komb-seed-data.json";
 
@@ -499,6 +507,108 @@ async function runTests() {
     live_registry_record: { ...liveEmzor, nafdac_reg_no: "04-9999" },
   });
   assert.ok(!wrongNumber.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
+  passed++;
+
+  const validNigeriaEan = validateGtin("6151100040015");
+  assert.ok(validNigeriaEan?.valid);
+  assert.equal(validNigeriaEan?.format, "EAN-13");
+  assert.equal(validNigeriaEan?.gs1_origin, "Nigeria");
+  const badEan = validateGtin("6151100040019");
+  assert.equal(badEan?.valid, false);
+  assert.equal(badEan?.expected_check_digit, 5);
+  const validUpc = validateGtin("036000291452");
+  assert.ok(validUpc?.valid && validUpc.format === "UPC-A");
+  const validEan8 = validateGtin("96385074");
+  assert.ok(validEan8?.valid && validEan8.format === "EAN-8");
+  passed++;
+
+  assert.equal(classifyNafdacPrefix("01-4421")?.label, "Packaged Foods & Beverages");
+  assert.equal(classifyNafdacPrefix("02-3457")?.label, "Cosmetics & Chemicals");
+  assert.equal(classifyNafdacPrefix("04-0411")?.label, "Medicines & Drugs");
+  assert.equal(validateSonCode("FT-4421")?.scheme, "MANCAP");
+  assert.equal(validateSonCode("SONCAP-98211")?.scheme, "SONCAP");
+  assert.equal(validateSonCode("INVALID!!")?.valid, false);
+  assert.equal(auditVerificationUrl("https://nafdac-verify-ng.xyz/check?id=1")?.status, "SPOOFED");
+  assert.equal(auditVerificationUrl("https://greenbook.nafdac.gov.ng/")?.status, "OFFICIAL");
+  assert.equal(auditVerificationUrl("http://192.168.1.50/verify")?.status, "SPOOFED");
+  assert.equal(detectQuickCodeKind("6151100040015").kind, "barcode_gtin");
+  assert.equal(detectQuickCodeKind("FT-4421").kind, "son_cert_no");
+  assert.equal(detectQuickCodeKind("https://nafdac-check.xyz/x").kind, "qr_url");
+  passed++;
+
+  const electronicsPass = verifyProductPack(
+    makePack({
+      is_medicine_pack: false,
+      is_scannable_product: true,
+      product_category: "electronics",
+      product_name: "Anker 65W USB-C Power Adapter",
+      active_ingredient: null,
+      nafdac_reg_no: null,
+      son_cert_no: "FT-4421",
+      barcode_gtin: "6151100040015",
+      serial_no: "SN-ANK-88219",
+      seal_intact: true,
+      exp_date: null,
+      has_mas_scratch_panel: false,
+    }),
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(electronicsPass.verdict, "NO_ALERT_VERIFY_MAS");
+  assert.equal(electronicsPass.barcode_analysis?.valid, true);
+  assert.equal(electronicsPass.son_analysis?.valid, true);
+  assert.ok(!electronicsPass.findings.some((f) => f.code === "MISSING_NAFDAC_REG_NO"));
+  passed++;
+
+  const electronicsBadBarcode = verifyProductPack(
+    makePack({
+      is_medicine_pack: false,
+      is_scannable_product: true,
+      product_category: "electronics",
+      product_name: "Counterfeit Fast Charger 65W",
+      active_ingredient: null,
+      nafdac_reg_no: null,
+      barcode_gtin: "6151100040019",
+      seal_intact: false,
+      exp_date: null,
+    }),
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(electronicsBadBarcode.verdict, "CAUTION_CHECK_FURTHER");
+  assert.ok(electronicsBadBarcode.findings.some((f) => f.code === "INVALID_BARCODE_CHECKSUM"));
+  assert.ok(electronicsBadBarcode.findings.some((f) => f.code === "BROKEN_TAMPER_SEAL"));
+  passed++;
+
+  const spoofedQr = verifyProductPack(
+    makePack({
+      is_medicine_pack: false,
+      is_scannable_product: true,
+      product_category: "cosmetics",
+      product_name: "Counterfeit Skin Serum",
+      active_ingredient: null,
+      nafdac_reg_no: "02-8891",
+      qr_url: "https://nafdac-verify-ng.xyz/authentic?id=991",
+    }),
+    { lga: "Offa", reference_date: "2026-12" }
+  );
+  assert.equal(spoofedQr.verdict, "STOP_DO_NOT_TAKE");
+  assert.ok(spoofedQr.findings.some((f) => f.code === "SPOOFED_VERIFICATION_URL"));
+  passed++;
+
+  const foodPrefixMismatch = verifyProductPack(
+    makePack({
+      is_medicine_pack: false,
+      is_scannable_product: true,
+      product_category: "food_beverage",
+      product_name: "Packaged Infant Cereal",
+      active_ingredient: null,
+      nafdac_reg_no: "04-9898",
+      batch_no: "FD2026",
+      exp_date: "2028-05",
+    }),
+    { lga: "Ilorin West", reference_date: "2026-12" }
+  );
+  assert.equal(foodPrefixMismatch.verdict, "CAUTION_CHECK_FURTHER");
+  assert.ok(foodPrefixMismatch.findings.some((f) => f.code === "NAFDAC_CATEGORY_MISMATCH"));
   passed++;
 
   console.log(`engine: ${passed} passed`);

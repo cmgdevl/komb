@@ -1,4 +1,10 @@
 import { z } from "zod";
+import type {
+  GtinValidationResult,
+  ProductCategory,
+  QrUrlAuditResult,
+  SonValidationResult,
+} from "@/lib/product-codes";
 
 export const ALLOWED_IMAGE_MIME_TYPES = [
   "image/jpeg",
@@ -10,8 +16,19 @@ export const ALLOWED_IMAGE_MIME_TYPES = [
 
 export const ImageMimeSchema = z.enum(ALLOWED_IMAGE_MIME_TYPES);
 
+export const ProductCategorySchema = z.enum([
+  "medicine",
+  "food_beverage",
+  "cosmetics",
+  "electronics",
+  "agro_chemical",
+  "household_general",
+]);
+
 export const ExtractionSchema = z.object({
   is_medicine_pack: z.boolean(),
+  is_scannable_product: z.boolean().optional(),
+  product_category: ProductCategorySchema.optional(),
   image_quality: z.enum(["good", "blurry", "glare", "partial"]),
   nrn_panel_visible: z.boolean().nullable(),
   manufacturer_panel_visible: z.boolean().nullable(),
@@ -20,6 +37,11 @@ export const ExtractionSchema = z.object({
   active_ingredient: z.string().nullable(),
   strength: z.string().nullable(),
   nafdac_reg_no: z.string().nullable(),
+  son_cert_no: z.string().nullable().optional(),
+  barcode_gtin: z.string().nullable().optional(),
+  qr_url: z.string().nullable().optional(),
+  serial_no: z.string().nullable().optional(),
+  seal_intact: z.boolean().nullable().optional(),
   batch_no: z.string().nullable(),
   mfg_date: z.string().nullable(),
   exp_date: z.string().nullable(),
@@ -38,6 +60,18 @@ export const EXTRACTION_JSON_SCHEMA = {
   additionalProperties: false,
   properties: {
     is_medicine_pack: { type: "boolean" },
+    is_scannable_product: { type: "boolean" },
+    product_category: {
+      type: "string",
+      enum: [
+        "medicine",
+        "food_beverage",
+        "cosmetics",
+        "electronics",
+        "agro_chemical",
+        "household_general",
+      ],
+    },
     image_quality: {
       type: "string",
       enum: ["good", "blurry", "glare", "partial"],
@@ -49,6 +83,11 @@ export const EXTRACTION_JSON_SCHEMA = {
     active_ingredient: { type: ["string", "null"] },
     strength: { type: ["string", "null"] },
     nafdac_reg_no: { type: ["string", "null"] },
+    son_cert_no: { type: ["string", "null"] },
+    barcode_gtin: { type: ["string", "null"] },
+    qr_url: { type: ["string", "null"] },
+    serial_no: { type: ["string", "null"] },
+    seal_intact: { type: ["boolean", "null"] },
     batch_no: { type: ["string", "null"] },
     mfg_date: { type: ["string", "null"] },
     exp_date: { type: ["string", "null"] },
@@ -67,6 +106,8 @@ export const EXTRACTION_JSON_SCHEMA = {
   },
   required: [
     "is_medicine_pack",
+    "is_scannable_product",
+    "product_category",
     "image_quality",
     "nrn_panel_visible",
     "manufacturer_panel_visible",
@@ -75,6 +116,11 @@ export const EXTRACTION_JSON_SCHEMA = {
     "active_ingredient",
     "strength",
     "nafdac_reg_no",
+    "son_cert_no",
+    "barcode_gtin",
+    "qr_url",
+    "serial_no",
+    "seal_intact",
     "batch_no",
     "mfg_date",
     "exp_date",
@@ -95,10 +141,16 @@ export const ImagePayloadItemSchema = z.object({
 export type ImagePayloadItem = z.infer<typeof ImagePayloadItemSchema>;
 
 export const ManualPackSchema = z.object({
+  product_category: ProductCategorySchema.optional(),
   product_name: z.string().max(160).nullable().optional(),
   active_ingredient: z.string().max(160).nullable().optional(),
   strength: z.string().max(60).nullable().optional(),
   nafdac_reg_no: z.string().max(40).nullable().optional(),
+  son_cert_no: z.string().max(40).nullable().optional(),
+  barcode_gtin: z.string().max(32).nullable().optional(),
+  qr_url: z.string().max(320).nullable().optional(),
+  serial_no: z.string().max(80).nullable().optional(),
+  seal_intact: z.boolean().nullable().optional(),
   batch_no: z.string().max(60).nullable().optional(),
   exp_date: z.string().max(30).nullable().optional(),
   stated_manufacturer: z.string().max(160).nullable().optional(),
@@ -117,6 +169,7 @@ const BaseScanSchema = z.object({
 export const ScanRequestSchema = z.discriminatedUnion("mode", [
   BaseScanSchema.extend({
     mode: z.literal("image"),
+    product_category: ProductCategorySchema.optional(),
     images: z.array(ImagePayloadItemSchema).min(1).max(2).optional(),
     image_base64: z.string().min(64).optional(),
     image_mime_type: ImageMimeSchema.optional(),
@@ -194,6 +247,7 @@ export interface RadarSummary {
 
 export interface VerificationResult {
   verdict: VerdictLevel;
+  product_category?: ProductCategory;
   headline: string;
   next_step_summary: string;
   layers_checked: Array<{
@@ -203,6 +257,9 @@ export interface VerificationResult {
   }>;
   findings: VerificationFinding[];
   greenbook_comparison?: GreenbookComparison;
+  barcode_analysis?: GtinValidationResult;
+  son_analysis?: SonValidationResult;
+  qr_audit?: QrUrlAuditResult;
   radar?: RadarSummary;
   next_actions: {
     mas_sms_route?: {
@@ -233,6 +290,7 @@ export interface ClientLogRecord {
   scanned_at: string;
   mode_used: "live_vision" | "manual" | "offline_local";
   model_used?: string;
+  product_category?: ProductCategory;
   lga: string;
   ward?: string;
   product_name: string;

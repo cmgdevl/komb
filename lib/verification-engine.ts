@@ -1,4 +1,12 @@
 import seedData from "@/data/komb-seed-data.json";
+import {
+  auditVerificationUrl,
+  classifyNafdacPrefix,
+  getCategoryMeta,
+  type ProductCategory,
+  validateGtin,
+  validateSonCode,
+} from "@/lib/product-codes";
 import type {
   FindingSourceKind,
   GreenbookComparison,
@@ -16,6 +24,7 @@ export interface AlertEntry {
   date_issued: string;
   severity: string;
   product_name: string;
+  product_category?: ProductCategory;
   genuine_target?: string;
   active_ingredient: string;
   fabricated_reg_numbers: string[];
@@ -153,10 +162,6 @@ const MONTH_MAP: Record<string, string> = {
   december: "12",
 };
 
-/**
- * Normalizes NAFDAC registration numbers and batch codes, correcting common
- * camera OCR confusions (unicode dashes, leading "NAFDAC REG NO:", O->0, I->1 in serials).
- */
 export function normalizeRegNo(reg?: string | null): string {
   if (!reg) return "";
   let cleaned = reg
@@ -166,7 +171,6 @@ export function normalizeRegNo(reg?: string | null): string {
     .replace(/[^A-Z0-9-]/g, "")
     .trim();
 
-  // Correct classic OCR confusion on NAFDAC prefix (e.g. O4-1234 -> 04-1234) and numeric serial
   const nrnParts = cleaned.match(/^([A-Z0-9]{2,3})-([A-Z0-9]{4,7})$/);
   if (nrnParts) {
     let prefix = nrnParts[1];
@@ -211,13 +215,16 @@ function labelOf(kind: "alert" | "registry" | "blacklist", record?: { source?: s
   if (k === "greenbook_live") return kind === "registry" ? "live NAFDAC Greenbook" : NAFDAC_SOURCE[kind];
   return NAFDAC_SOURCE[kind];
 }
+
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const UNCERTAIN_READ_FIELDS = [
-  ["product_name", "medicine name"],
+  ["product_name", "product name"],
   ["nafdac_reg_no", "NAFDAC number"],
   ["batch_no", "batch number"],
   ["stated_manufacturer", "manufacturer"],
+  ["barcode_gtin", "barcode"],
+  ["son_cert_no", "SON mark"],
 ] as const;
 
 function joinLabels(labels: string[]): string {
@@ -235,9 +242,6 @@ export function getProductTokens(text?: string | null): string[] {
     );
 }
 
-// Words that belong to genuine medicines: registered product names, active
-// ingredients and the brands counterfeiters imitate. A scanned word in this set
-// is never treated as a counterfeit spelling.
 const KNOWN_GENUINE_TOKENS = new Set<string>([
   ...seedData.greenbook_registry.flatMap((e) => [
     ...getProductTokens(e.product_name),
@@ -254,8 +258,6 @@ function counterfeitNameTokens(alert: (typeof seedData.nafdac_alerts)[number]): 
   return getProductTokens(alert.product_name).filter((t) => t.length >= 5 && !KNOWN_GENUINE_TOKENS.has(t));
 }
 
-// A maker is often read together with its address ("T & K Pharma Nigeria PLC,
-// Plot 7, ..."), so the part before the first comma is compared too.
 export function entityMatches(input?: string | null, target?: string | null): boolean {
   const head = input?.split(",")[0];
   if (head && head !== input && entityMatchesWhole(head, target)) return true;
@@ -269,8 +271,6 @@ function entityMatchesWhole(input?: string | null, target?: string | null): bool
     return true;
   }
 
-  // Unique words, so a maker read together with its address ("Kovira
-  // Pharmaceuticals Ltd, Plot 7, Kovira Industrial Layout") still matches.
   const inputTokens = [...new Set(getCoreEntityTokens(input))];
   const targetTokens = [...new Set(getCoreEntityTokens(target))];
   if (inputTokens.length === 0 || targetTokens.length === 0) return false;
@@ -387,11 +387,6 @@ function upgradeStatus(current: LayerStatus, next: LayerStatus): LayerStatus {
   return rank[next] > rank[current] ? next : current;
 }
 
-// "product": the medicine on the pack is not the one registered to this number,
-// so the number is cloned. "maker": the medicine matches but the printed maker
-// is not the registered company, which also happens on genuine imports (the
-// registry lists the local importer, the pack the foreign factory) and on
-// contract-made packs, so it calls for a check rather than a stop.
 type RegistryComparison = "match" | "product" | "maker";
 
 function compareWithGreenbookRecord(
@@ -421,14 +416,11 @@ function compareWithGreenbookRecord(
   return makerMatches ? "match" : "maker";
 }
 
-// Brand words: product-name words that are not ingredient words.
 function brandTokens(name: string, ingredientTexts: string[]): string[] {
   const ingredientWords = new Set(ingredientTexts.flatMap((t) => getProductTokens(t)));
   return getProductTokens(name).filter((t) => !ingredientWords.has(t) && !/\d/.test(t));
 }
 
-// True only when both names carry brand words and none of them is the same word
-// or a small misread of it (one edit in 4 letters, at least one).
 function brandsClearlyDiffer(packName: string, registeredName: string, ingredientTexts: string[]): boolean {
   const packBrand = brandTokens(packName, ingredientTexts);
   const registeredBrand = brandTokens(registeredName, ingredientTexts);
@@ -441,20 +433,31 @@ function brandsClearlyDiffer(packName: string, registeredName: string, ingredien
   );
 }
 
-/**
- * Pure, offline-capable 5-layer deterministic verification engine.
- * Zero network calls, zero LLM inference.
- */
-export function verifyDrugPack(
+export function verifyProductPack(
   pack: VisionExtractedPack,
   context: ScanContext
 ): VerificationResult {
+  const explicitCategory = pack.product_category;
+  const category: ProductCategory = explicitCategory ?? "medicine";
+  const categoryMeta = getCategoryMeta(category);
+  const isMedicine = category === "medicine";
+
   const findings: VerificationFinding[] = [];
   let hasStopSignal = false;
   let hasCautionSignal = false;
   let needsSecondPhoto = false;
-  let stopReason: "alert" | "clone" | "blacklist" | "expired" | null = null;
-  let cautionReason: "cluster" | "lookalike" | "label" | "unclear" | "maker" | "registry" | null = null;
+  let stopReason: "alert" | "clone" | "blacklist" | "expired" | "spoof_url" | null = null;
+  let cautionReason:
+    | "cluster"
+    | "lookalike"
+    | "label"
+    | "unclear"
+    | "maker"
+    | "registry"
+    | "barcode"
+    | "qr_url"
+    | "seal"
+    | null = null;
   let greenbookComparison: GreenbookComparison | undefined;
 
   const layerStatus: Record<LayerName, LayerStatus> = {
@@ -470,6 +473,10 @@ export function verifyDrugPack(
   const productName = pack.product_name ?? "";
   const activeIngredient = pack.active_ingredient ?? "";
   const statedMaker = pack.stated_manufacturer ?? "";
+  const barcodeAnalysis = validateGtin(pack.barcode_gtin);
+  const sonAnalysis = validateSonCode(pack.son_cert_no);
+  const qrAudit = auditVerificationUrl(pack.qr_url);
+  const serialNo = pack.serial_no?.trim() || "";
 
   const localRecord = regNo
     ? seedData.greenbook_registry.find(
@@ -482,14 +489,12 @@ export function verifyDrugPack(
       : undefined;
   const gbRecord: RegistryRecord | undefined = localRecord ?? liveRecord;
 
-  // =========================================================================
-  // LAYER 1: Safety alerts and recalls cross-check
-  // =========================================================================
   const agentAlertIds = new Set((context.extra_alerts ?? []).map((a) => a.alert_id));
   const alertsToCheck: AlertEntry[] = [
     ...seedData.nafdac_alerts,
     ...(context.extra_alerts ?? []).filter((a) => !seedData.nafdac_alerts.some((h) => h.alert_id === a.alert_id)),
   ];
+
   for (const alert of alertsToCheck) {
     const fromAgent = agentAlertIds.has(alert.alert_id);
     const fabricatedMatch =
@@ -555,9 +560,6 @@ export function verifyDrugPack(
     }
   }
 
-  // =========================================================================
-  // LAYER 2: NAFDAC Blacklisted Manufacturers & Local Marketers Check
-  // =========================================================================
   if (statedMaker) {
     for (const banned of seedData.blacklisted_manufacturers) {
       if (
@@ -580,13 +582,38 @@ export function verifyDrugPack(
     }
   }
 
-  // =========================================================================
-  // LAYER 3: 3-Way Greenbook Cross-Check (Verified Real NRNs Only)
-  // =========================================================================
   let greenbookVerified = false;
+  const hasAlternateCode = Boolean(barcodeAnalysis || sonAnalysis || qrAudit || serialNo);
 
   if (!regNo) {
-    if (pack.nrn_panel_visible === false) {
+    if (!categoryMeta.requiresNafdac) {
+      if (!hasAlternateCode) {
+        if (pack.nrn_panel_visible === false) {
+          needsSecondPhoto = true;
+          layerStatus.GREENBOOK_3WAY = upgradeStatus(layerStatus.GREENBOOK_3WAY, "INFO");
+          findings.push({
+            layer: "GREENBOOK_3WAY",
+            severity: "INFO",
+            code: "IDENTIFIER_PANEL_NOT_VISIBLE",
+            title: "No barcode, SON mark, or serial panel visible on this side",
+            detail:
+              "Flip the box to show the EAN/UPC barcode, SON MANCAP/SONCAP certification mark, QR code, or serial plate, or type the code below.",
+          });
+        } else {
+          hasCautionSignal = true;
+          cautionReason = cautionReason ?? "label";
+          layerStatus.GREENBOOK_3WAY = upgradeStatus(layerStatus.GREENBOOK_3WAY, "WARN");
+          findings.push({
+            layer: "GREENBOOK_3WAY",
+            severity: "WARNING",
+            code: "MISSING_PRODUCT_IDENTIFIER",
+            title: "No barcode, SON mark, QR link, or registration number found",
+            detail:
+              "Genuine retail packaging usually carries an EAN/UPC barcode, SON MANCAP/SONCAP mark, serial number, or verification QR code. Inspect all sides before buying.",
+          });
+        }
+      }
+    } else if (pack.nrn_panel_visible === false) {
       needsSecondPhoto = true;
       layerStatus.GREENBOOK_3WAY = upgradeStatus(layerStatus.GREENBOOK_3WAY, "INFO");
       findings.push({
@@ -618,8 +645,9 @@ export function verifyDrugPack(
         severity: "WARNING",
         code: "MISSING_NAFDAC_REG_NO",
         title: "No NAFDAC registration number found",
-        detail:
-          "Every registered full medicine carton in Nigeria must carry a NAFDAC Registration Number. Please check all sides of the pack or choose a registered alternative.",
+        detail: isMedicine
+          ? "Every registered full medicine carton in Nigeria must carry a NAFDAC Registration Number. Please check all sides of the pack or choose a registered alternative."
+          : `Regulated ${categoryMeta.label.toLowerCase()} sold in Nigeria should carry a NAFDAC Registration Number. Check all sides of the pack before buying.`,
       });
     }
   } else if (!isValidNafdacSyntax(regNo)) {
@@ -631,7 +659,7 @@ export function verifyDrugPack(
       severity: "WARNING",
       code: "UNRECOGNIZED_NRN_FORMAT",
       title: `Unusual NAFDAC number format (${regNo})`,
-      detail: `Standard Nigerian drug numbers look like 04-1234, A4-1234, B4-1234, or A11-1234. Check whether a digit was misread above. You can correct it inline and re-check immediately.`,
+      detail: `Standard Nigerian NAFDAC numbers look like 04-1234, A4-1234, 01-1234, 02-1234, or A11-1234. Check whether a digit was misread above. You can correct it inline and re-check immediately.`,
       source_url: seedData.nafdac_contacts.greenbook_url,
     });
   } else if (gbRecord) {
@@ -663,7 +691,6 @@ export function verifyDrugPack(
         source_url: seedData.nafdac_contacts.greenbook_url,
       });
     } else if (!matched && kindOf(gbRecord) === "greenbook_live") {
-      // Parsed from the public Greenbook site, so a mismatch calls for a check, not a stop.
       hasCautionSignal = true;
       cautionReason = cautionReason ?? "registry";
       layerStatus.GREENBOOK_3WAY = "WARN";
@@ -704,7 +731,6 @@ export function verifyDrugPack(
         source_url: seedData.nafdac_contacts.greenbook_url,
       });
     }
-    // Renewal in progress is still lawful to sell; only a clearly lapsed registration is flagged.
     if (gbRecord.status && /expired|suspend|cancel|revok|withdraw|inactive/i.test(gbRecord.status)) {
       hasCautionSignal = true;
       cautionReason = cautionReason ?? "registry";
@@ -720,26 +746,162 @@ export function verifyDrugPack(
       });
     }
   } else {
-    layerStatus.GREENBOOK_3WAY = "INFO";
-    const whereChecked =
-      context.live_lookup === "not_found"
-        ? "Komb's records, and the live NAFDAC Greenbook search did not return it either. The Greenbook does not list every registered medicine"
-        : context.live_lookup === "unavailable"
-          ? "Komb's records, and the live NAFDAC Greenbook could not be reached just now"
-          : `Komb's ${seedData.greenbook_registry.length}-record offline index`;
+    const prefixClass = classifyNafdacPrefix(regNo);
+    if (
+      explicitCategory &&
+      prefixClass &&
+      !prefixClass.categories.includes(explicitCategory) &&
+      explicitCategory !== "household_general"
+    ) {
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "label";
+      layerStatus.GREENBOOK_3WAY = upgradeStatus(layerStatus.GREENBOOK_3WAY, "WARN");
+      findings.push({
+        layer: "GREENBOOK_3WAY",
+        severity: "WARNING",
+        code: "NAFDAC_CATEGORY_MISMATCH",
+        title: `NAFDAC prefix ${prefixClass.code}- belongs to ${prefixClass.label}, not ${categoryMeta.label}`,
+        detail: `Number ${regNo} uses a ${prefixClass.code}- prefix issued for ${prefixClass.label.toLowerCase()}, but this item is categorised as ${categoryMeta.label.toLowerCase()}. Counterfeiters sometimes copy unrelated registration numbers onto the wrong product type.`,
+        source_url: seedData.nafdac_contacts.greenbook_url,
+      });
+    } else {
+      layerStatus.GREENBOOK_3WAY = upgradeStatus(layerStatus.GREENBOOK_3WAY, "INFO");
+      const whereChecked =
+        context.live_lookup === "not_found"
+          ? "Komb's records, and the live NAFDAC Greenbook search did not return it either. The Greenbook does not list every registered product"
+          : context.live_lookup === "unavailable"
+            ? "Komb's records, and the live NAFDAC Greenbook could not be reached just now"
+            : `Komb's ${seedData.greenbook_registry.length}-record offline index`;
+      const prefixNote = prefixClass ? ` Prefix ${prefixClass.code}- matches ${prefixClass.label}.` : "";
+      findings.push({
+        layer: "GREENBOOK_3WAY",
+        severity: "INFO",
+        code: "REG_NO_NOT_IN_LOCAL_GREENBOOK",
+        title: `Valid format (${regNo}), no registry record found`,
+        detail: `This number uses valid NAFDAC syntax and has no active alert, but is not in ${whereChecked}.${prefixNote} That does not mean it is fake. Confirm on greenbook.nafdac.gov.ng${isMedicine ? " or scratch the MAS panel" : ""}.`,
+        source_url: seedData.nafdac_contacts.greenbook_url,
+      });
+    }
+  }
+
+  if (sonAnalysis) {
+    if (sonAnalysis.valid) {
+      if (layerStatus.GREENBOOK_3WAY === "INFO") {
+        layerStatus.GREENBOOK_3WAY = "PASS";
+      }
+      findings.push({
+        layer: "GREENBOOK_3WAY",
+        severity: "INFO",
+        code: "SON_CODE_SYNTAX_VALID",
+        title: `Valid SON ${sonAnalysis.scheme} format (${sonAnalysis.normalized})`,
+        detail: `Code ${sonAnalysis.normalized} matches Standards Organisation of Nigeria ${sonAnalysis.scheme} syntax. Confirm the physical SON hologram and certificate owner on son.gov.ng.`,
+        source_url: "https://son.gov.ng/",
+      });
+    } else {
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "label";
+      layerStatus.GREENBOOK_3WAY = upgradeStatus(layerStatus.GREENBOOK_3WAY, "WARN");
+      findings.push({
+        layer: "GREENBOOK_3WAY",
+        severity: "WARNING",
+        code: "UNRECOGNIZED_SON_FORMAT",
+        title: `Unusual SON certification code (${sonAnalysis.normalized})`,
+        detail:
+          "Genuine Nigerian SON MANCAP/SONCAP marks typically follow FT-XXXX, NIS-XXXX, MANCAP-XXXX, or SC-XXXXXX formats. Check if a character was misread or inspect the seal.",
+        source_url: "https://son.gov.ng/",
+      });
+    }
+  }
+
+  if (barcodeAnalysis) {
+    if (barcodeAnalysis.valid) {
+      if (!categoryMeta.requiresNafdac && layerStatus.GREENBOOK_3WAY === "INFO") {
+        layerStatus.GREENBOOK_3WAY = "PASS";
+      }
+      const originText = barcodeAnalysis.gs1_origin
+        ? ` GS1 prefix registered in ${barcodeAnalysis.gs1_origin}.`
+        : "";
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "INFO",
+        code: "BARCODE_CHECKSUM_VALID",
+        title: `Valid ${barcodeAnalysis.format} barcode (${barcodeAnalysis.normalized})`,
+        detail: `GS1 check digit (${barcodeAnalysis.actual_check_digit}) passed mathematical verification.${originText} Note: GS1 prefixes show where the barcode was registered, not always where the item was manufactured.`,
+      });
+    } else {
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "barcode";
+      layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
+      const reasonDetail =
+        barcodeAnalysis.format === "INVALID_LENGTH"
+          ? `Barcode "${barcodeAnalysis.normalized}" has ${barcodeAnalysis.normalized.length} digits instead of a standard 8, 12, 13, or 14-digit GS1 GTIN.`
+          : `${barcodeAnalysis.format} barcode "${barcodeAnalysis.normalized}" failed its GS1 Mod-10 check digit (ends in ${barcodeAnalysis.actual_check_digit}, mathematically expects ${barcodeAnalysis.expected_check_digit}).`;
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "WARNING",
+        code: "INVALID_BARCODE_CHECKSUM",
+        title: "Barcode failed GS1 check-digit verification",
+        detail: `${reasonDetail} Counterfeit cartons frequently print invented or altered barcodes. Check whether a digit was misread, or reject the item if the printed digits match.`,
+      });
+    }
+  }
+
+  if (qrAudit) {
+    if (qrAudit.status === "SPOOFED") {
+      hasStopSignal = true;
+      stopReason = stopReason ?? "spoof_url";
+      layerStatus.STATUTORY_AUDIT = "FAIL";
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "CRITICAL",
+        code: "SPOOFED_VERIFICATION_URL",
+        title: `QR verification link looks spoofed (${qrAudit.hostname ?? "invalid host"})`,
+        detail: `${qrAudit.reason} Counterfeiters print fake QR pages that always return "Genuine". Do not trust this code or enter personal details on that page.`,
+      });
+    } else if (qrAudit.status === "SUSPICIOUS") {
+      hasCautionSignal = true;
+      cautionReason = cautionReason ?? "qr_url";
+      layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "WARNING",
+        code: "SUSPICIOUS_QR_URL",
+        title: `Verification QR link needs caution (${qrAudit.hostname ?? "unverified"})`,
+        detail: qrAudit.reason,
+      });
+    } else if (qrAudit.status === "OFFICIAL") {
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "INFO",
+        code: "OFFICIAL_QR_DOMAIN",
+        title: `QR points to official domain (${qrAudit.hostname})`,
+        detail: qrAudit.reason,
+      });
+    } else {
+      findings.push({
+        layer: "STATUTORY_AUDIT",
+        severity: "INFO",
+        code: "QR_DOMAIN_HTTPS",
+        title: `QR link uses HTTPS (${qrAudit.hostname})`,
+        detail: qrAudit.reason,
+      });
+    }
+  }
+
+  if (pack.seal_intact === false) {
+    hasCautionSignal = true;
+    cautionReason = cautionReason ?? "seal";
+    layerStatus.STATUTORY_AUDIT = upgradeStatus(layerStatus.STATUTORY_AUDIT, "WARN");
     findings.push({
-      layer: "GREENBOOK_3WAY",
-      severity: "INFO",
-      code: "REG_NO_NOT_IN_LOCAL_GREENBOOK",
-      title: `Valid format (${regNo}), no registry record found`,
-      detail: `This number uses valid NAFDAC syntax and has no active alert, but is not in ${whereChecked}. That does not mean it is fake. Confirm on greenbook.nafdac.gov.ng or scratch the MAS panel.`,
-      source_url: seedData.nafdac_contacts.greenbook_url,
+      layer: "STATUTORY_AUDIT",
+      severity: "WARNING",
+      code: "BROKEN_TAMPER_SEAL",
+      title: "Tamper-evident seal appears broken or missing",
+      detail:
+        "Refilled bottles, swapped electronics, and tampered cartons often show broken seals, glue residue, or missing holograms. Inspect the contents carefully before paying.",
     });
   }
 
-  // =========================================================================
-  // LAYER 4: Statutory Label Forensics, Expiry & Deterministic Lookalike Audit
-  // =========================================================================
   if (
     pack.has_physical_factory_address === false &&
     pack.manufacturer_panel_visible !== false &&
@@ -753,8 +915,9 @@ export function verifyDrugPack(
       severity: "WARNING",
       code: "MISSING_PHYSICAL_ADDRESS",
       title: "No physical factory address visible",
-      detail:
-        "NAFDAC Drug Labelling Regulations require a complete physical manufacturing site address on full cartons. A website or email alone is not enough.",
+      detail: isMedicine
+        ? "NAFDAC Drug Labelling Regulations require a complete physical manufacturing site address on full cartons. A website or email alone is not enough."
+        : "Genuine regulated packaging must display a traceable manufacturer or importer street address. A website or phone number alone is a red flag.",
     });
   }
 
@@ -782,7 +945,7 @@ export function verifyDrugPack(
         severity: "CRITICAL",
         code: "EXPIRED_PRODUCT",
         title: `Expired in ${parsedExp}`,
-        detail: `This pack passed its expiry date (${parsedExp}) before ${refMonth}. Please return it to the pharmacy and do not take it.`,
+        detail: `This pack passed its expiry date (${parsedExp}) before ${refMonth}. Please return it to the seller and do not ${categoryMeta.consumeVerb} it.`,
       });
     }
   }
@@ -824,16 +987,14 @@ export function verifyDrugPack(
           ? `Brand spelling "${hit.token}" matches a counterfeit named in ${labelOf("alert", alert)} ${alert.alert_id}`
           : `Brand spelling "${hit.token}" closely mimics "${hit.target}"`,
         detail: hit.isCounterfeitName
-          ? `${capitalize(labelOf("alert", alert))} ${alert.alert_id} names ${alert.product_name} as counterfeit${imitated ? `, imitating genuine ${imitated}` : ""}. Inspect the batch number and ask a licensed pharmacist before taking.`
-          : `Counterfeiters flagged in ${labelOf("alert", alert)} ${alert.alert_id} used near-identical spellings to imitate genuine ${hit.target}. Inspect the batch number and ask a licensed pharmacist before taking.`,
+          ? `${capitalize(labelOf("alert", alert))} ${alert.alert_id} names ${alert.product_name} as counterfeit${imitated ? `, imitating genuine ${imitated}` : ""}. Inspect the batch number and verify before paying.`
+          : `Counterfeiters flagged in ${labelOf("alert", alert)} ${alert.alert_id} used near-identical spellings to imitate genuine ${hit.target}. Inspect the batch number and verify before paying.`,
         source_url: alert.source_url,
         source_kind: kindOf(alert),
       });
     }
   }
 
-  // A green result must rest on a confident read. If the model was unsure of a
-  // field the checks above depend on, a misread could have hidden a match.
   const uncertainFields = UNCERTAIN_READ_FIELDS.filter(
     ([field]) => (pack.low_confidence_fields ?? []).includes(field) && Boolean(pack[field])
   ).map(([, label]) => label);
@@ -850,9 +1011,6 @@ export function verifyDrugPack(
     });
   }
 
-  // =========================================================================
-  // LAYER 5: Shared 48h LGA Outbreak Cluster Radar (Server-Deduplicated)
-  // =========================================================================
   const radar = context.radar_summary;
   if (radar) {
     if (radar.cluster_active) {
@@ -865,7 +1023,7 @@ export function verifyDrugPack(
         severity: "CRITICAL",
         code: "LOCAL_OUTBREAK_CLUSTER",
         title: `${radar.unique_sightings_48h} people flagged this batch in ${radar.lga}`,
-        detail: `${radar.unique_sightings_48h} separate devices flagged Batch ${batchNo || "unknown"} across ${radar.lga} LGA${wardText} in the last 48 hours. Avoid this batch and share the report with NAFDAC.`,
+        detail: `${radar.unique_sightings_48h} separate devices flagged Batch ${batchNo || "unknown"} across ${radar.lga} LGA${wardText} in the last 48 hours. Avoid this batch and share the report with regulators.`,
       });
     } else if (radar.unique_sightings_48h > 0) {
       layerStatus.LGA_RADAR = "INFO";
@@ -882,27 +1040,31 @@ export function verifyDrugPack(
     }
   }
 
-  // =========================================================================
-  // Warm, Calm, Consistent Verdict & Next-Step Copy
-  // =========================================================================
   let verdict: VerdictLevel = "NO_ALERT_VERIFY_MAS";
-  let headline = "No warnings found: confirm the physical pack before taking";
-  let nextStepSummary =
-    "Nothing on this label matched an alert, the blacklist, or a cloned registration number. Because a photo cannot test the medicine inside, scratch the silver MAS panel if present or confirm on Greenbook before taking.";
+  let headline = isMedicine
+    ? "No warnings found: confirm the physical pack before taking"
+    : `No warnings found: inspect physical seals before you ${categoryMeta.consumeVerb} this item`;
+  let nextStepSummary = isMedicine
+    ? "Nothing on this label matched an alert, the blacklist, or a cloned registration number. Because a photo cannot test the medicine inside, scratch the silver MAS panel if present or confirm on Greenbook before taking."
+    : "No active recall, blacklist hit, barcode checksum error, or spoofed QR domain appeared. Because counterfeiters can still copy packaging, verify the tamper seal, print quality, and manufacturer channel before paying.";
 
   if (hasStopSignal) {
     verdict = "STOP_DO_NOT_TAKE";
+    const actionPhrase = isMedicine ? "Do not take this pack" : `Do not ${categoryMeta.consumeVerb} or buy this product`;
     if (stopReason === "alert") {
-      headline = "Do not take this pack: it matches an active safety alert";
+      headline = `${actionPhrase}: it matches an active safety alert`;
     } else if (stopReason === "clone") {
-      headline = "Do not take this pack: its NAFDAC number belongs to another medicine";
+      headline = `${actionPhrase}: its NAFDAC number belongs to another medicine`;
     } else if (stopReason === "blacklist") {
-      headline = "Do not take this pack: the listed company is blacklisted";
+      headline = `${actionPhrase}: the listed company is blacklisted`;
+    } else if (stopReason === "spoof_url") {
+      headline = `${actionPhrase}: its verification QR points to a spoofed domain`;
     } else {
-      headline = "Do not take this pack: it is past its expiry date";
+      headline = `${actionPhrase}: it is past its expiry date`;
     }
-    nextStepSummary =
-      "Set this pack aside and do not pay for or swallow it. You can copy or send the pre-filled report below straight to NAFDAC so they can protect other families nearby.";
+    nextStepSummary = isMedicine
+      ? "Set this pack aside and do not pay for or swallow it. You can copy or send the pre-filled report below straight to NAFDAC so they can protect other families nearby."
+      : "Set this item aside and do not pay for it. You can submit the pre-filled report below so regulators and local buyers in your LGA are warned.";
   } else if (hasCautionSignal) {
     verdict = "CAUTION_CHECK_FURTHER";
     if (cautionReason === "cluster") {
@@ -910,7 +1072,13 @@ export function verifyDrugPack(
     } else if (cautionReason === "unclear") {
       headline = "Pause: this photo was too unclear to clear the pack";
     } else if (cautionReason === "lookalike") {
-      headline = "Pause: this brand name closely mimics a counterfeited medicine";
+      headline = "Pause: this brand name closely mimics a counterfeited product";
+    } else if (cautionReason === "barcode") {
+      headline = "Pause: the barcode failed GS1 check-digit verification";
+    } else if (cautionReason === "qr_url") {
+      headline = "Pause: the verification QR link looks suspicious";
+    } else if (cautionReason === "seal") {
+      headline = "Pause: the tamper-evident seal appears broken or missing";
     } else if (cautionReason === "maker") {
       headline = "Pause: the maker on this pack differs from the registry record";
     } else if (cautionReason === "registry") {
@@ -918,23 +1086,30 @@ export function verifyDrugPack(
     } else {
       headline = "Pause: important safety details on this pack need a closer check";
     }
-    nextStepSummary =
-      "Hold off before taking this medicine. Double-check any misread fields below, ask the pharmacist to show the full outer carton, scratch the MAS panel if present, or report suspect stock to NAFDAC.";
+    nextStepSummary = isMedicine
+      ? "Hold off before taking this medicine. Double-check any misread fields below, ask the pharmacist to show the full outer carton, scratch the MAS panel if present, or report suspect stock to NAFDAC."
+      : "Hold off before buying. Double-check any misread barcode or code below, inspect the seal and packaging print, or report suspect stock.";
   } else if (needsSecondPhoto) {
     verdict = "INCOMPLETE_PHOTO";
-    headline = "Turn the box over so we can check its NAFDAC number";
-    nextStepSummary =
-      "No alert appeared on the front label, but the NAFDAC Registration Number wasn't in view. Add a quick photo of the back or side panel, or type the NRN inline below, to complete your check.";
+    headline = categoryMeta.requiresNafdac
+      ? "Turn the box over so we can check its NAFDAC number"
+      : "Turn the box over so we can scan its barcode, SON mark, or serial";
+    nextStepSummary = categoryMeta.requiresNafdac
+      ? "No alert appeared on the front label, but the NAFDAC Registration Number wasn't in view. Add a quick photo of the back or side panel, or type the NRN inline below, to complete your check."
+      : "No alert appeared on the front face, but the barcode, SON mark, QR code, or serial plate wasn't in view. Add a back photo or type the code below.";
   } else if (greenbookVerified) {
     headline = `No warnings found: registration matches the ${labelOf("registry", gbRecord)}`;
     nextStepSummary = statedMaker
       ? `The registration number, medicine name, and manufacturer all match the ${labelOf("registry", gbRecord)}. Scratch the silver MAS panel if present to confirm this exact physical pack.`
       : `The registration number and medicine name match the ${labelOf("registry", gbRecord)}. The manufacturer wasn't readable, so check the pack names ${gbRecord?.manufacturer ?? "the registered company"}, then scratch the silver MAS panel if present.`;
+  } else if (!isMedicine && barcodeAnalysis?.valid && sonAnalysis?.valid) {
+    headline = `No warnings found: ${barcodeAnalysis.format} barcode and SON ${sonAnalysis.scheme} format passed`;
+  } else if (!isMedicine && barcodeAnalysis?.valid) {
+    headline = `No warnings found: ${barcodeAnalysis.format} barcode checksum passed`;
   }
 
-  // MAS routing supports all 5 official vendors, including M-Pedigree (1393) and Kezzler (20966)
   let masSmsRoute: VerificationResult["next_actions"]["mas_sms_route"];
-  if (pack.has_mas_scratch_panel !== false) {
+  if (categoryMeta.supportsMas && pack.has_mas_scratch_panel !== false) {
     const hintNorm = normalizeText(pack.mas_vendor_hint);
     const hintCompact = hintNorm.replace(/\s+/g, "");
     const matchedVendor = hintNorm
@@ -979,14 +1154,18 @@ export function verifyDrugPack(
           phone_enquiries: seedData.nafdac_contacts.enquiries_line,
           reforms_email: seedData.nafdac_contacts.reforms_email,
           med_safety_url: seedData.nafdac_contacts.med_safety_url,
-          subject: `[Komb Alert] Suspected Falsified/Substandard Pack: ${productName || "Unknown"} (Batch: ${batchNo || "N/A"})`,
+          subject: `[Komb Alert] Suspected Counterfeit/Substandard Product: ${productName || "Unknown"} (Batch: ${batchNo || serialNo || "N/A"})`,
           body: [
-            "Suspected substandard/falsified medicine flagged via Komb.",
+            `Suspected counterfeit/substandard product flagged via Komb (${categoryMeta.label}).`,
             `Verdict: ${verdict}`,
+            `Category: ${categoryMeta.label}`,
             `Product: ${productName || "Unreadable"}`,
-            `Active Ingredient: ${activeIngredient || "Unreadable"}`,
-            `NAFDAC Reg No: ${regNo || "MISSING"}`,
-            `Batch No: ${batchNo || "MISSING"}`,
+            ...(activeIngredient ? [`Active Ingredient / Model: ${activeIngredient}`] : []),
+            `NAFDAC Reg No: ${regNo || "N/A"}`,
+            ...(sonAnalysis ? [`SON Cert No: ${sonAnalysis.normalized}`] : []),
+            ...(barcodeAnalysis ? [`Barcode GTIN: ${barcodeAnalysis.normalized} (${barcodeAnalysis.valid ? "Valid" : "Invalid checksum"})`] : []),
+            ...(qrAudit ? [`QR URL: ${qrAudit.raw} (${qrAudit.status})`] : []),
+            `Batch / Serial No: ${batchNo || serialNo || "MISSING"}`,
             `Expiry Date: ${pack.exp_date || "Unreadable"}`,
             `Stated Manufacturer: ${statedMaker || "Unreadable"}`,
             `Location: ${context.ward ? `${context.ward}, ` : ""}${context.lga} LGA, Kwara State`,
@@ -1000,17 +1179,29 @@ export function verifyDrugPack(
 
   return {
     verdict,
+    product_category: category,
     headline,
     next_step_summary: nextStepSummary,
     layers_checked: [
       { layer: "ALERT_DB", label: "Safety alerts", status: layerStatus.ALERT_DB },
       { layer: "BLACKLIST", label: "Blacklisted companies", status: layerStatus.BLACKLIST },
-      { layer: "GREENBOOK_3WAY", label: "Registry 3-way check", status: layerStatus.GREENBOOK_3WAY },
-      { layer: "STATUTORY_AUDIT", label: "Expiry & label compliance", status: layerStatus.STATUTORY_AUDIT },
+      {
+        layer: "GREENBOOK_3WAY",
+        label: isMedicine ? "Registry 3-way check" : "Registry & SON codes",
+        status: layerStatus.GREENBOOK_3WAY,
+      },
+      {
+        layer: "STATUTORY_AUDIT",
+        label: isMedicine ? "Expiry & label compliance" : "Barcode, QR & label audit",
+        status: layerStatus.STATUTORY_AUDIT,
+      },
       { layer: "LGA_RADAR", label: "48h Kwara LGA radar", status: layerStatus.LGA_RADAR },
     ],
     findings,
     greenbook_comparison: greenbookComparison,
+    barcode_analysis: barcodeAnalysis ?? undefined,
+    son_analysis: sonAnalysis ?? undefined,
+    qr_audit: qrAudit ?? undefined,
     radar,
     next_actions: {
       mas_sms_route: masSmsRoute,
@@ -1021,4 +1212,11 @@ export function verifyDrugPack(
       },
     },
   };
+}
+
+export function verifyDrugPack(
+  pack: VisionExtractedPack,
+  context: ScanContext
+): VerificationResult {
+  return verifyProductPack(pack, context);
 }

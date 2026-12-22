@@ -17,7 +17,7 @@ import {
   type ScanResponse,
   type VisionExtractedPack,
 } from "@/lib/schemas";
-import { verifyDrugPack } from "@/lib/verification-engine";
+import { verifyProductPack } from "@/lib/verification-engine";
 import {
   extractPackFromImages,
   VisionExtractorError,
@@ -47,8 +47,6 @@ function deriveDeviceKey(req: NextRequest, clientDeviceId?: string): string {
   const ua = req.headers.get("user-agent") || "unknown";
   return `req:${clientIp(req)}:${ua}`;
 }
-
-
 
 export async function POST(req: NextRequest) {
   const startedAt = performance.now();
@@ -117,8 +115,11 @@ export async function POST(req: NextRequest) {
 
   if (reqData.mode === "manual") {
     const m = reqData.manual_pack;
+    const category = m.product_category;
     extracted = {
-      is_medicine_pack: true,
+      is_medicine_pack: !category || category === "medicine",
+      is_scannable_product: true,
+      ...(category ? { product_category: category } : {}),
       image_quality: "good",
       nrn_panel_visible: true,
       manufacturer_panel_visible: true,
@@ -127,6 +128,11 @@ export async function POST(req: NextRequest) {
       active_ingredient: m.active_ingredient ?? null,
       strength: m.strength ?? null,
       nafdac_reg_no: m.nafdac_reg_no ?? null,
+      son_cert_no: m.son_cert_no ?? null,
+      barcode_gtin: m.barcode_gtin ?? null,
+      qr_url: m.qr_url ?? null,
+      serial_no: m.serial_no ?? null,
+      seal_intact: m.seal_intact ?? null,
       batch_no: m.batch_no ?? null,
       mfg_date: null,
       exp_date: m.exp_date ?? null,
@@ -202,15 +208,20 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (reqData.product_category && !extracted.product_category) {
+      extracted = { ...extracted, product_category: reqData.product_category };
+    }
+
     visionMs = Math.max(0, Math.round(performance.now() - visionStart));
     modeUsed = "live_vision";
 
-    if (!extracted.is_medicine_pack) {
+    const isScannable = extracted.is_scannable_product ?? extracted.is_medicine_pack;
+    if (!isScannable) {
       return NextResponse.json(
         {
           error_code: "NOT_MEDICINE_PACK",
           message:
-            "This photo does not look like a medicine pack or blister strip. Retake clearly facing the label.",
+            "This photo does not look like a scannable product label, box, bottle, or barcode. Retake clearly facing the packaging.",
         },
         { status: 422 }
       );
@@ -218,6 +229,9 @@ export async function POST(req: NextRequest) {
 
     const unreadableCore =
       !extracted.nafdac_reg_no &&
+      !extracted.son_cert_no &&
+      !extracted.barcode_gtin &&
+      !extracted.qr_url &&
       !extracted.product_name &&
       !extracted.batch_no;
     if (extracted.image_quality !== "good" && unreadableCore) {
@@ -240,7 +254,7 @@ export async function POST(req: NextRequest) {
     ...(await liveRegistryContext(extracted.nafdac_reg_no, modeUsed)),
     extra_alerts: await approvedAlerts(),
   };
-  const baseCheck = verifyDrugPack(extracted, engineContext);
+  const baseCheck = verifyProductPack(extracted, engineContext);
 
   const baseHasAnomaly =
     baseCheck.verdict === "STOP_DO_NOT_TAKE" ||
@@ -251,12 +265,12 @@ export async function POST(req: NextRequest) {
     ward: reqData.ward,
     productName: extracted.product_name,
     activeIngredient: extracted.active_ingredient,
-    batchNo: extracted.batch_no,
+    batchNo: extracted.batch_no || extracted.serial_no || null,
     hasAnomaly: baseHasAnomaly && modeUsed !== "manual",
     deviceId: deriveDeviceKey(req, reqData.device_id),
   });
 
-  const verification = verifyDrugPack(extracted, {
+  const verification = verifyProductPack(extracted, {
     ...engineContext,
     radar_summary: radarSummary,
   });
