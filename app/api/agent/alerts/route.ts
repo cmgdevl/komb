@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server";
+import { agentTokenConfigured } from "@/lib/agent-auth";
 import { alertQueueStatus } from "@/lib/alert-watch";
 import { hasDatabase } from "@/lib/db";
 import { lookupInsights } from "@/lib/lookups";
+import { countSafetyReports } from "@/lib/reports";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// What the alert watcher agent has found (alerts waiting for review, approved and set
-// aside, and its last run) plus this week's check totals, for the "Agents at work"
-// panel. Everything here is public NAFDAC information or an aggregate count. Always
-// answers 200, with available: false when the server has no database.
 let checksCache: { at: number; data: { total_checks: number; real_checks: number; top_lga: { lga: string; checks: number } | null } } | null = null;
 
 async function weeklyChecks() {
@@ -26,12 +24,22 @@ async function weeklyChecks() {
 
 export async function GET() {
   const headers = { "Cache-Control": "no-store" };
-  if (!hasDatabase()) return NextResponse.json({ available: false }, { headers });
+  const authConfigured = agentTokenConfigured();
+  if (!hasDatabase()) {
+    return NextResponse.json({ available: false, auth_configured: authConfigured }, { headers });
+  }
   try {
-    const [status, checks] = await Promise.all([alertQueueStatus(), weeklyChecks()]);
-    return NextResponse.json({ available: true, ...status, checks }, { headers });
+    const [status, checks, reportsSummary] = await Promise.all([
+      alertQueueStatus(),
+      weeklyChecks(),
+      countSafetyReports(),
+    ]);
+    return NextResponse.json(
+      { available: true, auth_configured: authConfigured, ...status, checks, reports_summary: reportsSummary },
+      { headers }
+    );
   } catch (err) {
     console.error("[agent/alerts] status failed", err);
-    return NextResponse.json({ available: false }, { headers });
+    return NextResponse.json({ available: false, auth_configured: authConfigured }, { headers });
   }
 }

@@ -1,8 +1,5 @@
 import { Pool } from "pg";
 
-// One shared Postgres pool, used when DATABASE_URL is set (Railway Postgres in production).
-// Without it, the radar falls back to Upstash or a local file and lookups are not stored.
-
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS radar_sightings (
   radar_key   text        NOT NULL,
@@ -34,6 +31,35 @@ CREATE TABLE IF NOT EXISTS scan_lookups (
   device_hash      text        NOT NULL
 );
 CREATE INDEX IF NOT EXISTS scan_lookups_created_at ON scan_lookups (created_at);
+
+CREATE TABLE IF NOT EXISTS greenbook_cache (
+  reg_no     text        PRIMARY KEY,
+  found      boolean     NOT NULL,
+  record     jsonb,
+  checked_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS greenbook_cache_checked_at ON greenbook_cache (checked_at);
+
+CREATE TABLE IF NOT EXISTS safety_reports (
+  report_id           text        PRIMARY KEY,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  scan_id             text,
+  lga                 text        NOT NULL,
+  ward                text,
+  product_name        text,
+  nafdac_reg_no       text,
+  batch_no            text,
+  exp_date            text,
+  stated_manufacturer text,
+  verdict             text        NOT NULL,
+  findings            text[]      NOT NULL DEFAULT '{}',
+  reporter_note       text,
+  contact_optional    text,
+  device_hash         text        NOT NULL,
+  status              text        NOT NULL DEFAULT 'submitted',
+  reviewed_at         timestamptz
+);
+CREATE INDEX IF NOT EXISTS safety_reports_created_at ON safety_reports (created_at);
 `;
 
 let pool: Pool | null = null;

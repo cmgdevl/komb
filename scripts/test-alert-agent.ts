@@ -6,6 +6,7 @@
 //   npm run test:agent
 //   DATABASE_URL=postgres://... npm run test:agent
 import assert from "node:assert/strict";
+import { classifyAlertWithLiveGuardrails, parseOfflineFallback } from "../lib/alert-ingest";
 import { db, closeDatabase, hasDatabase } from "../lib/db";
 import { alertQueueStatus, approvedAlerts, keepNumbersInNotice, pageText, parseListing, reviewAlert } from "../lib/alert-watch";
 import { verifyDrugPack } from "../lib/verification-engine";
@@ -118,14 +119,37 @@ async function queue() {
   assert.ok(!(await approvedAlerts()).some((a) => a.alert_id === "944/2026"), "pending alerts are not used");
   ok("queue: a found alert waits as pending and is not used");
 
-  assert.equal(await reviewAlert("944/2026", "approve"), true);
+  assert.equal(await reviewAlert("944/2026", "approve", { affected_batches: ["ZT2207", "ZT9900"] }), true);
   assert.equal(await reviewAlert("945/2026", "reject"), true);
   assert.equal(await reviewAlert("999/2026", "approve"), false);
   const approved = await approvedAlerts();
-  assert.ok(approved.some((a) => a.alert_id === "944/2026") && !approved.some((a) => a.alert_id === "945/2026"));
+  const approved944 = approved.find((a) => a.alert_id === "944/2026");
+  assert.ok(approved944 && approved944.affected_batches.includes("ZT9900") && !approved.some((a) => a.alert_id === "945/2026"));
   status = await alertQueueStatus();
-  assert.ok(status!.approved >= 1 && status!.rejected >= 1);
-  ok("queue: approved alerts are used, rejected and unknown ones are not");
+  assert.ok(status!.approved >= 1 && status!.rejected >= 1 && Array.isArray(status!.runs));
+  ok("queue: approved alerts accept reviewer overrides and go live; rejected ones stay excluded");
+
+  const liveGuardrail = await classifyAlertWithLiveGuardrails(
+    parseOfflineFallback(
+      [
+        "Public Alert No. 088/2026 - Counterfeit Syrup",
+        "Released: 2026-12-20",
+        "Product Name: FakeCough Syrup",
+        "Active Ingredient: Dextromethorphan",
+        "Purported Manufacturer: Unknown Lab",
+        "NAFDAC Registration Number: 04-7953",
+        "Batch Number: FC01",
+      ].join("\n")
+    ),
+    "https://nafdac.gov.ng/test-088",
+    async (nrn) =>
+      nrn === "04-7953"
+        ? { product_name: "Emgyl 400 Tablets", active_ingredient: "Metronidazole", manufacturer: "Emzor Pharmaceutical Industries Ltd" }
+        : null
+  );
+  assert.deepEqual(liveGuardrail.normalizedRecord.cloned_reg_numbers, ["04-7953"]);
+  assert.deepEqual(liveGuardrail.normalizedRecord.fabricated_reg_numbers, []);
+  ok("live guardrail: non-seed Greenbook owner routes NRN to cloned_reg_numbers");
 
   await p.query("DELETE FROM alert_queue WHERE alert_id IN ('944/2026', '945/2026')");
   await closeDatabase();

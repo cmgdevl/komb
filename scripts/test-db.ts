@@ -4,6 +4,12 @@ import { randomBytes } from "node:crypto";
 import { closeDatabase, db, hasDatabase } from "../lib/db";
 import { lookupInsights, recordLookup } from "../lib/lookups";
 import { checkAndRecordRadarSighting, listActiveRadarItems } from "../lib/radar-store";
+import {
+  countSafetyReports,
+  listSafetyReports,
+  submitSafetyReport,
+  updateSafetyReportStatus,
+} from "../lib/reports";
 import type { ScanResponse } from "../lib/schemas";
 
 let failures = 0;
@@ -84,10 +90,48 @@ async function main() {
     const after = await lookupInsights(7);
     check((after?.total_checks ?? 0) === before + 1, "insights count the new lookup");
     check(Boolean(after?.by_lga.find((l) => l.lga === lga && l.flagged === 1)), "insights group by LGA with flags");
+
+    const beforeReports = await countSafetyReports();
+    const submitted = await submitSafetyReport(
+      {
+        scan_id: `TEST-${tag}`,
+        lga,
+        ward: "Tanke",
+        product_name: "BPPL Artemether/Lumefantrine",
+        nafdac_reg_no: "02-3457",
+        batch_no: "BP5203",
+        exp_date: "2027-09",
+        stated_manufacturer: "Bandaram Pharma Packteh Ltd",
+        verdict: "STOP_DO_NOT_TAKE",
+        findings: ["NAFDAC_ALERT_042/2026"],
+        reporter_note: "Bought at roadside chemist",
+      },
+      `hash-${tag}`
+    );
+    check(submitted.persisted && submitted.report_id.startsWith("KMB-RPT-"), "safety report saved");
+    const afterReports = await countSafetyReports();
+    check(afterReports.total === beforeReports.total + 1 && afterReports.open === beforeReports.open + 1, "report counts incremented");
+    const listedReports = await listSafetyReports(20);
+    check(listedReports.some((r) => r.report_id === submitted.report_id && r.status === "submitted"), "safety report appears in list");
+    const updatedStatus = await updateSafetyReportStatus(submitted.report_id, "forwarded_to_nafdac");
+    check(updatedStatus, "safety report status updated");
+    const afterForward = await countSafetyReports();
+    check(afterForward.open === beforeReports.open, "forwarded report leaves open count");
+
+    await pool.query(
+      `INSERT INTO greenbook_cache (reg_no, found, record, checked_at)
+       VALUES ($1, true, $2, now())
+       ON CONFLICT (reg_no) DO UPDATE SET found = true, record = $2, checked_at = now()`,
+      [`T9-${tag}`, JSON.stringify({ nafdac_reg_no: `T9-${tag}`, product_name: "CacheTest" })]
+    );
+    const cacheRow = await pool.query("SELECT found, record FROM greenbook_cache WHERE reg_no = $1", [`T9-${tag}`]);
+    check(cacheRow.rowCount === 1 && cacheRow.rows[0]?.found === true, "greenbook_cache persists records");
   } finally {
     const pool = await db();
     await pool.query("DELETE FROM radar_sightings WHERE lga LIKE $1", [`${lga}%`]);
     await pool.query("DELETE FROM scan_lookups WHERE scan_id = $1", [`TEST-${tag}`]);
+    await pool.query("DELETE FROM safety_reports WHERE lga = $1", [lga]);
+    await pool.query("DELETE FROM greenbook_cache WHERE reg_no = $1", [`T9-${tag}`]);
     await closeDatabase();
   }
 

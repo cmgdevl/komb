@@ -11,6 +11,23 @@ import type {
   VisionExtractedPack,
 } from "@/lib/schemas";
 
+export interface AlertEntry {
+  alert_id: string;
+  date_issued: string;
+  severity: string;
+  product_name: string;
+  genuine_target?: string;
+  active_ingredient: string;
+  fabricated_reg_numbers: string[];
+  cloned_reg_numbers: string[];
+  affected_batches: string[];
+  stated_manufacturer: string;
+  mimicked_brands: string[];
+  red_flags: string[];
+  source_url: string;
+  source?: string;
+}
+
 export interface ScanContext {
   lga: string;
   ward?: string;
@@ -18,7 +35,7 @@ export interface ScanContext {
   radar_summary?: RadarSummary;
   live_registry_record?: RegistryRecord;
   live_lookup?: "not_found" | "unavailable";
-  extra_alerts?: Array<(typeof seedData.nafdac_alerts)[number]>;
+  extra_alerts?: AlertEntry[];
 }
 
 export type RegistryRecord = (typeof seedData.greenbook_registry)[number] | LiveRegistryRecord;
@@ -469,7 +486,7 @@ export function verifyDrugPack(
   // LAYER 1: Safety alerts and recalls cross-check
   // =========================================================================
   const agentAlertIds = new Set((context.extra_alerts ?? []).map((a) => a.alert_id));
-  const alertsToCheck = [
+  const alertsToCheck: AlertEntry[] = [
     ...seedData.nafdac_alerts,
     ...(context.extra_alerts ?? []).filter((a) => !seedData.nafdac_alerts.some((h) => h.alert_id === a.alert_id)),
   ];

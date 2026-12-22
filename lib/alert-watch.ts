@@ -1,25 +1,33 @@
 import { GoogleGenAI } from "@google/genai";
 import seedData from "@/data/komb-seed-data.json";
 import { z } from "zod";
-import { IngestedAlertSchema, classifyAlertWithGuardrails } from "@/lib/alert-ingest";
+import { IngestedAlertSchema, classifyAlertWithLiveGuardrails } from "@/lib/alert-ingest";
 import { db, hasDatabase } from "@/lib/db";
-
-// The alert watcher agent. Each run it reads NAFDAC's public alert listing, finds
-// alerts from this year that Komb does not hold, has Gemini turn each notice into a
-// record, runs the same guardrail as the ingestion agent (a number that belongs to a
-// genuine product is never blocked outright), and queues the record for a person
-// to approve. Approved alerts are used by every check straight away.
+import { lookupLiveGreenbookRecord } from "@/lib/greenbook-live";
 
 const LISTING_URL = "https://nafdac.gov.ng/category/recalls-and-alerts/";
 const UA = "Mozilla/5.0 (compatible; komb-alert-watch/1.0)";
 const MAX_NEW_PER_RUN = 5;
 
-// The agent also decides whether a notice is about a medicine at all: NAFDAC's
-// listing mixes in food, cosmetics and foreign recalls, which Komb does not check.
 const AgentAlertSchema = IngestedAlertSchema.extend({ is_medicine_alert: z.boolean() });
 type AgentAlert = z.infer<typeof AgentAlertSchema>;
 
-type AlertRecord = (typeof seedData.nafdac_alerts)[number];
+export interface AlertRecord {
+  alert_id: string;
+  date_issued: string;
+  severity: string;
+  product_name: string;
+  genuine_target?: string;
+  active_ingredient: string;
+  fabricated_reg_numbers: string[];
+  cloned_reg_numbers: string[];
+  affected_batches: string[];
+  stated_manufacturer: string;
+  mimicked_brands: string[];
+  red_flags: string[];
+  source_url: string;
+  source?: string;
+}
 
 export interface QueuedAlert {
   alert_id: string;
@@ -30,6 +38,24 @@ export interface QueuedAlert {
   record: AlertRecord;
   audit_notes: string[];
   found_at: string;
+  reviewed_at: string | null;
+}
+
+export interface AgentRunRecord {
+  id: number;
+  ran_at: string;
+  listed: number;
+  new_found: number;
+  queued: string[];
+  errors: string[];
+}
+
+export interface AlertReviewOverrides {
+  product_name?: string;
+  stated_manufacturer?: string;
+  fabricated_reg_numbers?: string[];
+  cloned_reg_numbers?: string[];
+  affected_batches?: string[];
 }
 
 const QUEUE_SCHEMA = `
@@ -147,7 +173,6 @@ async function extract(text: string, alertId: string, apiKey: string): Promise<{
   return { data: { ...data, alert_id: alertId }, model };
 }
 
-// A registration or batch number the model returns must appear in the notice itself.
 export function keepNumbersInNotice<T extends { mentioned_reg_numbers: string[]; affected_batches: string[] }>(
   data: T,
   noticeText: string
@@ -196,7 +221,11 @@ export async function runAlertWatch(): Promise<{
       const text = pageText(html);
       const { data: read, model } = await extract(text, alert.alert_id, apiKey);
       const { data, dropped } = keepNumbersInNotice(read, text);
-      const { normalizedRecord, auditNotes } = classifyAlertWithGuardrails(data, alert.url);
+      const { normalizedRecord, auditNotes } = await classifyAlertWithLiveGuardrails(
+        data,
+        alert.url,
+        lookupLiveGreenbookRecord
+      );
       for (const d of dropped) auditNotes.push(`GUARDRAIL: dropped "${d}", which the model returned but the notice does not contain.`);
       const record = { ...normalizedRecord, source: "nafdac" as const };
       const status = data.is_medicine_alert ? "pending" : "not_medicine";
@@ -222,42 +251,89 @@ export async function runAlertWatch(): Promise<{
 export async function alertQueueStatus() {
   if (!hasDatabase()) return null;
   const p = await pool();
-  const [rows, lastRun] = await Promise.all([
-    p.query<QueuedAlert & { found_at: Date }>(
-      "SELECT alert_id, title, source_url, status, model, record, audit_notes, found_at FROM alert_queue ORDER BY alert_id DESC LIMIT 50"
+  const [rows, runs] = await Promise.all([
+    p.query<QueuedAlert & { found_at: Date; reviewed_at: Date | null }>(
+      "SELECT alert_id, title, source_url, status, model, record, audit_notes, found_at, reviewed_at FROM alert_queue ORDER BY alert_id DESC LIMIT 100"
     ),
-    p.query<{ ran_at: Date; listed: number; new_found: number; queued: string[]; errors: string[] }>(
-      "SELECT ran_at, listed, new_found, queued, errors FROM agent_runs ORDER BY id DESC LIMIT 1"
+    p.query<{ id: string; ran_at: Date; listed: number; new_found: number; queued: string[]; errors: string[] }>(
+      "SELECT id, ran_at, listed, new_found, queued, errors FROM agent_runs ORDER BY id DESC LIMIT 10"
     ),
   ]);
-  const items = rows.rows.map((r) => ({ ...r, found_at: new Date(r.found_at).toISOString() }));
+  const items: QueuedAlert[] = rows.rows.map((r) => ({
+    ...r,
+    found_at: new Date(r.found_at).toISOString(),
+    reviewed_at: r.reviewed_at ? new Date(r.reviewed_at).toISOString() : null,
+  }));
+  const runItems: AgentRunRecord[] = runs.rows.map((r) => ({
+    id: Number(r.id),
+    ran_at: new Date(r.ran_at).toISOString(),
+    listed: r.listed,
+    new_found: r.new_found,
+    queued: r.queued,
+    errors: r.errors,
+  }));
   return {
     pending: items.filter((i) => i.status === "pending").length,
     approved: items.filter((i) => i.status === "approved").length,
     rejected: items.filter((i) => i.status === "rejected").length,
     not_medicine: items.filter((i) => i.status === "not_medicine").length,
-    last_run: lastRun.rows[0] ? { ...lastRun.rows[0], ran_at: lastRun.rows[0].ran_at.toISOString() } : null,
+    last_run: runItems[0] ?? null,
+    runs: runItems,
     items,
   };
 }
 
-export async function reviewAlert(alertId: string, decision: "approve" | "reject"): Promise<boolean> {
+export async function reviewAlert(
+  alertId: string,
+  decision: "approve" | "reject" | "pending",
+  overrides?: AlertReviewOverrides
+): Promise<boolean> {
   const p = await pool();
+  const nextStatus = decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "pending";
+  if (overrides && Object.keys(overrides).length > 0) {
+    const existing = await p.query<{ record: AlertRecord }>(
+      "SELECT record FROM alert_queue WHERE alert_id = $1",
+      [alertId]
+    );
+    const current = existing.rows[0]?.record;
+    if (!current) return false;
+    const merged: AlertRecord = {
+      ...current,
+      ...(overrides.product_name !== undefined ? { product_name: overrides.product_name.trim() || current.product_name } : {}),
+      ...(overrides.stated_manufacturer !== undefined
+        ? { stated_manufacturer: overrides.stated_manufacturer.trim() || current.stated_manufacturer }
+        : {}),
+      ...(overrides.fabricated_reg_numbers !== undefined
+        ? { fabricated_reg_numbers: overrides.fabricated_reg_numbers.map((v) => v.trim()).filter(Boolean) }
+        : {}),
+      ...(overrides.cloned_reg_numbers !== undefined
+        ? { cloned_reg_numbers: overrides.cloned_reg_numbers.map((v) => v.trim()).filter(Boolean) }
+        : {}),
+      ...(overrides.affected_batches !== undefined
+        ? { affected_batches: overrides.affected_batches.map((v) => v.trim()).filter(Boolean) }
+        : {}),
+    };
+    const res = await p.query(
+      "UPDATE alert_queue SET status = $2, record = $3, reviewed_at = now() WHERE alert_id = $1",
+      [alertId, nextStatus, JSON.stringify(merged)]
+    );
+    approvedCache = null;
+    return (res.rowCount ?? 0) > 0;
+  }
   const res = await p.query(
     "UPDATE alert_queue SET status = $2, reviewed_at = now() WHERE alert_id = $1",
-    [alertId, decision === "approve" ? "approved" : "rejected"]
+    [alertId, nextStatus]
   );
   approvedCache = null;
   return (res.rowCount ?? 0) > 0;
 }
 
-// Approved alerts, read at most once a minute, for the checks.
 let approvedCache: { at: number; alerts: AlertRecord[] } | null = null;
 export async function approvedAlerts(): Promise<AlertRecord[]> {
   if (!hasDatabase()) return [];
   if (approvedCache && Date.now() - approvedCache.at < 60_000) return approvedCache.alerts;
   try {
-    const p = await pool();
+    const p = await db();
     const rows = await p.query<{ record: AlertRecord }>("SELECT record FROM alert_queue WHERE status = 'approved'");
     const held = new Set(seedData.nafdac_alerts.map((a) => a.alert_id));
     const alerts = rows.rows.map((r) => r.record).filter((a) => a && !held.has(a.alert_id));

@@ -1,13 +1,9 @@
 import seedData from "@/data/komb-seed-data.json";
+import { db, hasDatabase } from "@/lib/db";
 import type { LiveRegistryRecord, ScanContext } from "@/lib/verification-engine";
 import { isValidNafdacSyntax, normalizeRegNo } from "@/lib/verification-engine";
 
-// Looks up a registration number Komb does not hold in the live NAFDAC Greenbook
-// (its public search, about 1.5 s), so a real pack is compared with its real record.
-// The Greenbook does not list every registered medicine, so "not found" is never a
-// warning on its own. GREENBOOK_LIVE=off turns the lookup off.
-
-const TIMEOUT_MS = 3500;
+const TIMEOUT_MS = 4000;
 const FOUND_TTL_MS = 24 * 60 * 60 * 1000;
 const MISS_TTL_MS = 60 * 60 * 1000;
 const MAX_ENTRIES = 2000;
@@ -28,7 +24,6 @@ interface GreenbookRow {
 }
 
 function cleanProductName(raw: string): string {
-  // The Greenbook appends markers such as "##", "**", "(check description)" or "(smpc null)".
   return raw
     .split("##")[0]
     .replace(/\*+/g, "")
@@ -54,12 +49,49 @@ export function rowToRecord(row: GreenbookRow, regNo: string): LiveRegistryRecor
   };
 }
 
-async function searchGreenbook(regNo: string): Promise<LookupResult> {
+async function readDbCache(regNo: string): Promise<LookupResult | null> {
+  if (!hasDatabase()) return null;
+  try {
+    const p = await db();
+    const res = await p.query<{ found: boolean; record: LiveRegistryRecord | null; checked_at: Date }>(
+      "SELECT found, record, checked_at FROM greenbook_cache WHERE reg_no = $1",
+      [regNo]
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    const age = Date.now() - new Date(row.checked_at).getTime();
+    const ttl = row.found ? FOUND_TTL_MS : MISS_TTL_MS;
+    if (age > ttl) return null;
+    if (row.found && row.record) return { record: row.record };
+    return { missing: true };
+  } catch {
+    return null;
+  }
+}
+
+async function writeDbCache(regNo: string, result: LookupResult): Promise<void> {
+  if (!hasDatabase()) return;
+  try {
+    const p = await db();
+    const found = "record" in result;
+    await p.query(
+      `INSERT INTO greenbook_cache (reg_no, found, record, checked_at)
+       VALUES ($1, $2, $3, now())
+       ON CONFLICT (reg_no) DO UPDATE
+         SET found = EXCLUDED.found, record = EXCLUDED.record, checked_at = now()`,
+      [regNo, found, found ? JSON.stringify(result.record) : null]
+    );
+  } catch {
+    return;
+  }
+}
+
+async function fetchGreenbookPage(query: string, length = 10): Promise<{ rows: GreenbookRow[]; total: number }> {
   const params = new URLSearchParams({
     draw: "1",
     start: "0",
-    length: "10",
-    "search[value]": regNo,
+    length: String(length),
+    "search[value]": query,
     "columns[0][data]": "product_name",
     "columns[0][searchable]": "true",
     "columns[1][data]": "NAFDAC",
@@ -71,16 +103,77 @@ async function searchGreenbook(regNo: string): Promise<LookupResult> {
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`Greenbook HTTP ${res.status}`);
-  const page = (await res.json()) as { data?: GreenbookRow[] };
-  const row = (page.data ?? []).find((r) => normalizeRegNo(r.NAFDAC) === regNo);
+  const page = (await res.json()) as { data?: GreenbookRow[]; recordsFiltered?: number };
+  return {
+    rows: page.data ?? [],
+    total: Number(page.recordsFiltered ?? page.data?.length ?? 0),
+  };
+}
+
+async function searchGreenbook(regNo: string): Promise<LookupResult> {
+  const { rows } = await fetchGreenbookPage(regNo, 10);
+  const row = rows.find((r) => normalizeRegNo(r.NAFDAC) === regNo);
   const record = row ? rowToRecord(row, regNo) : null;
   return record ? { record } : { missing: true };
+}
+
+export async function lookupLiveGreenbookRecord(rawRegNo: string): Promise<LiveRegistryRecord | null> {
+  if (process.env.GREENBOOK_LIVE?.trim().toLowerCase() === "off") return null;
+  const regNo = normalizeRegNo(rawRegNo);
+  if (!regNo || !isValidNafdacSyntax(regNo)) return null;
+
+  const hit = cache.get(regNo);
+  const now = Date.now();
+  if (hit && now - hit.at < ("record" in hit.result ? FOUND_TTL_MS : MISS_TTL_MS)) {
+    return "record" in hit.result ? hit.result.record : null;
+  }
+
+  const dbHit = await readDbCache(regNo);
+  if (dbHit) {
+    cache.set(regNo, { at: now, result: dbHit });
+    return "record" in dbHit ? dbHit.record : null;
+  }
+
+  try {
+    const result = await searchGreenbook(regNo);
+    if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value as string);
+    cache.set(regNo, { at: now, result });
+    await writeDbCache(regNo, result);
+    return "record" in result ? result.record : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function searchGreenbookLive(
+  rawQuery: string,
+  limit = 15
+): Promise<{ rows: LiveRegistryRecord[]; total: number; available: boolean }> {
+  const query = rawQuery.trim();
+  if (query.length < 2 || process.env.GREENBOOK_LIVE?.trim().toLowerCase() === "off") {
+    return { rows: [], total: 0, available: false };
+  }
+  try {
+    const { rows, total } = await fetchGreenbookPage(query, Math.min(25, Math.max(1, limit)));
+    const parsed: LiveRegistryRecord[] = [];
+    for (const row of rows) {
+      const nrn = normalizeRegNo(row.NAFDAC);
+      if (!nrn) continue;
+      const rec = rowToRecord(row, nrn);
+      if (rec) parsed.push(rec);
+    }
+    return { rows: parsed, total, available: true };
+  } catch (err) {
+    console.error("[greenbook-live] directory search failed", query, err instanceof Error ? err.message : err);
+    return { rows: [], total: 0, available: false };
+  }
 }
 
 export async function liveRegistryContext(
   rawRegNo: string | null | undefined,
   mode: "manual" | "live_vision"
 ): Promise<Pick<ScanContext, "live_registry_record" | "live_lookup">> {
+  void mode;
   if (process.env.GREENBOOK_LIVE?.trim().toLowerCase() === "off") return {};
   const regNo = normalizeRegNo(rawRegNo);
   if (!regNo || !isValidNafdacSyntax(regNo)) return {};
@@ -92,10 +185,17 @@ export async function liveRegistryContext(
     return "record" in hit.result ? { live_registry_record: hit.result.record } : { live_lookup: "not_found" };
   }
 
+  const dbHit = await readDbCache(regNo);
+  if (dbHit) {
+    cache.set(regNo, { at: now, result: dbHit });
+    return "record" in dbHit ? { live_registry_record: dbHit.record } : { live_lookup: "not_found" };
+  }
+
   try {
     const result = await searchGreenbook(regNo);
     if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value as string);
     cache.set(regNo, { at: now, result });
+    await writeDbCache(regNo, result);
     return "record" in result ? { live_registry_record: result.record } : { live_lookup: "not_found" };
   } catch (err) {
     console.error("[greenbook-live] lookup failed", regNo, err instanceof Error ? err.message : err);

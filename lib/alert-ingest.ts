@@ -18,6 +18,13 @@ export const IngestedAlertSchema = z.object({
 
 export type IngestedAlert = z.infer<typeof IngestedAlertSchema>;
 
+export interface RegistryOwnerInfo {
+  product_name: string;
+  active_ingredient: string;
+  manufacturer: string;
+  source_label: string;
+}
+
 export function parseOfflineFallback(raw: string): IngestedAlert {
   const alertIdMatch = raw.match(/Public\s+Alert\s+No\.?\s*(\d{3}\/\d{4})/i);
   const dateMatch = raw.match(/Released:\s*([A-Za-z]+\s+\d{1,2},\s*\d{4}|\d{4}-\d{2}-\d{2})/i);
@@ -57,12 +64,11 @@ export function parseOfflineFallback(raw: string): IngestedAlert {
   };
 }
 
-/**
- * Deterministic Safety Verification Layer on Loop-1 Output:
- * Automatically splits mentioned NRNs into fabricated vs cloned by cross-checking
- * komb-seed-data.json Greenbook records so genuine owners are NEVER falsely blocked.
- */
-export function classifyAlertWithGuardrails(extracted: IngestedAlert, sourceUrl: string) {
+function classifyWithResolvedOwners(
+  extracted: IngestedAlert,
+  sourceUrl: string,
+  owners: Map<string, RegistryOwnerInfo>
+) {
   const fabricatedRegNumbers: string[] = [];
   const clonedRegNumbers: string[] = [];
   const auditNotes: string[] = [];
@@ -71,9 +77,7 @@ export function classifyAlertWithGuardrails(extracted: IngestedAlert, sourceUrl:
     const nrn = normalizeRegNo(rawNrn);
     if (!nrn) continue;
 
-    const owner = seedData.greenbook_registry.find(
-      (g) => normalizeRegNo(g.nafdac_reg_no) === nrn
-    );
+    const owner = owners.get(nrn);
 
     if (owner) {
       const sameProduct =
@@ -83,7 +87,7 @@ export function classifyAlertWithGuardrails(extracted: IngestedAlert, sourceUrl:
       if (!sameProduct) {
         clonedRegNumbers.push(nrn);
         auditNotes.push(
-          `SAFETY GUARDRAIL: ${nrn} belongs to "${owner.product_name}" (${owner.manufacturer}) in the ${seedData.nafdac_source_labels.registry}, so it is classified as cloned_reg_numbers and genuine ${owner.product_name} is never falsely blocked.`
+          `SAFETY GUARDRAIL: ${nrn} belongs to "${owner.product_name}" (${owner.manufacturer}) in the ${owner.source_label}, so it is classified as cloned_reg_numbers and genuine ${owner.product_name} is never falsely blocked.`
         );
       } else {
         auditNotes.push(
@@ -121,4 +125,54 @@ export function classifyAlertWithGuardrails(extracted: IngestedAlert, sourceUrl:
   };
 
   return { normalizedRecord, auditNotes, alreadyExists };
+}
+
+function localOwnersMap(extracted: IngestedAlert): Map<string, RegistryOwnerInfo> {
+  const owners = new Map<string, RegistryOwnerInfo>();
+  for (const rawNrn of extracted.mentioned_reg_numbers) {
+    const nrn = normalizeRegNo(rawNrn);
+    if (!nrn || owners.has(nrn)) continue;
+    const local = seedData.greenbook_registry.find((g) => normalizeRegNo(g.nafdac_reg_no) === nrn);
+    if (local) {
+      owners.set(nrn, {
+        product_name: local.product_name,
+        active_ingredient: local.active_ingredient,
+        manufacturer: local.manufacturer,
+        source_label: seedData.nafdac_source_labels.registry,
+      });
+    }
+  }
+  return owners;
+}
+
+export function classifyAlertWithGuardrails(extracted: IngestedAlert, sourceUrl: string) {
+  return classifyWithResolvedOwners(extracted, sourceUrl, localOwnersMap(extracted));
+}
+
+export async function classifyAlertWithLiveGuardrails(
+  extracted: IngestedAlert,
+  sourceUrl: string,
+  resolveLiveOwner?: (nrn: string) => Promise<{
+    product_name: string;
+    active_ingredient: string;
+    manufacturer: string;
+  } | null>
+) {
+  const owners = localOwnersMap(extracted);
+  if (resolveLiveOwner) {
+    for (const rawNrn of extracted.mentioned_reg_numbers) {
+      const nrn = normalizeRegNo(rawNrn);
+      if (!nrn || owners.has(nrn)) continue;
+      const live = await resolveLiveOwner(nrn).catch(() => null);
+      if (live) {
+        owners.set(nrn, {
+          product_name: live.product_name,
+          active_ingredient: live.active_ingredient,
+          manufacturer: live.manufacturer,
+          source_label: "live NAFDAC Greenbook",
+        });
+      }
+    }
+  }
+  return classifyWithResolvedOwners(extracted, sourceUrl, owners);
 }
