@@ -2,12 +2,16 @@
   <img src="public/brand/png/komb-logo-on-light-1200.png" alt="Komb" width="360">
 </p>
 
-<h1 align="center">Komb</h1>
+# Komb: check a medicine pack before you take it
 
-<p align="center"><b>Check a medicine pack before you take it.</b><br>
-Photograph both sides of the box. Komb reads the label, checks it against safety alerts, a company blacklist and a drug registry, and warns your Kwara LGA when the same suspect batch keeps turning up.</p>
+Photograph a medicine box. Komb reads the label with AI, then plain code checks it against safety alerts, a company blacklist and the drug registry, and gives a clear Stop, Pause or No warning, with every reason shown.
 
-<p align="center"><b><a href="#run-it-locally">Run it</a> · <a href="#the-journey-a-pack-with-a-stolen-number">The journey</a> · <a href="#how-komb-meets-the-summit">Summit fit</a> · <a href="#built-with-ai-agents">Built with AI agents</a> · <a href="AGENT_LOG.md">Agent log</a></b></p>
+**[Live demo](https://komb-three.vercel.app)** · [Run it locally](#run-it-locally) · Built in two days at Kwara AI Summit 2.0 (Dec 2026)
+
+- **Stack:** Next.js, TypeScript, Gemini vision, Postgres, Playwright, installable PWA
+- **Proof:** 24 engine tests, 1,197 rule-matrix cases and 25 browser end-to-end tests; CI checks every pull request
+
+<p><b><a href="#the-journey-a-pack-with-a-stolen-number">The journey</a> · <a href="#how-komb-meets-the-summit">Summit fit</a> · <a href="#built-with-ai-agents">Built with AI agents</a> · <a href="AGENT_LOG.md">Agent log</a></b></p>
 
 Komb gives a person standing at a chemist's counter a decision in a few seconds: **Stop**, **Pause** or **No warning on file**, with every reason shown. An AI model only *reads* the pack. Plain code makes the *decision*, against records a person can open and check. Komb never says a medicine is genuine. It says what it checked, what it found, and what to do next.
 
