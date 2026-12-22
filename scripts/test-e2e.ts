@@ -119,10 +119,10 @@ async function scan(page: Page, action: () => Promise<void>, timeout = SCAN_TIME
   return readVerdict(page);
 }
 
-async function newPage(browser: Browser, base: string): Promise<{ context: BrowserContext; page: Page }> {
+async function newPage(browser: Browser, url: string): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto(base, { waitUntil: "networkidle" });
+  await page.goto(url, { waitUntil: "networkidle" });
   return { context, page };
 }
 
@@ -148,7 +148,7 @@ async function submitManual(
   await page.getByPlaceholder("Batch no (e.g. BN600)").fill(fields.batch ?? "");
   await page.getByPlaceholder("Manufacturer or marketer").fill(fields.maker ?? "");
   await page.getByPlaceholder("Expiry (AUG 2027, 08/27, 2027-08)").fill(fields.exp ?? "");
-  return scan(page, () => page.getByRole("button", { name: "Check against NAFDAC rules" }).click());
+  return scan(page, () => page.getByRole("button", { name: "Check against NAFDAC & product rules" }).click());
 }
 
 async function main() {
@@ -289,13 +289,50 @@ async function main() {
       expect(ok.status === 201, `valid subscribe got ${ok.status}`);
     });
 
-    await step("Page loads with no console errors, no sample-data banner, Online badge, empty ledger", async () => {
+    await step("Landing page (/) renders all 6 categories and routes instant verify to /scan", async () => {
       const context = await browser.newContext();
       const page = await context.newPage();
       const errors: string[] = [];
       page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(base, { waitUntil: "networkidle" });
+      for (const catId of ["medicine", "food_beverage", "cosmetics", "electronics", "agro_chemical", "household_general"]) {
+        expect((await page.getByTestId(`category-card-${catId}`).count()) === 1, `missing category ${catId}`);
+      }
+      await page.getByTestId("landing-quick-input").fill("6151100040015");
+      await page.getByTestId("landing-quick-submit").click();
+      await page.waitForURL(/\/scan\?code=6151100040015/, { timeout: 10_000 });
+      await page.getByTestId("barcode-card").waitFor({ timeout: 10_000 });
+      const slip = await readVerdict(page);
+      expect(slip.verdict === "NO_ALERT_VERIFY_MAS", `EAN verdict ${slip.verdict}`);
+      expect(slip.codes.includes("BARCODE_CHECKSUM_VALID"), `barcode finding ${slip.codes}`);
+      expect(errors.length === 0, `console errors:\n${errors.join("\n")}`);
+      await context.close();
+    });
+
+    await step("Scanner (/scan) catches invalid EAN-13 checksum and spoofed verification QR URL", async () => {
+      const { context, page: sp } = await newPage(browser, `${base}/scan`);
+      await sp.getByTestId("quick-nrn-input").fill("6151100040019");
+      const badEan = await scan(sp, () => sp.getByTestId("quick-nrn-submit").click());
+      expect(badEan.verdict === "CAUTION_CHECK_FURTHER", `bad EAN verdict ${badEan.verdict}`);
+      expect(badEan.codes.includes("INVALID_BARCODE_CHECKSUM"), `bad EAN codes ${badEan.codes}`);
+
+      await sp.goto(`${base}/scan`, { waitUntil: "networkidle" });
+      await sp.getByTestId("quick-nrn-input").fill("https://nafdac-verify-ng.xyz/check?id=7");
+      const spoof = await scan(sp, () => sp.getByTestId("quick-nrn-submit").click());
+      expect(spoof.verdict === "STOP_DO_NOT_TAKE", `spoof QR verdict ${spoof.verdict}`);
+      expect(spoof.codes.includes("SPOOFED_VERIFICATION_URL"), `spoof QR codes ${spoof.codes}`);
+      await sp.getByTestId("qr-audit-card").waitFor({ timeout: 5_000 });
+      await context.close();
+    });
+
+    await step("Scanner page (/scan) loads with no console errors, Online badge, empty ledger", async () => {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`${base}/scan`, { waitUntil: "networkidle" });
       expect((await page.getByTestId("online-status").innerText()).trim() === "Online", "online badge");
       expect((await page.getByTestId("sample-data-notice").count()) === 0, "sample-data banner removed");
       expect((await ledgerCount(page)) === 0, "ledger not empty");
@@ -305,7 +342,7 @@ async function main() {
     });
 
     await step("Service worker registers in production", async () => {
-      const { context, page } = await newPage(browser, base);
+      const { context, page } = await newPage(browser, `${base}/scan`);
       const registered = await page.evaluate(async () => {
         for (let i = 0; i < 50; i++) {
           if (await navigator.serviceWorker.getRegistration()) return true;
@@ -318,7 +355,7 @@ async function main() {
     });
 
     await step("Quick NAFDAC check: 02-3457 stops, shows evidence sheet, and logs a safety report", async () => {
-      const { context, page: qp } = await newPage(browser, base);
+      const { context, page: qp } = await newPage(browser, `${base}/scan`);
       await qp.getByTestId("quick-nrn-input").fill("02-3457");
       const v = await scan(qp, () => qp.getByTestId("quick-nrn-submit").click());
       expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}`);
@@ -383,7 +420,7 @@ async function main() {
     });
 
     await step("Live camera modal opens cleanly and supports closing without errors", async () => {
-      const { context, page: cp } = await newPage(browser, base);
+      const { context, page: cp } = await newPage(browser, `${base}/scan`);
       await cp.getByRole("button", { name: "Open live camera viewfinder" }).click();
       await cp.getByTestId("camera-modal").waitFor({ timeout: 5_000 });
       await cp.getByRole("button", { name: "Close camera" }).click();
@@ -391,7 +428,7 @@ async function main() {
       await context.close();
     });
 
-    const { context: mainCtx, page } = await newPage(browser, base);
+    const { context: mainCtx, page } = await newPage(browser, `${base}/scan`);
 
     await step("NAFDAC Alert 042/2026: fabricated 02-3457 stops and links official NAFDAC notice", async () => {
       const v = await submitManual(page, {
@@ -479,7 +516,7 @@ async function main() {
     await mainCtx.close();
 
     await step("Saved-checks ledger counts scans, survives reload, and clears", async () => {
-      const { context, page: p } = await newPage(browser, base);
+      const { context, page: p } = await newPage(browser, `${base}/scan`);
       await submitManual(p, { name: "Emzor Paracetamol 500mg", regNo: "04-0411", maker: "Emzor Pharmaceutical Industries Ltd" });
       await submitManual(p, { name: "BPPL Artemether/Lumefantrine", regNo: "02-3457" });
       expect((await ledgerCount(p)) === 2, `count ${await ledgerCount(p)}`);
@@ -493,7 +530,7 @@ async function main() {
     });
 
     await step("Offline: badge switches, camera disabled, typed entries are checked locally", async () => {
-      const { context, page: p } = await newPage(browser, base);
+      const { context, page: p } = await newPage(browser, `${base}/scan`);
       await context.setOffline(true);
       await p.getByText("Offline manual mode").waitFor({ timeout: 5_000 });
       expect(await p.getByRole("button", { name: /Front panel/ }).isDisabled(), "camera button enabled offline");
@@ -514,7 +551,7 @@ async function main() {
     });
 
     await step("Offline PWA: a returning visitor can reload offline and still check a pack", async () => {
-      const { context, page: p } = await newPage(browser, base);
+      const { context, page: p } = await newPage(browser, `${base}/scan`);
       await p.evaluate(async () => {
         await navigator.serviceWorker.ready;
       });

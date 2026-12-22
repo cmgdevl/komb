@@ -1,5 +1,15 @@
-const CACHE_NAME = "komb-pwa-v5";
-const PRECACHE_URLS = ["/", "/pharmacy", "/alerts", "/radar", "/manifest.json", "/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE_NAME = "komb-pwa-v6";
+const PRECACHE_URLS = [
+  "/",
+  "/scan",
+  "/pharmacy",
+  "/alerts",
+  "/radar",
+  "/manifest.json",
+  "/icon.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -49,6 +59,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("/")))
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("/scan") || caches.match("/")))
   );
 });

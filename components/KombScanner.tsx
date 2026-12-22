@@ -5,6 +5,7 @@ import React, { useCallback, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUp,
+  Barcode,
   Camera,
   CheckCircle2,
   ChevronDown,
@@ -24,6 +25,7 @@ import {
   Phone,
   Plus,
   Printer,
+  QrCode,
   Radio,
   RefreshCw,
   Search,
@@ -62,6 +64,12 @@ import {
   type ScanMode,
   type ScanUiError,
 } from "@/lib/scan-errors";
+import {
+  detectQuickCodeKind,
+  getCategoryMeta,
+  PRODUCT_CATEGORIES,
+  type ProductCategory,
+} from "@/lib/product-codes";
 import { buildScanResponse } from "@/lib/scan-record";
 import type {
   ClientLogRecord,
@@ -72,7 +80,7 @@ import type {
 } from "@/lib/schemas";
 import type { CatalogSummary } from "@/lib/seed-store";
 import { VERDICT_GUIDE, layerStatusStyle, verdictPalette } from "@/lib/verdict-ui";
-import { verifyDrugPack } from "@/lib/verification-engine";
+import { verifyProductPack } from "@/lib/verification-engine";
 
 interface CapturedPhoto extends ImagePayloadItem {
   previewUrl: string;
@@ -314,11 +322,15 @@ function sourceLinkText(f: VerificationFinding): string {
 export function KombScanner({
   catalog,
   initialRegNo = "",
+  initialCode = "",
   initialProductName = "",
+  initialCategory = "medicine",
 }: {
   catalog: CatalogSummary;
   initialRegNo?: string;
+  initialCode?: string;
   initialProductName?: string;
+  initialCategory?: ProductCategory;
 }) {
   const frontInputRef = useRef<HTMLInputElement | null>(null);
   const backInputRef = useRef<HTMLInputElement | null>(null);
@@ -327,7 +339,9 @@ export function KombScanner({
   const abortRef = useRef<AbortController | null>(null);
   const timedOutRef = useRef<boolean>(false);
   const retryRef = useRef<(() => void) | null>(null);
+  const autoRanInitialCodeRef = useRef<boolean>(false);
 
+  const [category, setCategory] = useState<ProductCategory>(initialCategory);
   const [lga, setLga] = useState<string>(catalog.kwara_lgas[0] || "Ilorin South");
   const [ward, setWard] = useState<string>("");
   const isOnline = useOnline();
@@ -357,12 +371,15 @@ export function KombScanner({
   const [backPhoto, setBackPhoto] = useState<CapturedPhoto | null>(null);
   const [cameraSlot, setCameraSlot] = useState<"front" | "back" | null>(null);
 
-  const [quickNrn, setQuickNrn] = useState(initialRegNo);
+  const [quickNrn, setQuickNrn] = useState(initialCode || initialRegNo);
   const [quickName, setQuickName] = useState(initialProductName);
 
   const [editingRead, setEditingRead] = useState<boolean>(false);
   const [editProduct, setEditProduct] = useState("");
   const [editNrn, setEditNrn] = useState("");
+  const [editBarcode, setEditBarcode] = useState("");
+  const [editSon, setEditSon] = useState("");
+  const [editQrUrl, setEditQrUrl] = useState("");
   const [editBatch, setEditBatch] = useState("");
   const [editExp, setEditExp] = useState("");
   const [editMaker, setEditMaker] = useState("");
@@ -370,14 +387,24 @@ export function KombScanner({
   const [manualName, setManualName] = useState(initialProductName);
   const [manualIngredient, setManualIngredient] = useState("");
   const [manualRegNo, setManualRegNo] = useState(initialRegNo);
+  const [manualBarcode, setManualBarcode] = useState("");
+  const [manualSon, setManualSon] = useState("");
+  const [manualQrUrl, setManualQrUrl] = useState("");
   const [manualBatchNo, setManualBatchNo] = useState("");
   const [manualMaker, setManualMaker] = useState("");
   const [manualExp, setManualExp] = useState("");
   const [manualHasAddress, setManualHasAddress] = useState<"unknown" | "yes" | "no">("unknown");
   const [manualHasMas, setManualHasMas] = useState<"unknown" | "yes" | "no">("unknown");
+  const [manualSealIntact, setManualSealIntact] = useState<"unknown" | "yes" | "no">("unknown");
 
   const abortOnUnmount = useCallback((root: HTMLDivElement | null) => {
     if (!root) return;
+    if (initialCode && !autoRanInitialCodeRef.current) {
+      autoRanInitialCodeRef.current = true;
+      queueMicrotask(() => {
+        void runQuickCode(initialCode, initialProductName);
+      });
+    }
     return () => abortRef.current?.abort();
   }, []);
 
@@ -388,6 +415,9 @@ export function KombScanner({
     setEditingRead(hasUnclear);
     setEditProduct(scanRes.extracted.product_name || "");
     setEditNrn(scanRes.extracted.nafdac_reg_no || "");
+    setEditBarcode(scanRes.extracted.barcode_gtin || "");
+    setEditSon(scanRes.extracted.son_cert_no || "");
+    setEditQrUrl(scanRes.extracted.qr_url || "");
     setEditBatch(scanRes.extracted.batch_no || "");
     setEditExp(scanRes.extracted.exp_date || "");
     setEditMaker(scanRes.extracted.stated_manufacturer || "");
@@ -395,7 +425,7 @@ export function KombScanner({
 
   function runOfflineLocal(extracted: ScanResponse["extracted"]): ScanResponse {
     const start = performance.now();
-    const verification = verifyDrugPack(extracted, {
+    const verification = verifyProductPack(extracted, {
       lga,
       ward: ward.trim() || undefined,
       radar_summary: {
@@ -631,21 +661,40 @@ export function KombScanner({
     setBackPhoto(null);
     await callScanApi(
       "image",
-      { mode: "image", images: selected.map((p) => ({ base64: p.base64, mime_type: p.mime_type })) },
+      {
+        mode: "image",
+        product_category: category,
+        images: selected.map((p) => ({ base64: p.base64, mime_type: p.mime_type })),
+      },
       askInfo
     );
   }
 
-  async function handleQuickNrnSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const nrn = quickNrn.trim();
-    const name = quickName.trim();
-    if (!nrn && !name) return;
+  async function runQuickCode(rawCode: string, rawName = "") {
+    const code = rawCode.trim();
+    const name = rawName.trim();
+    if (!code && !name) return;
+    const detected = code ? detectQuickCodeKind(code) : null;
+    const inferredCategory: ProductCategory =
+      detected?.kind === "son_cert_no"
+        ? "electronics"
+        : detected?.kind === "barcode_gtin" || detected?.kind === "qr_url"
+          ? category === "medicine"
+            ? "household_general"
+            : category
+          : category;
+
     const manualPack = {
+      product_category: inferredCategory,
       product_name: name || null,
       active_ingredient: null,
       strength: null,
-      nafdac_reg_no: nrn || null,
+      nafdac_reg_no: detected?.kind === "nafdac_reg_no" ? detected.value : null,
+      son_cert_no: detected?.kind === "son_cert_no" ? detected.value : null,
+      barcode_gtin: detected?.kind === "barcode_gtin" ? detected.value : null,
+      qr_url: detected?.kind === "qr_url" ? detected.value : null,
+      serial_no: null,
+      seal_intact: null,
       batch_no: null,
       exp_date: null,
       stated_manufacturer: null,
@@ -654,7 +703,7 @@ export function KombScanner({
       mas_vendor_hint: null,
       is_small_blister_or_vial: null,
     };
-    const label = [name, nrn].filter(Boolean).join(" · ");
+    const label = [name, code].filter(Boolean).join(" · ");
     await callScanApi(
       "manual",
       { mode: "manual", manual_pack: manualPack },
@@ -662,7 +711,8 @@ export function KombScanner({
       () =>
         runOfflineLocal({
           ...manualPack,
-          is_medicine_pack: true,
+          is_medicine_pack: inferredCategory === "medicine",
+          is_scannable_product: true,
           image_quality: "good",
           nrn_panel_visible: true,
           manufacturer_panel_visible: true,
@@ -673,14 +723,26 @@ export function KombScanner({
     );
   }
 
+  async function handleQuickNrnSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await runQuickCode(quickNrn, quickName);
+  }
+
   async function handleInlineRecheck(e: React.FormEvent) {
     e.preventDefault();
     if (!result) return;
+    const activeCat = result.verification.product_category ?? result.extracted.product_category ?? category;
     const correctedPack = {
+      product_category: activeCat,
       product_name: editProduct.trim() || null,
       active_ingredient: result.extracted.active_ingredient,
       strength: result.extracted.strength,
       nafdac_reg_no: editNrn.trim() || null,
+      son_cert_no: editSon.trim() || null,
+      barcode_gtin: editBarcode.trim() || null,
+      qr_url: editQrUrl.trim() || null,
+      serial_no: result.extracted.serial_no ?? null,
+      seal_intact: result.extracted.seal_intact ?? null,
       batch_no: editBatch.trim() || null,
       exp_date: editExp.trim() || null,
       stated_manufacturer: editMaker.trim() || null,
@@ -691,7 +753,7 @@ export function KombScanner({
     };
     const summary = [
       correctedPack.product_name,
-      correctedPack.nafdac_reg_no,
+      correctedPack.nafdac_reg_no || correctedPack.barcode_gtin || correctedPack.son_cert_no,
       correctedPack.batch_no && `batch ${correctedPack.batch_no}`,
     ]
       .filter(Boolean)
@@ -704,7 +766,8 @@ export function KombScanner({
       () =>
         runOfflineLocal({
           ...correctedPack,
-          is_medicine_pack: true,
+          is_medicine_pack: activeCat === "medicine",
+          is_scannable_product: true,
           image_quality: "good",
           nrn_panel_visible: true,
           manufacturer_panel_visible: true,
@@ -718,10 +781,16 @@ export function KombScanner({
   async function handleManualSubmit(e: React.FormEvent) {
     e.preventDefault();
     const manualPack = {
+      product_category: category,
       product_name: manualName.trim() || null,
       active_ingredient: manualIngredient.trim() || null,
       strength: null,
       nafdac_reg_no: manualRegNo.trim() || null,
+      son_cert_no: manualSon.trim() || null,
+      barcode_gtin: manualBarcode.trim() || null,
+      qr_url: manualQrUrl.trim() || null,
+      serial_no: null,
+      seal_intact: manualSealIntact === "unknown" ? null : manualSealIntact === "yes",
       batch_no: manualBatchNo.trim() || null,
       exp_date: manualExp.trim() || null,
       stated_manufacturer: manualMaker.trim() || null,
@@ -732,7 +801,7 @@ export function KombScanner({
     };
     const summary = [
       manualPack.product_name,
-      manualPack.nafdac_reg_no,
+      manualPack.nafdac_reg_no || manualPack.barcode_gtin || manualPack.son_cert_no,
       manualPack.batch_no && `batch ${manualPack.batch_no}`,
     ]
       .filter(Boolean)
@@ -745,7 +814,8 @@ export function KombScanner({
       () =>
         runOfflineLocal({
           ...manualPack,
-          is_medicine_pack: true,
+          is_medicine_pack: category === "medicine",
+          is_scannable_product: true,
           image_quality: "good",
           nrn_panel_visible: true,
           manufacturer_panel_visible: true,
@@ -1152,18 +1222,45 @@ export function KombScanner({
                     <div className="w-14 sm:w-20">
                       <KombLens />
                     </div>
-                    <h1 className="mt-2.5 max-w-[16ch] text-[25px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance text-ink sm:mt-3 sm:text-[36px]">
-                      Check a medicine before you take it
+                    <h1 className="mt-2.5 max-w-[18ch] text-[25px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance text-ink sm:mt-3 sm:text-[36px]">
+                      Verify any product before you trust it
                     </h1>
                     <p className="mt-1.5 max-w-md text-[12.5px] leading-relaxed text-pretty text-ink-2 sm:mt-2 sm:text-[14px]">
-                      AI reads the label; deterministic code checks official NAFDAC alerts, blacklists and the live Greenbook.
+                      AI reads labels, barcodes, and QR links; deterministic code checks official NAFDAC alerts,
+                      Greenbook, SON marks, and GS1 check digits.
                     </p>
+                    <div
+                      role="group"
+                      aria-label="Product category"
+                      data-testid="category-picker"
+                      className="mt-3 flex flex-wrap items-center justify-center gap-1.5"
+                    >
+                      {PRODUCT_CATEGORIES.map((cat) => {
+                        const active = category === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            data-testid={`cat-pill-${cat.id}`}
+                            aria-pressed={active}
+                            onClick={() => setCategory(cat.id)}
+                            className={`h-8 rounded-full border px-3 text-[11.5px] font-medium transition-colors ${
+                              active
+                                ? "border-brand bg-brand-fill text-on-fill"
+                                : "border-line bg-card text-ink-2 hover:border-brand hover:text-ink"
+                            }`}
+                          >
+                            {cat.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
                     <p className="font-mono-tabular mt-2 hidden flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-ink-3 sm:flex">
+                      <span>{getCategoryMeta(category).regulator}</span>
+                      <span aria-hidden="true">·</span>
                       <span>{catalog.counts.nafdac_alerts} NAFDAC alerts</span>
                       <span aria-hidden="true">·</span>
-                      <span>{catalog.counts.blacklisted_manufacturers} blacklisted makers</span>
-                      <span aria-hidden="true">·</span>
-                      <span>Live Greenbook</span>
+                      <span>GS1 GTIN math</span>
                       <span aria-hidden="true">·</span>
                       <span>{catalog.kwara_lgas.length} Kwara LGAs</span>
                     </p>
@@ -1183,7 +1280,7 @@ export function KombScanner({
                         <span className="min-w-0">
                           <span className="block truncate text-xs font-semibold text-ink">1. Front photo</span>
                           <span className="hidden truncate text-[11px] text-ink-2 sm:block">
-                            {frontPhoto ? "Front added · tap to replace" : "Live camera or upload"}
+                            {frontPhoto ? "Front added · tap to replace" : "Live camera, barcode or upload"}
                           </span>
                         </span>
                       </button>
@@ -1197,9 +1294,9 @@ export function KombScanner({
                           <ImagePlus className="h-4 w-4" strokeWidth={1.5} />
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate text-xs font-semibold text-ink">2. Back photo</span>
+                          <span className="block truncate text-xs font-semibold text-ink">2. Back / code photo</span>
                           <span className="hidden truncate text-[11px] text-ink-2 sm:block">
-                            {backPhoto ? "Back added · tap to replace" : "NAFDAC number, batch & expiry"}
+                            {backPhoto ? "Back added · tap to replace" : "NAFDAC, SON, EAN barcode or QR"}
                           </span>
                         </span>
                       </button>
@@ -1207,7 +1304,9 @@ export function KombScanner({
 
                     <div className="my-3.5 flex items-center gap-3">
                       <span className="h-px flex-1 bg-line" />
-                      <span className="text-[11px] font-medium text-ink-3">or check a NAFDAC number now</span>
+                      <span className="text-[11px] font-medium text-ink-3">
+                        or verify a NAFDAC no, EAN barcode, SON code, or QR URL
+                      </span>
                       <span className="h-px flex-1 bg-line" />
                     </div>
 
@@ -1216,17 +1315,17 @@ export function KombScanner({
                         data-testid="quick-nrn-input"
                         value={quickNrn}
                         onChange={(e) => setQuickNrn(e.target.value)}
-                        placeholder="NAFDAC number (e.g. 04-0411)"
-                        aria-label="Quick NAFDAC registration number"
-                        className={`font-mono-tabular sm:col-span-5 ${fieldClass}`}
+                        placeholder="04-0411, EAN barcode, SON, or QR"
+                        aria-label="Quick NAFDAC number, EAN barcode, SON code, or QR URL"
+                        className={`sm:col-span-6 ${quickNrn ? "font-mono-tabular" : ""} ${fieldClass}`}
                       />
                       <input
                         data-testid="quick-name-input"
                         value={quickName}
                         onChange={(e) => setQuickName(e.target.value)}
-                        placeholder="Medicine name (optional)"
-                        aria-label="Medicine name on pack"
-                        className={`sm:col-span-5 ${fieldClass}`}
+                        placeholder="Product name (optional)"
+                        aria-label="Product name on pack"
+                        className={`sm:col-span-4 ${fieldClass}`}
                       />
                       <button
                         type="submit"
@@ -1521,6 +1620,70 @@ export function KombScanner({
                           </div>
                         )}
 
+                        {result.verification.barcode_analysis && (
+                          <div
+                            data-testid="barcode-card"
+                            className={`rounded-2xl border bg-card p-3.5 ${
+                              result.verification.barcode_analysis.valid ? "border-safe-line" : "border-caution-line"
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                                <Barcode className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
+                                {result.verification.barcode_analysis.format} ·{" "}
+                                <span className="font-mono-tabular">{result.verification.barcode_analysis.normalized}</span>
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                                  result.verification.barcode_analysis.valid
+                                    ? "bg-safe-tint text-safe"
+                                    : "bg-caution-tint text-caution"
+                                }`}
+                              >
+                                {result.verification.barcode_analysis.valid ? "Checksum valid" : "Invalid checksum"}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-[11.5px] text-ink-2">
+                              {result.verification.barcode_analysis.gs1_origin
+                                ? `GS1 prefix registered in ${result.verification.barcode_analysis.gs1_origin}.`
+                                : "Standard GS1 digit structure."}
+                            </p>
+                          </div>
+                        )}
+
+                        {result.verification.qr_audit && (
+                          <div
+                            data-testid="qr-audit-card"
+                            className={`rounded-2xl border bg-card p-3.5 ${
+                              result.verification.qr_audit.status === "SPOOFED"
+                                ? "border-stop-line"
+                                : result.verification.qr_audit.status === "SUSPICIOUS"
+                                  ? "border-caution-line"
+                                  : "border-safe-line"
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                                <QrCode className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
+                                Verification QR ·{" "}
+                                <span className="font-mono-tabular">{result.verification.qr_audit.hostname || "link"}</span>
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                                  result.verification.qr_audit.status === "SPOOFED"
+                                    ? "bg-stop-tint text-stop"
+                                    : result.verification.qr_audit.status === "SUSPICIOUS"
+                                      ? "bg-caution-tint text-caution"
+                                      : "bg-safe-tint text-safe"
+                                }`}
+                              >
+                                {result.verification.qr_audit.status}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-[11.5px] text-ink-2">{result.verification.qr_audit.reason}</p>
+                          </div>
+                        )}
+
                         {result.verification.findings.length > 0 && (
                           <ul className="space-y-1.5">
                             {result.verification.findings.map((f, idx) => (
@@ -1578,9 +1741,12 @@ export function KombScanner({
                               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                                 <input value={editProduct} onChange={(e) => setEditProduct(e.target.value)} placeholder="Product name" className={`sm:col-span-2 ${editFieldClass("product_name")}`} />
                                 <input value={editNrn} onChange={(e) => setEditNrn(e.target.value)} placeholder="NAFDAC reg no" className={`font-mono-tabular ${editFieldClass("nafdac_reg_no")}`} />
+                                <input value={editBarcode} onChange={(e) => setEditBarcode(e.target.value)} placeholder="EAN / UPC barcode" className={`font-mono-tabular ${editFieldClass("barcode_gtin")}`} />
+                                <input value={editSon} onChange={(e) => setEditSon(e.target.value)} placeholder="SON mark (e.g. FT-4421)" className={`font-mono-tabular ${editFieldClass("son_cert_no")}`} />
                                 <input value={editBatch} onChange={(e) => setEditBatch(e.target.value)} placeholder="Batch no" className={`font-mono-tabular ${editFieldClass("batch_no")}`} />
                                 <input value={editExp} onChange={(e) => setEditExp(e.target.value)} placeholder="Expiry (e.g. AUG 2027)" className={`font-mono-tabular ${editFieldClass("exp_date")}`} />
                                 <input value={editMaker} onChange={(e) => setEditMaker(e.target.value)} placeholder="Manufacturer" className={editFieldClass("stated_manufacturer")} />
+                                <input value={editQrUrl} onChange={(e) => setEditQrUrl(e.target.value)} placeholder="Verification QR URL (optional)" className={`sm:col-span-2 font-mono-tabular ${editFieldClass("qr_url")}`} />
                               </div>
                               <button
                                 type="submit"
@@ -1592,18 +1758,40 @@ export function KombScanner({
                             </form>
                           ) : (
                             <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                              <div className="col-span-2">
-                                <dt className="text-[10px] uppercase tracking-wide text-ink-3">Medicine</dt>
-                                <dd className="mt-0.5 truncate font-medium text-ink">{result.extracted.product_name || "Unreadable"}</dd>
+                              <div className="col-span-2 flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <dt className="text-[10px] uppercase tracking-wide text-ink-3">Product</dt>
+                                  <dd className="mt-0.5 truncate font-medium text-ink">
+                                    {result.extracted.product_name ||
+                                      (result.mode_used === "live_vision" ? "Unreadable" : "Not entered")}
+                                  </dd>
+                                </div>
+                                <span className="shrink-0 rounded-full border border-line bg-raised px-2 py-0.5 text-[10px] font-medium text-ink-2">
+                                  {getCategoryMeta(result.verification.product_category).shortLabel}
+                                </span>
                               </div>
                               <div>
                                 <dt className="text-[10px] uppercase tracking-wide text-ink-3">NAFDAC no</dt>
                                 <dd className="font-mono-tabular mt-0.5 font-medium text-ink">{result.extracted.nafdac_reg_no || "None"}</dd>
                               </div>
                               <div>
-                                <dt className="text-[10px] uppercase tracking-wide text-ink-3">Batch</dt>
-                                <dd className="font-mono-tabular mt-0.5 font-medium text-ink">{result.extracted.batch_no || "None"}</dd>
+                                <dt className="text-[10px] uppercase tracking-wide text-ink-3">Batch / Serial</dt>
+                                <dd className="font-mono-tabular mt-0.5 font-medium text-ink">
+                                  {result.extracted.batch_no || result.extracted.serial_no || "None"}
+                                </dd>
                               </div>
+                              {result.extracted.barcode_gtin && (
+                                <div>
+                                  <dt className="text-[10px] uppercase tracking-wide text-ink-3">Barcode GTIN</dt>
+                                  <dd className="font-mono-tabular mt-0.5 font-medium text-ink">{result.extracted.barcode_gtin}</dd>
+                                </div>
+                              )}
+                              {result.extracted.son_cert_no && (
+                                <div>
+                                  <dt className="text-[10px] uppercase tracking-wide text-ink-3">SON mark</dt>
+                                  <dd className="font-mono-tabular mt-0.5 font-medium text-ink">{result.extracted.son_cert_no}</dd>
+                                </div>
+                              )}
                               <div>
                                 <dt className="text-[10px] uppercase tracking-wide text-ink-3">Expiry</dt>
                                 <dd className="font-mono-tabular mt-0.5 font-medium text-ink">{result.extracted.exp_date || "None"}</dd>
@@ -1693,12 +1881,27 @@ export function KombScanner({
                   </div>
                   <form onSubmit={handleManualSubmit} className="space-y-2.5">
                     <div className="grid max-h-[42dvh] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+                      <select
+                        aria-label="Product category"
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value as ProductCategory)}
+                        className={fieldClass}
+                      >
+                        {PRODUCT_CATEGORIES.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            {cat.label}
+                          </option>
+                        ))}
+                      </select>
                       <input value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder="Product name" className={fieldClass} />
                       <input value={manualIngredient} onChange={(e) => setManualIngredient(e.target.value)} placeholder="Active ingredient" className={fieldClass} />
                       <input value={manualRegNo} onChange={(e) => setManualRegNo(e.target.value)} placeholder="NAFDAC reg no (e.g. 04-0411)" className={`font-mono-tabular ${fieldClass}`} />
+                      <input value={manualBarcode} onChange={(e) => setManualBarcode(e.target.value)} placeholder="EAN / UPC barcode (e.g. 6151100040015)" className={`font-mono-tabular ${fieldClass}`} />
+                      <input value={manualSon} onChange={(e) => setManualSon(e.target.value)} placeholder="SON mark (e.g. FT-4421, SONCAP)" className={`font-mono-tabular ${fieldClass}`} />
                       <input value={manualBatchNo} onChange={(e) => setManualBatchNo(e.target.value)} placeholder="Batch no (e.g. BN600)" className={`font-mono-tabular ${fieldClass}`} />
                       <input value={manualMaker} onChange={(e) => setManualMaker(e.target.value)} placeholder="Manufacturer or marketer" className={fieldClass} />
                       <input value={manualExp} onChange={(e) => setManualExp(e.target.value)} placeholder="Expiry (AUG 2027, 08/27, 2027-08)" className={`font-mono-tabular ${fieldClass}`} />
+                      <input value={manualQrUrl} onChange={(e) => setManualQrUrl(e.target.value)} placeholder="QR verification URL (optional)" className={`font-mono-tabular ${fieldClass}`} />
                       <select
                         aria-label="Factory address on the pack"
                         value={manualHasAddress}
@@ -1708,6 +1911,16 @@ export function KombScanner({
                         <option value="unknown">Factory address status</option>
                         <option value="yes">Physical street address printed</option>
                         <option value="no">Missing physical street address</option>
+                      </select>
+                      <select
+                        aria-label="Tamper seal status"
+                        value={manualSealIntact}
+                        onChange={(e) => setManualSealIntact(e.target.value as "unknown" | "yes" | "no")}
+                        className={fieldClass}
+                      >
+                        <option value="unknown">Tamper seal status</option>
+                        <option value="yes">Security seal intact</option>
+                        <option value="no">Tamper seal broken or missing</option>
                       </select>
                       <select
                         aria-label="Scratch panel on the pack"
@@ -1725,7 +1938,7 @@ export function KombScanner({
                       disabled={loading}
                       className="w-full rounded-xl bg-brand-fill px-4 py-2.5 text-sm font-medium text-on-fill transition-colors hover:bg-brand-fill-hover disabled:opacity-50"
                     >
-                      Check against NAFDAC rules
+                      Check against NAFDAC &amp; product rules
                     </button>
                   </form>
                 </div>
@@ -1906,6 +2119,11 @@ export function KombScanner({
         <CameraCaptureModal
           slot={cameraSlot}
           onCapture={handleLiveCapture}
+          onDetectedCode={(detected) => {
+            setCameraSlot(null);
+            setQuickNrn(detected.rawValue);
+            void runQuickCode(detected.rawValue);
+          }}
           onFallbackUpload={() => {
             const target = cameraSlot;
             setCameraSlot(null);

@@ -18,11 +18,11 @@ export default function NotFound() {
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
           <Link
-            href="/"
+            href="/scan"
             className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-fill px-4 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Back to pack scanner
+            Back to product scanner
           </Link>
           <Link
             href="/alerts"

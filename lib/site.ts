@@ -1,5 +1,3 @@
-/** Public site facts shared by metadata, robots.txt, the sitemap and structured data. */
-
 function resolveSiteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (explicit) return explicit.replace(/\/+$/, "");
@@ -11,22 +9,22 @@ function resolveSiteUrl(): string {
 export const SITE = {
   name: "Komb",
   url: resolveSiteUrl(),
-  title: "Komb: Check any medicine pack before you take it",
+  title: "Komb: Verify any product before you trust it",
   shortDescription:
-    "Photograph both sides of a medicine pack. Komb checks it against safety alerts, blacklisted companies and registry records.",
+    "Scan medicines, packaged foods, cosmetics, electronics, barcodes, or QR codes. Komb checks official alerts, GS1 checksums, SON marks, and the live Greenbook.",
   description:
-    "Photograph the front and back of a medicine pack and Komb reads the label, then checks it against NAFDAC public alerts, blacklisted companies, and the live NAFDAC Greenbook. A shared 48-hour radar warns your Kwara LGA when a suspect batch keeps turning up. Manual checks work offline.",
+    "Photograph any packaged product or scan its barcode and QR code. Komb reads the label with AI and runs deterministic checks against NAFDAC public alerts, blacklisted companies, the live NAFDAC Greenbook, SON MANCAP/SONCAP syntax, GS1 GTIN check-digit math, QR domain spoofing, and a 48-hour Kwara LGA outbreak radar.",
   locale: "en_NG",
   keywords: [
+    "counterfeit product check Nigeria",
     "fake drugs Nigeria",
-    "counterfeit medicine check",
-    "NAFDAC alert",
+    "verify NAFDAC number",
     "NAFDAC Greenbook",
-    "NAFDAC registration number check",
+    "SON MANCAP check",
+    "EAN barcode checksum",
+    "QR counterfeit check",
     "MAS scratch code",
-    "falsified medicine",
     "Kwara",
     "Ilorin",
-    "medicine safety",
   ],
 } as const;

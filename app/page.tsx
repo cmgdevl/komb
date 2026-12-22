@@ -1,4 +1,5 @@
-import { KombScanner } from "@/components/KombScanner";
+import { redirect } from "next/navigation";
+import { KombLanding } from "@/components/KombLanding";
 import { getCatalogSummary } from "@/lib/seed-store";
 import { SITE } from "@/lib/site";
 
@@ -8,7 +9,7 @@ const structuredData = {
   name: SITE.name,
   url: `${SITE.url}/`,
   description: SITE.description,
-  applicationCategory: "HealthApplication",
+  applicationCategory: "UtilitiesApplication",
   operatingSystem: "Any (web browser)",
   inLanguage: "en-NG",
   image: `${SITE.url}/brand/png/komb-app-icon-512.png`,
@@ -18,12 +19,19 @@ const structuredData = {
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ nrn?: string; name?: string }>;
+  searchParams: Promise<{ nrn?: string; name?: string; code?: string; category?: string }>;
 }) {
-  const catalog = getCatalogSummary();
   const params = await searchParams;
-  const initialRegNo = typeof params.nrn === "string" ? params.nrn.trim().slice(0, 40) : "";
-  const initialProductName = typeof params.name === "string" ? params.name.trim().slice(0, 160) : "";
+  if (params.nrn || params.name || params.code || params.category) {
+    const query = new URLSearchParams();
+    if (params.nrn) query.set("nrn", params.nrn);
+    if (params.name) query.set("name", params.name);
+    if (params.code) query.set("code", params.code);
+    if (params.category) query.set("category", params.category);
+    redirect(`/scan?${query.toString()}`);
+  }
+
+  const catalog = getCatalogSummary();
 
   return (
     <>
@@ -33,11 +41,7 @@ export default async function HomePage({
           __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
         }}
       />
-      <KombScanner
-        catalog={catalog}
-        initialRegNo={initialRegNo}
-        initialProductName={initialProductName}
-      />
+      <KombLanding catalog={catalog} />
     </>
   );
 }

@@ -16,9 +16,9 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { useOnline } from "@/lib/client-stores";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Check pack", shortLabel: "Check", Icon: ScanLine },
+  { href: "/scan", label: "Scanner", shortLabel: "Scan", Icon: ScanLine },
   { href: "/pharmacy", label: "Stock intake", shortLabel: "Intake", Icon: PackageCheck },
-  { href: "/alerts", label: "NAFDAC records", shortLabel: "Records", Icon: ShieldCheck },
+  { href: "/alerts", label: "Records & MAS", shortLabel: "Records", Icon: ShieldCheck },
   { href: "/radar", label: "Kwara radar", shortLabel: "Radar", Icon: Radio },
   { href: "/review", label: "Review queue", shortLabel: "Review", Icon: ClipboardCheck },
 ] as const;
@@ -40,7 +40,7 @@ export function AppHeader({ extraAction }: { extraAction?: React.ReactNode }) {
 
           <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
             {NAV_ITEMS.map(({ href, label, Icon }) => {
-              const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+              const active = pathname === href || pathname.startsWith(`${href}/`);
               return (
                 <Link
                   key={href}
@@ -92,7 +92,7 @@ export function AppHeader({ extraAction }: { extraAction?: React.ReactNode }) {
         className="grid grid-cols-5 border-t border-line/70 bg-rail px-1 md:hidden"
       >
         {NAV_ITEMS.map(({ href, shortLabel, Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
               key={href}

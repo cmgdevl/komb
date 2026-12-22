@@ -13,6 +13,7 @@ Non-obvious engineering constraints, measured trade-offs, and safety invariants 
 | [0005](0005-fast-parallel-ci-without-lying.md) | Run parallel fast CI gates with composite setup and zero skipped checks | Accepted | `.github/workflows/ci.yml`, `.github/actions/setup/action.yml`, `scripts/test-e2e.ts` |
 | [0006](0006-ban-react-effects.md) | Ban React effects in favour of derived values, handlers and external stores | Accepted | `components/KombScanner.tsx`, `lib/client-stores.ts`, `instrumentation-client.ts` |
 | [0007](0007-production-cutover-and-human-review-console.md) | Production cutover to verified NAFDAC records and human review console | Accepted | `data/komb-seed-data.json`, `lib/reports.ts`, `lib/greenbook-live.ts`, `app/alerts/`, `app/radar/`, `app/review/` |
+| [0008](0008-universal-product-verification-and-landing-architecture.md) | Expand deterministic verification to all counterfeit-prone consumer products and separate `/` landing from `/scan` | Accepted | `lib/product-codes.ts`, `lib/verification-engine.ts`, `components/KombLanding.tsx`, `app/scan/page.tsx` |
 
 ## Template
 
