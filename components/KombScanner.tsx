@@ -3,7 +3,7 @@
 import Link from "next/link";
 import React, { useCallback, useRef, useState } from "react";
 import {
-  AlertTriangle,
+  ArrowRight,
   ArrowUp,
   Camera,
   CheckCircle2,
@@ -12,8 +12,8 @@ import {
   Clock,
   Download,
   FileText,
+  Flag,
   ImagePlus,
-  Info,
   Keyboard,
   Loader2,
   Mail,
@@ -24,24 +24,26 @@ import {
   Plus,
   Radio,
   RefreshCw,
-  ShieldAlert,
+  Search,
   ShieldCheck,
   Trash2,
-  Wifi,
   WifiOff,
   X,
-  XCircle,
 } from "lucide-react";
+import { AgentActivity } from "@/components/AgentActivity";
+import { AppHeader } from "@/components/AppHeader";
 import { ErrorNotice } from "@/components/ErrorNotice";
+import { EvidenceSheet } from "@/components/EvidenceSheet";
 import { KombLens } from "@/components/KombLens";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { VERDICT_GUIDE, layerStatusStyle, verdictPalette } from "@/lib/verdict-ui";
 import { KombMark } from "@/components/KombMark";
+import { ReportDrawer } from "@/components/ReportDrawer";
 import {
   addScanLog,
   clearScanLogs,
   getOrCreateDeviceId,
+  getScanSnapshot,
   refreshRadarFeed,
+  saveScanSnapshot,
   syncClock,
   useClock,
   useOnline,
@@ -56,25 +58,23 @@ import {
   type ScanMode,
   type ScanUiError,
 } from "@/lib/scan-errors";
-import { AgentActivity } from "@/components/AgentActivity";
 import { buildScanResponse } from "@/lib/scan-record";
 import type {
+  ClientLogRecord,
   ImagePayloadItem,
   ScanResponse,
   VerdictLevel,
   VerificationFinding,
 } from "@/lib/schemas";
 import type { CatalogSummary } from "@/lib/seed-store";
+import { VERDICT_GUIDE, layerStatusStyle, verdictPalette } from "@/lib/verdict-ui";
 import { verifyDrugPack } from "@/lib/verification-engine";
-
-type CatalogProps = CatalogSummary;
 
 interface CapturedPhoto extends ImagePayloadItem {
   previewUrl: string;
   slot: "front" | "back";
 }
 
-/** Client-side limits. The server gives vision 15 s per model and may try a second model. */
 const PHOTO_CHECK_TIMEOUT_MS = 45_000;
 const RULES_CHECK_TIMEOUT_MS = 15_000;
 
@@ -86,17 +86,12 @@ function formatClock(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-// Bring a new error into view and focus it: the action that caused it may be
-// far down the page on a phone. The notice is keyed per error, so this runs
-// once for each new error.
 function revealError(el: HTMLDivElement | null) {
   if (!el) return;
   el.scrollIntoView({ behavior: "smooth", block: "center" });
   el.focus({ preventScroll: true });
 }
 
-// A new key for each new error object, so the notice remounts (and is
-// revealed) even when one error replaces another without closing between.
 const errorKeys = new WeakMap<ScanUiError, number>();
 let lastErrorKey = 0;
 function errorKey(error: ScanUiError): number {
@@ -108,9 +103,6 @@ function errorKey(error: ScanUiError): number {
   return key;
 }
 
-// Show each new result. On a phone the result appears at the top of the page
-// while the button that produced it can be two or more screens further down.
-// The result section is keyed by scan id, so this runs once per new result.
 function revealResult(el: HTMLElement | null) {
   if (!el) return;
   const top = el.getBoundingClientRect().top;
@@ -120,10 +112,6 @@ function revealResult(el: HTMLElement | null) {
   el.querySelector<HTMLElement>("#result-heading")?.focus({ preventScroll: true });
 }
 
-/**
- * Compresses pack photos to <=1280px JPEG with mild contrast enhancement
- * so low-contrast carton print and foil-embossed batch numbers read cleanly.
- */
 function compressImageToJpeg(file: Blob): Promise<{
   base64: string;
   mime_type: "image/jpeg";
@@ -151,7 +139,9 @@ function compressImageToJpeg(file: Blob): Promise<{
           reject(new Error("Canvas unavailable for image compression"));
           return;
         }
-        ctx.filter = "contrast(1.08) brightness(1.02)";
+        if ("filter" in ctx) {
+          ctx.filter = "contrast(1.08) brightness(1.02)";
+        }
         ctx.drawImage(img, 0, 0, width, height);
         const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
         const base64 = dataUrl.split(",")[1] || "";
@@ -163,7 +153,6 @@ function compressImageToJpeg(file: Blob): Promise<{
   });
 }
 
-/** Short, coloured verdict badge for the intake log (never the raw enum). */
 function logBadge(verdict: VerdictLevel): { label: string; cls: string } {
   switch (verdict) {
     case "STOP_DO_NOT_TAKE":
@@ -183,8 +172,6 @@ function formatLogTime(iso: string): string {
   return d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-// A label read can carry any text. Text starting with = + - @ tab or carriage return would run as a
-// formula in Excel or Sheets, so it gets a leading quote. Real numbers are left alone.
 function csvEscape(val: string | number | boolean | null | undefined): string {
   let s = val == null ? "" : String(val);
   if (typeof val === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
@@ -205,17 +192,14 @@ function nextAskId() {
   return askSeq;
 }
 
-/** Keeps the newest message in view as the conversation grows (runs once per new message). */
 function scrollIntoViewEnd(el: HTMLElement | null) {
   el?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "end" });
 }
 
-/** The answer is in the page at once (for screen readers and tests); only its appearance is paced. */
 function stagger(ms: number): React.CSSProperties {
   return { animationDelay: `${ms}ms` };
 }
 
-const STEP_MS = 150;
 const PENDING_STEPS = [
   "Safety alerts",
   "Blacklisted companies",
@@ -323,7 +307,15 @@ function sourceLinkText(f: VerificationFinding): string {
   return f.layer === "ALERT_DB" ? "NAFDAC alert notice" : "NAFDAC notice";
 }
 
-export function KombScanner({ catalog }: { catalog: CatalogProps }) {
+export function KombScanner({
+  catalog,
+  initialRegNo = "",
+  initialProductName = "",
+}: {
+  catalog: CatalogSummary;
+  initialRegNo?: string;
+  initialProductName?: string;
+}) {
   const frontInputRef = useRef<HTMLInputElement | null>(null);
   const backInputRef = useRef<HTMLInputElement | null>(null);
   const frontButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -349,17 +341,20 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingSince, setLoadingSince] = useState<number | null>(null);
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
-  const [showManual, setShowManual] = useState<boolean>(false);
+  const [showManual, setShowManual] = useState<boolean>(Boolean(initialRegNo || initialProductName));
   const [panelOpen, setPanelOpen] = useState<boolean>(false);
   const [showGuide, setShowGuide] = useState<boolean>(false);
   const [showChecks, setShowChecks] = useState<boolean>(false);
+  const [showReportDrawer, setShowReportDrawer] = useState<boolean>(false);
   const [copiedReport, setCopiedReport] = useState<boolean>(false);
   const [copyFailed, setCopyFailed] = useState<boolean>(false);
 
   const [frontPhoto, setFrontPhoto] = useState<CapturedPhoto | null>(null);
   const [backPhoto, setBackPhoto] = useState<CapturedPhoto | null>(null);
 
-  // Inline correction state (instant deterministic re-check with zero extra AI call)
+  const [quickNrn, setQuickNrn] = useState(initialRegNo);
+  const [quickName, setQuickName] = useState(initialProductName);
+
   const [editingRead, setEditingRead] = useState<boolean>(false);
   const [editProduct, setEditProduct] = useState("");
   const [editNrn, setEditNrn] = useState("");
@@ -367,27 +362,25 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const [editExp, setEditExp] = useState("");
   const [editMaker, setEditMaker] = useState("");
 
-  // Manual cut-strip / offline form
-  const [manualName, setManualName] = useState("");
+  const [manualName, setManualName] = useState(initialProductName);
   const [manualIngredient, setManualIngredient] = useState("");
-  const [manualRegNo, setManualRegNo] = useState("");
+  const [manualRegNo, setManualRegNo] = useState(initialRegNo);
   const [manualBatchNo, setManualBatchNo] = useState("");
   const [manualMaker, setManualMaker] = useState("");
   const [manualExp, setManualExp] = useState("");
   const [manualHasAddress, setManualHasAddress] = useState<"unknown" | "yes" | "no">("unknown");
   const [manualHasMas, setManualHasMas] = useState<"unknown" | "yes" | "no">("unknown");
 
-  // Abort an in-flight check if the page goes away (ref callback cleanup on the page root).
   const abortOnUnmount = useCallback((root: HTMLDivElement | null) => {
     if (!root) return;
     return () => abortRef.current?.abort();
   }, []);
 
-  // Ticks once a second while a check runs (elapsed time) or a rate-limit wait is set.
   const clockNow = useClock(loading || rateLimitUntil !== null);
 
   function syncInlineEditor(scanRes: ScanResponse) {
-    setEditingRead(false);
+    const hasUnclear = scanRes.verification.findings.some((f) => f.code === "UNCLEAR_READ");
+    setEditingRead(hasUnclear);
     setEditProduct(scanRes.extracted.product_name || "");
     setEditNrn(scanRes.extracted.nafdac_reg_no || "");
     setEditBatch(scanRes.extracted.batch_no || "");
@@ -433,9 +426,31 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     setUiError(null);
     setEditingRead(false);
     setShowManual(false);
+    setShowReportDrawer(false);
     setFrontPhoto(null);
     setBackPhoto(null);
     setPanelOpen(false);
+  }
+
+  function openSavedCheck(item: ClientLogRecord) {
+    setPanelOpen(false);
+    setUiError(null);
+    setShowReportDrawer(false);
+    const snap = getScanSnapshot(item.scan_id);
+    if (snap) {
+      setAsk({
+        id: nextAskId(),
+        kind: snap.mode_used === "live_vision" ? "photos" : "typed",
+        text: `Saved check: ${item.product_name}${item.nafdac_reg_no ? ` (${item.nafdac_reg_no})` : ""}`,
+      });
+      setResult(snap);
+      syncInlineEditor(snap);
+      return;
+    }
+    setManualName(item.product_name === "Unknown Product" ? "" : item.product_name);
+    setManualRegNo(item.nafdac_reg_no || "");
+    setManualBatchNo(item.batch_no || "");
+    setShowManual(true);
   }
 
   async function callScanApi(
@@ -444,12 +459,11 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     askInfo: Ask,
     offlineFallback?: () => ScanResponse
   ) {
-    // Keep the main workspace focused on the active pack; past checks live in the left history rail.
-    // Safety: never leave an earlier verdict as the answer to this pack, even if this check fails.
     setAsk(askInfo);
     setResult(null);
     setEditingRead(false);
     setShowChecks(false);
+    setShowReportDrawer(false);
     setUiError(null);
     setCopiedReport(false);
     setCopyFailed(false);
@@ -477,6 +491,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       setResult(localRes);
       syncInlineEditor(localRes);
       addScanLog(localRes.record_for_client_log);
+      saveScanSnapshot(localRes);
       return true;
     };
 
@@ -498,7 +513,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
         | undefined;
 
       if (!res.ok || !data || !data.verification) {
-        // The server is reachable but failed. The rule checks can still run on this phone.
         if (res.status >= 500 && useFallback()) return;
         const failure = describeScanFailure({
           mode,
@@ -517,10 +531,11 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       setResult(data);
       syncInlineEditor(data);
       addScanLog(data.record_for_client_log);
+      saveScanSnapshot(data);
       void refreshRadarFeed();
     } catch (err) {
       const aborted = err instanceof DOMException && err.name === "AbortError";
-      if (aborted && !timedOutRef.current) return; // cancelled by the person: say nothing
+      if (aborted && !timedOutRef.current) return;
       if (useFallback()) return;
       setUiError(describeScanFailure({ mode, timedOut: aborted, networkFailure: !aborted }));
     } finally {
@@ -564,7 +579,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     frontButtonRef.current?.focus({ preventScroll: true });
   }
 
-  // "Need back or side photo": put the front photo back and open the camera for the other side.
   function addBackPhoto() {
     const sentFront = ask?.photos?.find((p) => p.slot === "front");
     if (sentFront && !frontPhoto) setFrontPhoto(sentFront);
@@ -609,6 +623,43 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     );
   }
 
+  async function handleQuickNrnSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const nrn = quickNrn.trim();
+    const name = quickName.trim();
+    if (!nrn && !name) return;
+    const manualPack = {
+      product_name: name || null,
+      active_ingredient: null,
+      strength: null,
+      nafdac_reg_no: nrn || null,
+      batch_no: null,
+      exp_date: null,
+      stated_manufacturer: null,
+      has_physical_factory_address: null,
+      has_mas_scratch_panel: null,
+      mas_vendor_hint: null,
+      is_small_blister_or_vial: null,
+    };
+    const label = [name, nrn].filter(Boolean).join(" · ");
+    await callScanApi(
+      "manual",
+      { mode: "manual", manual_pack: manualPack },
+      { id: nextAskId(), kind: "typed", text: `Quick check: ${label}` },
+      () =>
+        runOfflineLocal({
+          ...manualPack,
+          is_medicine_pack: true,
+          image_quality: "good",
+          nrn_panel_visible: true,
+          manufacturer_panel_visible: true,
+          mfg_date: null,
+          unreadable_fields: [],
+          low_confidence_fields: [],
+        })
+    );
+  }
+
   async function handleInlineRecheck(e: React.FormEvent) {
     e.preventDefault();
     if (!result) return;
@@ -625,7 +676,11 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       mas_vendor_hint: result.extracted.mas_vendor_hint,
       is_small_blister_or_vial: result.extracted.is_small_blister_or_vial,
     };
-    const summary = [correctedPack.product_name, correctedPack.nafdac_reg_no, correctedPack.batch_no && `batch ${correctedPack.batch_no}`]
+    const summary = [
+      correctedPack.product_name,
+      correctedPack.nafdac_reg_no,
+      correctedPack.batch_no && `batch ${correctedPack.batch_no}`,
+    ]
       .filter(Boolean)
       .join(", ");
 
@@ -662,7 +717,11 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       mas_vendor_hint: null,
       is_small_blister_or_vial: null,
     };
-    const summary = [manualPack.product_name, manualPack.nafdac_reg_no, manualPack.batch_no && `batch ${manualPack.batch_no}`]
+    const summary = [
+      manualPack.product_name,
+      manualPack.nafdac_reg_no,
+      manualPack.batch_no && `batch ${manualPack.batch_no}`,
+    ]
       .filter(Boolean)
       .join(", ");
 
@@ -731,8 +790,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
       setCopiedReport(true);
       setTimeout(() => setCopiedReport(false), 2500);
     } catch {
-      // Blocked or unsupported (older Android browsers, http, in-app browsers):
-      // show the report text, selected, so it can be copied by hand.
       setCopiedReport(false);
       setCopyFailed(true);
     }
@@ -747,11 +804,14 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const VerdictIcon = vStyle?.Icon ?? ShieldCheck;
   const photoCount = (frontPhoto ? 1 : 0) + (backPhoto ? 1 : 0);
   const gbComp = result?.verification.greenbook_comparison;
+  const lowConf = new Set(result?.extracted.low_confidence_fields ?? []);
   const hasConversation = ask !== null;
   const radarStale = Boolean(radarFeed && (radarError || !isOnline));
   const radarAlert = Boolean(radarFeed && radarFeed.active_clusters > 0);
   const fieldClass =
     "w-full rounded-xl border border-line-strong bg-card px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-3 outline-none transition-colors focus:border-brand sm:text-[13px]";
+  const editFieldClass = (field: string) =>
+    `${fieldClass} ${lowConf.has(field) ? "border-caution-line bg-caution-tint/40" : ""}`;
 
   const layerCount = result?.verification.layers_checked.length ?? 0;
   const readStep = !result
@@ -766,37 +826,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
   return (
     <div ref={abortOnUnmount} className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-rail/95 px-4 backdrop-blur-md sm:gap-3 lg:px-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-xl" aria-label="Komb home">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-deep text-white">
-            <KombMark className="h-4 w-auto" />
-          </span>
-          <span className="text-base font-semibold tracking-tight text-ink">Komb</span>
-        </Link>
-
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <ThemeToggle />
-          <span
-            data-testid="online-status"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-              isOnline ? "border-line bg-card text-ink" : "border-caution-line bg-caution-tint text-caution"
-            }`}
-          >
-            {isOnline ? (
-              <Wifi className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
-            ) : (
-              <WifiOff className="h-3.5 w-3.5 text-caution" strokeWidth={1.5} />
-            )}
-            <span>
-              {isOnline ? (
-                "Online"
-              ) : (
-                <>
-                  Offline<span className="hidden sm:inline"> manual mode</span>
-                </>
-              )}
-            </span>
-          </span>
+      <AppHeader
+        extraAction={
           <button
             type="button"
             onClick={() => setPanelOpen((v) => !v)}
@@ -808,11 +839,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
             {panelOpen ? <X className="h-4 w-4" strokeWidth={1.5} /> : <Radio className="h-4 w-4" strokeWidth={1.5} />}
             {radarAlert && !panelOpen && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-stop" />}
           </button>
-        </div>
-      </header>
+        }
+      />
 
       <div className="relative flex min-h-0 flex-1">
-        {/* Left sidebar rail (like ChatGPT / Claude): New check, Kwara LGA radar, recent history, collapsible guide */}
         <aside
           id="komb-panel"
           aria-label="Kwara LGA radar and recent checks"
@@ -847,15 +877,17 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={radarLoading}
-                onClick={() => void refreshRadarFeed()}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line-strong bg-card px-2.5 py-1.5 text-[11px] font-medium text-ink transition-colors hover:border-brand disabled:opacity-50"
-              >
-                <RefreshCw className={`h-3 w-3 ${radarLoading ? "animate-spin" : ""}`} strokeWidth={1.5} />
-                Refresh
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  disabled={radarLoading}
+                  onClick={() => void refreshRadarFeed()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line-strong bg-card px-2 py-1 text-[11px] font-medium text-ink transition-colors hover:border-brand disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${radarLoading ? "animate-spin" : ""}`} strokeWidth={1.5} />
+                  Refresh
+                </button>
+              </div>
             </div>
 
             {radarStale && (
@@ -956,6 +988,13 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     })}
                   </ul>
                 )}
+                <Link
+                  href="/radar"
+                  className="mt-2.5 flex items-center justify-between rounded-xl border border-line bg-card px-3 py-2 text-[11.5px] font-medium text-brand hover:border-brand"
+                >
+                  <span>Open all 16 Kwara LGAs</span>
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </Link>
               </>
             )}
           </section>
@@ -999,23 +1038,29 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
             {logs.length === 0 ? (
               <p className="mt-2.5 rounded-xl border border-dashed border-line-strong px-3 py-3 text-center text-[11px] leading-snug text-ink-3">
-                Checked packs appear here on this device for CSV export.
+                Checked packs appear here on this device for re-opening or CSV export.
               </p>
             ) : (
               <ul className="mt-2.5 space-y-1.5">
                 {logs.slice(0, 20).map((item) => {
                   const badge = logBadge(item.verdict);
                   return (
-                    <li key={item.scan_id} className="rounded-xl border border-line bg-card px-3 py-2 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="min-w-0 truncate text-[12px] font-medium text-ink">{item.product_name}</p>
-                        <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${badge.cls}`}>
-                          {badge.label}
-                        </span>
-                      </div>
-                      <p className="font-mono-tabular mt-0.5 truncate text-[10.5px] text-ink-3">
-                        {formatLogTime(item.scanned_at)} · {item.nafdac_reg_no || "No NRN"} · {item.lga}
-                      </p>
+                    <li key={item.scan_id}>
+                      <button
+                        type="button"
+                        onClick={() => openSavedCheck(item)}
+                        className="w-full rounded-xl border border-line bg-card px-3 py-2 text-left text-xs transition-colors hover:border-brand"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="min-w-0 truncate text-[12px] font-medium text-ink">{item.product_name}</p>
+                          <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                        </div>
+                        <p className="font-mono-tabular mt-0.5 truncate text-[10.5px] text-ink-3">
+                          {formatLogTime(item.scanned_at)} · {item.nafdac_reg_no || "No NRN"} · {item.lga}
+                        </p>
+                      </button>
                     </li>
                   );
                 })}
@@ -1075,7 +1120,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           </section>
         </aside>
 
-        {/* Main horizontal workspace on the right */}
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="komb-grade min-h-0 flex-1 overflow-y-auto px-4 lg:px-7">
             <div className="mx-auto w-full max-w-5xl space-y-4 py-4 pb-6 sm:py-5">
@@ -1090,8 +1134,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
               )}
 
               {!hasConversation && (
-                <div className="mx-auto max-w-3xl space-y-4">
-                  <div className="flex flex-col items-center pt-1 text-center sm:pt-4">
+                <div className="mx-auto max-w-2xl space-y-5">
+                  <div className="flex flex-col items-center pt-2 text-center sm:pt-6">
                     <div className="w-20 sm:w-24">
                       <KombLens />
                     </div>
@@ -1099,8 +1143,70 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       Check a medicine before you take it
                     </h1>
                     <p className="mt-2 max-w-md text-[13.5px] leading-relaxed text-pretty text-ink-2 sm:text-[14.5px]">
-                      Snap front and back. AI reads the label; plain code checks NAFDAC alerts, blacklists and the live Greenbook.
+                      Snap front and back below, or check a NAFDAC number now against official alerts, blacklists and the live Greenbook.
                     </p>
+                  </div>
+
+                  <form
+                    data-testid="quick-nrn-form"
+                    onSubmit={handleQuickNrnSubmit}
+                    className="rounded-tile border border-line-strong bg-card p-3.5 shadow-float"
+                  >
+                    <p className="mb-2 text-xs font-semibold text-ink">Quick NAFDAC registration check</p>
+                    <div className="grid gap-2 sm:grid-cols-12">
+                      <input
+                        data-testid="quick-nrn-input"
+                        value={quickNrn}
+                        onChange={(e) => setQuickNrn(e.target.value)}
+                        placeholder="NAFDAC number (e.g. 04-0411)"
+                        aria-label="Quick NAFDAC registration number"
+                        className={`font-mono-tabular sm:col-span-5 ${fieldClass}`}
+                      />
+                      <input
+                        data-testid="quick-name-input"
+                        value={quickName}
+                        onChange={(e) => setQuickName(e.target.value)}
+                        placeholder="Medicine name on pack (optional)"
+                        aria-label="Medicine name on pack"
+                        className={`sm:col-span-5 ${fieldClass}`}
+                      />
+                      <button
+                        type="submit"
+                        data-testid="quick-nrn-submit"
+                        disabled={loading || (!quickNrn.trim() && !quickName.trim())}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-fill px-4 py-2.5 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover disabled:opacity-45 sm:col-span-2"
+                      >
+                        <Search className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        Check
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <Link
+                      href="/alerts"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3.5 shadow-float transition-colors hover:border-brand"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-ink">NAFDAC alerts &amp; Greenbook</p>
+                        <p className="mt-0.5 text-[11.5px] text-ink-2">
+                          Search active alerts, blacklisted companies &amp; live Greenbook
+                        </p>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={1.5} />
+                    </Link>
+                    <Link
+                      href="/radar"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3.5 shadow-float transition-colors hover:border-brand"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-ink">Kwara 48h LGA radar</p>
+                        <p className="mt-0.5 text-[11.5px] text-ink-2">
+                          Live cluster tracking across all 16 Kwara State LGAs
+                        </p>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={1.5} />
+                    </Link>
                   </div>
                 </div>
               )}
@@ -1127,7 +1233,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                 >
                   <AssistantAvatar />
                   <div className="min-w-0 flex-1 space-y-3">
-                    {/* Claude / Perplexity collapsible reasoning & checks pill */}
                     <div>
                       <button
                         type="button"
@@ -1165,7 +1270,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       )}
                     </div>
 
-                    {/* Row 1: Concise Horizontal Verdict Banner + Primary Actions */}
                     <div className={`rounded-tile border p-4 ${vStyle.card}`}>
                       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                         <div className="min-w-0 flex-1">
@@ -1185,13 +1289,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                             {result.verification.headline}
                           </h2>
                           <p className="mt-1 text-xs leading-relaxed text-ink-2">
-                            {result.verification.verdict === "STOP_DO_NOT_TAKE"
-                              ? "Set aside and do not take. Report this pack to NAFDAC."
-                              : result.verification.verdict === "CAUTION_CHECK_FURTHER"
-                                ? "Hold off. Verify misread fields below or ask a licensed pharmacist."
-                                : result.verification.verdict === "INCOMPLETE_PHOTO"
-                                  ? "Flip the box to capture the NAFDAC number, or type it below."
-                                  : "No record matched. Not proof of purity: confirm with the silver MAS scratch code."}
+                            {result.verification.next_step_summary}
                           </p>
                         </div>
 
@@ -1211,11 +1309,20 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                             <>
                               <button
                                 type="button"
-                                onClick={() => void copyReport(reportText)}
+                                data-testid="open-report-drawer"
+                                onClick={() => setShowReportDrawer((v) => !v)}
                                 className="inline-flex items-center gap-1.5 rounded-xl bg-stop-fill px-3 py-2 text-xs font-medium text-on-fill transition-colors hover:bg-stop-fill/90"
                               >
+                                <Flag className="h-3.5 w-3.5" strokeWidth={1.5} />
+                                {showReportDrawer ? "Hide report form" : "Log report"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void copyReport(reportText)}
+                                className="inline-flex items-center gap-1 rounded-xl border border-line-strong bg-card px-2.5 py-2 text-xs font-medium text-ink transition-colors hover:border-ink-3"
+                              >
                                 <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
-                                <span aria-live="polite">{copiedReport ? "Copied" : "Copy report"}</span>
+                                <span aria-live="polite">{copiedReport ? "Copied" : "Copy"}</span>
                               </button>
                               <a
                                 href={`mailto:${result.verification.next_actions.nafdac_report_packet.email_to}?subject=${encodeURIComponent(
@@ -1275,6 +1382,16 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       )}
                     </div>
 
+                    {showReportDrawer && result.verification.next_actions.nafdac_report_packet && (
+                      <ReportDrawer
+                        result={result}
+                        lga={lga}
+                        ward={ward}
+                        reportText={reportText}
+                        onClose={() => setShowReportDrawer(false)}
+                      />
+                    )}
+
                     {result.mode_used === "offline_local" && (
                       <p className="flex items-center gap-2 rounded-xl border border-line bg-card px-3 py-1.5 text-[11.5px] text-ink-2">
                         <WifiOff className="h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
@@ -1282,9 +1399,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       </p>
                     )}
 
-                    {/* Row 2: Compact Horizontal 2-Column Evidence & Packaging Cards */}
                     <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-                      {/* Left (7 cols): Registry 3-way check + compact findings */}
                       <div className="min-w-0 space-y-2.5 xl:col-span-7">
                         {gbComp && (
                           <div
@@ -1297,7 +1412,7 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                           >
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                               <span className="text-xs font-semibold text-ink">
-                                Registry · <span className="font-mono-tabular">{gbComp.reg_no}</span>
+                                NAFDAC Greenbook · <span className="font-mono-tabular">{gbComp.reg_no}</span>
                               </span>
                               <span
                                 className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
@@ -1357,9 +1472,10 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                             ))}
                           </ul>
                         )}
+
+                        <EvidenceSheet result={result} />
                       </div>
 
-                      {/* Right (5 cols): Label read + Inline edit + 1-line ADR */}
                       <div className="min-w-0 space-y-2.5 xl:col-span-5">
                         <div className="rounded-2xl border border-line bg-card p-3.5">
                           <div className="mb-2 flex items-center justify-between gap-2">
@@ -1374,25 +1490,23 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                             </button>
                           </div>
 
-                          {!editingRead &&
-                            result.extracted.low_confidence_fields &&
-                            result.extracted.low_confidence_fields.length > 0 && (
-                              <p className="mb-2 rounded-lg border border-caution-line bg-caution-tint px-2.5 py-1.5 text-[11px] text-caution">
-                                Unclear:{" "}
-                                <span className="font-mono-tabular font-medium">
-                                  {result.extracted.low_confidence_fields.join(", ")}
-                                </span>
-                              </p>
-                            )}
+                          {lowConf.size > 0 && (
+                            <p className="mb-2 rounded-lg border border-caution-line bg-caution-tint px-2.5 py-1.5 text-[11px] text-caution">
+                              Unclear:{" "}
+                              <span className="font-mono-tabular font-medium">
+                                {result.extracted.low_confidence_fields.join(", ")}
+                              </span>
+                            </p>
+                          )}
 
                           {editingRead ? (
                             <form onSubmit={handleInlineRecheck} className="space-y-2">
                               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                                <input value={editProduct} onChange={(e) => setEditProduct(e.target.value)} placeholder="Product name" className={`sm:col-span-2 ${fieldClass}`} />
-                                <input value={editNrn} onChange={(e) => setEditNrn(e.target.value)} placeholder="NAFDAC reg no" className={`font-mono-tabular ${fieldClass}`} />
-                                <input value={editBatch} onChange={(e) => setEditBatch(e.target.value)} placeholder="Batch no" className={`font-mono-tabular ${fieldClass}`} />
-                                <input value={editExp} onChange={(e) => setEditExp(e.target.value)} placeholder="Expiry (e.g. AUG 2027)" className={`font-mono-tabular ${fieldClass}`} />
-                                <input value={editMaker} onChange={(e) => setEditMaker(e.target.value)} placeholder="Manufacturer" className={fieldClass} />
+                                <input value={editProduct} onChange={(e) => setEditProduct(e.target.value)} placeholder="Product name" className={`sm:col-span-2 ${editFieldClass("product_name")}`} />
+                                <input value={editNrn} onChange={(e) => setEditNrn(e.target.value)} placeholder="NAFDAC reg no" className={`font-mono-tabular ${editFieldClass("nafdac_reg_no")}`} />
+                                <input value={editBatch} onChange={(e) => setEditBatch(e.target.value)} placeholder="Batch no" className={`font-mono-tabular ${editFieldClass("batch_no")}`} />
+                                <input value={editExp} onChange={(e) => setEditExp(e.target.value)} placeholder="Expiry (e.g. AUG 2027)" className={`font-mono-tabular ${editFieldClass("exp_date")}`} />
+                                <input value={editMaker} onChange={(e) => setEditMaker(e.target.value)} placeholder="Manufacturer" className={editFieldClass("stated_manufacturer")} />
                               </div>
                               <button
                                 type="submit"
@@ -1486,7 +1600,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
             </div>
           </div>
 
-          {/* The composer: photos, typed details and samples, docked at the bottom */}
           <div className="komb-composer-dock shrink-0 border-t border-line/80 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 lg:px-7">
             <div className="mx-auto w-full max-w-4xl space-y-2">
               {showManual && (

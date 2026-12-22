@@ -15,18 +15,29 @@ const structuredData = {
   areaServed: { "@type": "State", name: "Kwara State, Nigeria" },
 };
 
-export default function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ nrn?: string; name?: string }>;
+}) {
   const catalog = getCatalogSummary();
+  const params = await searchParams;
+  const initialRegNo = typeof params.nrn === "string" ? params.nrn.trim().slice(0, 40) : "";
+  const initialProductName = typeof params.name === "string" ? params.name.trim().slice(0, 160) : "";
+
   return (
     <>
       <script
         type="application/ld+json"
-        // Static, server-built JSON; "<" is escaped so the data cannot close the script tag.
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
         }}
       />
-      <KombScanner catalog={catalog} />
+      <KombScanner
+        catalog={catalog}
+        initialRegNo={initialRegNo}
+        initialProductName={initialProductName}
+      />
     </>
   );
 }

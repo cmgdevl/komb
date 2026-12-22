@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { readJsonSafely } from "@/lib/scan-errors";
-import type { ClientLogRecord } from "@/lib/schemas";
+import type { ClientLogRecord, ScanResponse } from "@/lib/schemas";
 import { applyTheme, readThemeChoice, THEME_STORAGE_KEY, type ThemeChoice } from "@/lib/theme";
 
 const LOGS_STORAGE_KEY = "komb_recent_scans_v2";
+const SNAPSHOTS_STORAGE_KEY = "komb_scan_snapshots_v1";
 const DEVICE_STORAGE_KEY = "komb_anon_device_id_v1";
 const MAX_LOGS = 50;
+const MAX_SNAPSHOTS = 25;
 
 export function getOrCreateDeviceId(): string {
   if (typeof window === "undefined") return "ssr-device";
@@ -93,8 +95,37 @@ export function addScanLog(record: ClientLogRecord) {
   writeLogs([record, ...readLogs()].slice(0, MAX_LOGS));
 }
 
+export function saveScanSnapshot(scan: ScanResponse) {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = localStorage.getItem(SNAPSHOTS_STORAGE_KEY);
+    const list: ScanResponse[] = raw ? (JSON.parse(raw) as ScanResponse[]) : [];
+    const next = [scan, ...list.filter((s) => s.scan_id !== scan.scan_id)].slice(0, MAX_SNAPSHOTS);
+    localStorage.setItem(SNAPSHOTS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    return;
+  }
+}
+
+export function getScanSnapshot(scanId: string): ScanResponse | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(SNAPSHOTS_STORAGE_KEY);
+    if (!raw) return null;
+    const list = JSON.parse(raw) as ScanResponse[];
+    return list.find((s) => s.scan_id === scanId) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function clearScanLogs() {
   writeLogs(EMPTY_LOGS);
+  try {
+    localStorage.removeItem(SNAPSHOTS_STORAGE_KEY);
+  } catch {
+    return;
+  }
 }
 
 export interface ActiveRadarFeedItem {
@@ -120,7 +151,6 @@ export interface RadarFeedResponse {
 interface RadarFeedState {
   feed: RadarFeedResponse | null;
   loading: boolean;
-  // The last refresh failed: the feed shown is the last good one, not live.
   error: boolean;
   updatedAt: number | null;
 }
@@ -143,7 +173,6 @@ export async function refreshRadarFeed(): Promise<void> {
       const stamp = data.timestamp ? Date.parse(data.timestamp) : NaN;
       setRadarState({ feed: data, loading: false, error: false, updatedAt: Number.isFinite(stamp) ? stamp : Date.now() });
     } else {
-      // Keep the last good feed, but say it is out of date instead of showing it as live.
       setRadarState({ ...radarState, loading: false, error: true });
     }
   } catch {
@@ -173,8 +202,89 @@ export function useRadarFeed(): RadarFeedState {
   return useSyncExternalStore(subscribeRadar, () => radarState, () => INITIAL_RADAR);
 }
 
-// A one-second clock for countdowns. Only a caller passing active=true
-// subscribes, so nothing ticks while no countdown is set.
+export interface AgentQueueItem {
+  alert_id: string;
+  title: string;
+  source_url: string;
+  status: "pending" | "approved" | "rejected" | "not_medicine";
+  model: string;
+  record: {
+    alert_id: string;
+    date_issued: string;
+    severity: string;
+    product_name: string;
+    active_ingredient: string;
+    fabricated_reg_numbers: string[];
+    cloned_reg_numbers: string[];
+    affected_batches: string[];
+    stated_manufacturer: string;
+    mimicked_brands: string[];
+    red_flags: string[];
+    source_url: string;
+  };
+  audit_notes: string[];
+  found_at: string;
+  reviewed_at: string | null;
+}
+
+export interface AgentStatusResponse {
+  available: boolean;
+  auth_configured?: boolean;
+  checks?: { total_checks: number; real_checks: number; top_lga: { lga: string; checks: number } | null };
+  reports_summary?: { total: number; open: number };
+  pending: number;
+  approved: number;
+  rejected: number;
+  not_medicine: number;
+  last_run: { ran_at: string; listed: number; new_found: number; queued?: string[]; errors?: string[] } | null;
+  runs?: Array<{ id: number; ran_at: string; listed: number; new_found: number; queued: string[]; errors: string[] }>;
+  items: AgentQueueItem[];
+}
+
+interface AgentFeedState {
+  loaded: boolean;
+  loading: boolean;
+  agent: AgentStatusResponse | null;
+}
+
+const INITIAL_AGENT: AgentFeedState = { loaded: false, loading: false, agent: null };
+const agentListeners = new Set<() => void>();
+let agentState: AgentFeedState = INITIAL_AGENT;
+
+function setAgentState(next: AgentFeedState) {
+  agentState = next;
+  agentListeners.forEach((l) => l());
+}
+
+export async function refreshAgentActivity(): Promise<void> {
+  setAgentState({ ...agentState, loading: true });
+  try {
+    const res = await fetch("/api/agent/alerts", { cache: "no-store" });
+    const data = res.ok ? ((await readJsonSafely(res)) as AgentStatusResponse | undefined) : undefined;
+    setAgentState({
+      loaded: true,
+      loading: false,
+      agent: data?.available ? data : null,
+    });
+  } catch {
+    setAgentState({ ...agentState, loaded: true, loading: false });
+  }
+}
+
+function subscribeAgent(onChange: () => void) {
+  agentListeners.add(onChange);
+  if (agentListeners.size === 1 && !agentState.loaded && !agentState.loading) {
+    void refreshAgentActivity();
+  }
+  return () => {
+    agentListeners.delete(onChange);
+  };
+}
+
+export function useAgentActivity(): AgentFeedState {
+  return useSyncExternalStore(subscribeAgent, () => agentState, () => INITIAL_AGENT);
+}
+
 let clockNow = Date.now();
 
 function subscribeClock(onChange: () => void) {
@@ -191,7 +301,6 @@ function subscribeNothing() {
   return () => {};
 }
 
-/** Call when a countdown starts, so its first render uses the current time. */
 export function syncClock() {
   clockNow = Date.now();
 }
@@ -200,8 +309,6 @@ export function useClock(active: boolean): number {
   return useSyncExternalStore(active ? subscribeClock : subscribeNothing, () => clockNow, () => 0);
 }
 
-// Theme choice (Light, Dark, System). The head script applies it before paint; this store only
-// tells the toggle which option is selected and applies a new choice.
 const themeListeners = new Set<() => void>();
 
 function subscribeTheme(onChange: () => void) {
@@ -225,7 +332,7 @@ export function setThemeChoice(choice: ThemeChoice): void {
     if (choice === "system") localStorage.removeItem(THEME_STORAGE_KEY);
     else localStorage.setItem(THEME_STORAGE_KEY, choice);
   } catch {
-    // Private mode: the choice still applies to this page view.
+    return;
   }
   applyTheme(choice);
   for (const listener of themeListeners) listener();
