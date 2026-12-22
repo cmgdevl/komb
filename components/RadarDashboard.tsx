@@ -5,6 +5,9 @@ import { useState } from "react";
 import {
   Activity,
   ArrowRight,
+  Bell,
+  CheckCircle2,
+  Loader2,
   Lock,
   MapPin,
   Radio,
@@ -49,21 +52,64 @@ export function RadarDashboard({
   kwaraLgas,
   initialRadar,
   initialInsights,
+  initialSubscriberCount,
   insightsProtected,
   databaseConfigured,
 }: {
   kwaraLgas: string[];
   initialRadar: RadarFeedResponse;
   initialInsights: LookupInsights | null;
+  initialSubscriberCount: number;
   insightsProtected: boolean;
   databaseConfigured: boolean;
 }) {
   const [radar, setRadar] = useState<RadarFeedResponse>(initialRadar);
   const [insights, setInsights] = useState<LookupInsights | null>(initialInsights);
+  const [subscriberCount, setSubscriberCount] = useState(initialSubscriberCount);
+  const [subLga, setSubLga] = useState<string>("ALL");
+  const [subChannel, setSubChannel] = useState<"email" | "whatsapp" | "webhook">("whatsapp");
+  const [subDest, setSubDest] = useState("");
+  const [subBusy, setSubBusy] = useState(false);
+  const [subStatus, setSubStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [insightsError, setInsightsError] = useState<string | null>(null);
   const [selectedLga, setSelectedLga] = useState<string>("ALL");
+
+  async function handleSubscribe(e: React.FormEvent) {
+    e.preventDefault();
+    if (!subDest.trim()) return;
+    setSubBusy(true);
+    setSubStatus(null);
+    try {
+      const res = await fetch("/api/alerts/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lga: subLga,
+          channel: subChannel,
+          destination: subDest.trim(),
+        }),
+      });
+      const data = (await readJsonSafely(res)) as { persisted?: boolean; message?: string } | undefined;
+      if (!res.ok) {
+        setSubStatus({ ok: false, text: data?.message || "Could not save alert watchlist." });
+        return;
+      }
+      setSubDest("");
+      if (data?.persisted) setSubscriberCount((c) => c + 1);
+      setSubStatus({
+        ok: true,
+        text: data?.persisted
+          ? `Subscribed to ${subLga === "ALL" ? "all 16 Kwara LGAs" : `${subLga} LGA`} alerts.`
+          : "Watchlist validated (connect Postgres DATABASE_URL to persist alerts).",
+      });
+    } catch {
+      setSubStatus({ ok: false, text: "Network error while saving alert watchlist." });
+    } finally {
+      setSubBusy(false);
+    }
+  }
 
   async function refreshAll(overrideToken?: string) {
     setLoading(true);
@@ -148,7 +194,7 @@ export function RadarDashboard({
         </div>
 
         <section aria-label="Summary metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+          <div className="rounded-2xl border border-line bg-card p-4 shadow-float motion-safe:animate-rise">
             <p className="text-xs text-ink-3">Active LGA clusters (48h)</p>
             <p
               data-testid="dashboard-active-clusters"
@@ -157,17 +203,17 @@ export function RadarDashboard({
               {radar.active_clusters}
             </p>
           </div>
-          <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+          <div className="komb-stagger-1 rounded-2xl border border-line bg-card p-4 shadow-float motion-safe:animate-rise">
             <p className="text-xs text-ink-3">Watched batches (48h)</p>
             <p className="font-mono-tabular mt-1 text-2xl font-semibold text-ink">{radar.total_tracked_batches}</p>
           </div>
-          <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+          <div className="komb-stagger-2 rounded-2xl border border-line bg-card p-4 shadow-float motion-safe:animate-rise">
             <p className="text-xs text-ink-3">Checks (last 7 days)</p>
             <p className="font-mono-tabular mt-1 text-2xl font-semibold text-ink">
               {insights ? insights.total_checks : databaseConfigured ? "Locked" : "No DB"}
             </p>
           </div>
-          <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+          <div className="komb-stagger-3 rounded-2xl border border-line bg-card p-4 shadow-float motion-safe:animate-rise">
             <p className="text-xs text-ink-3">Unique phones (7d)</p>
             <p className="font-mono-tabular mt-1 text-2xl font-semibold text-ink">
               {insights ? insights.unique_devices : databaseConfigured ? "Locked" : "No DB"}
@@ -377,6 +423,80 @@ export function RadarDashboard({
                 )}
               </div>
             </div>
+          )}
+        </section>
+        <section aria-labelledby="watchlist-heading" className="rounded-2xl border border-line-strong bg-card p-4 shadow-float">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="watchlist-heading" className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Bell className="h-4 w-4 text-brand" strokeWidth={1.5} />
+                Subscribe to Kwara LGA counterfeit alerts
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-2">
+                Receive cluster warnings and newly approved NAFDAC medicine alerts for your pharmacy or LGA.
+              </p>
+            </div>
+            {subscriberCount > 0 && (
+              <span className="font-mono-tabular rounded-full border border-line bg-raised px-2.5 py-0.5 text-[11px] text-ink-2">
+                {subscriberCount} active {subscriberCount === 1 ? "watcher" : "watchers"}
+              </span>
+            )}
+          </div>
+          <form onSubmit={handleSubscribe} data-testid="lga-subscribe-form" className="mt-3 grid gap-2 sm:grid-cols-12">
+            <select
+              aria-label="LGA to watch"
+              value={subLga}
+              onChange={(e) => setSubLga(e.target.value)}
+              className="rounded-xl border border-line-strong bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-brand sm:col-span-3"
+            >
+              <option value="ALL">All 16 Kwara LGAs</option>
+              {kwaraLgas.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Alert delivery channel"
+              value={subChannel}
+              onChange={(e) => setSubChannel(e.target.value as "email" | "whatsapp" | "webhook")}
+              className="rounded-xl border border-line-strong bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-brand sm:col-span-2"
+            >
+              <option value="whatsapp">WhatsApp</option>
+              <option value="email">Email</option>
+              <option value="webhook">Webhook</option>
+            </select>
+            <input
+              data-testid="lga-subscribe-input"
+              value={subDest}
+              onChange={(e) => setSubDest(e.target.value)}
+              placeholder={
+                subChannel === "email"
+                  ? "pharmacist@clinic.ng"
+                  : subChannel === "webhook"
+                    ? "https://your-clinic.ng/hooks/komb"
+                    : "+2348012345678"
+              }
+              className="rounded-xl border border-line-strong bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-3 outline-none focus:border-brand sm:col-span-5"
+            />
+            <button
+              type="submit"
+              data-testid="lga-subscribe-btn"
+              disabled={subBusy || !subDest.trim()}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-fill px-4 text-xs font-medium text-on-fill hover:bg-brand-fill-hover disabled:opacity-45 sm:col-span-2"
+            >
+              {subBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" strokeWidth={1.5} />}
+              Subscribe
+            </button>
+          </form>
+          {subStatus && (
+            <p
+              data-testid="lga-subscribe-status"
+              className={`mt-2 flex items-center gap-1.5 text-xs ${subStatus.ok ? "text-safe" : "text-stop"}`}
+            >
+              {subStatus.ok && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />}
+              {subStatus.text}
+            </p>
           )}
         </section>
       </main>

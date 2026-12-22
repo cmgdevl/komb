@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Clock,
   Download,
+  ExternalLink,
   FileText,
   Flag,
   ImagePlus,
@@ -22,16 +23,19 @@ import {
   Pencil,
   Phone,
   Plus,
+  Printer,
   Radio,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
+  Video,
   WifiOff,
   X,
 } from "lucide-react";
 import { AgentActivity } from "@/components/AgentActivity";
 import { AppHeader } from "@/components/AppHeader";
+import { CameraCaptureModal } from "@/components/CameraCaptureModal";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { EvidenceSheet } from "@/components/EvidenceSheet";
 import { KombLens } from "@/components/KombLens";
@@ -351,6 +355,7 @@ export function KombScanner({
 
   const [frontPhoto, setFrontPhoto] = useState<CapturedPhoto | null>(null);
   const [backPhoto, setBackPhoto] = useState<CapturedPhoto | null>(null);
+  const [cameraSlot, setCameraSlot] = useState<"front" | "back" | null>(null);
 
   const [quickNrn, setQuickNrn] = useState(initialRegNo);
   const [quickName, setQuickName] = useState(initialProductName);
@@ -602,6 +607,14 @@ export function KombScanner({
     } catch {
       setUiError(photoFileError());
     }
+  }
+
+  function handleLiveCapture(captured: { base64: string; mime_type: "image/jpeg"; previewUrl: string }) {
+    if (!cameraSlot) return;
+    const item: CapturedPhoto = { ...captured, slot: cameraSlot };
+    if (cameraSlot === "front") setFrontPhoto(item);
+    else setBackPhoto(item);
+    setCameraSlot(null);
   }
 
   async function handleScanPhotos() {
@@ -1161,7 +1174,7 @@ export function KombScanner({
                       <button
                         type="button"
                         disabled={loading || !isOnline}
-                        onClick={() => frontInputRef.current?.click()}
+                        onClick={() => setCameraSlot("front")}
                         className="flex items-center gap-2.5 rounded-xl border border-dashed border-brand/40 bg-brand-tint/50 px-3 py-2.5 text-left transition-colors hover:border-brand hover:bg-brand-tint disabled:opacity-45 sm:gap-3 sm:px-3.5 sm:py-3"
                       >
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-fill text-on-fill sm:h-9 sm:w-9">
@@ -1170,14 +1183,14 @@ export function KombScanner({
                         <span className="min-w-0">
                           <span className="block truncate text-xs font-semibold text-ink">1. Front photo</span>
                           <span className="hidden truncate text-[11px] text-ink-2 sm:block">
-                            {frontPhoto ? "Front added · tap to replace" : "Brand name & strength"}
+                            {frontPhoto ? "Front added · tap to replace" : "Live camera or upload"}
                           </span>
                         </span>
                       </button>
                       <button
                         type="button"
                         disabled={loading || !isOnline}
-                        onClick={() => backInputRef.current?.click()}
+                        onClick={() => setCameraSlot("back")}
                         className="flex items-center gap-2.5 rounded-xl border border-dashed border-line-strong bg-raised/60 px-3 py-2.5 text-left transition-colors hover:border-brand hover:bg-brand-tint/40 disabled:opacity-45 sm:gap-3 sm:px-3.5 sm:py-3"
                       >
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-brand sm:h-9 sm:w-9">
@@ -1396,10 +1409,30 @@ export function KombScanner({
                             </a>
                           )}
 
+                          {result.mode_used !== "offline_local" && (
+                            <Link
+                              href={`/check/${result.scan_id}`}
+                              data-testid="receipt-link"
+                              className="komb-no-print inline-flex items-center gap-1 rounded-xl border border-line-strong bg-card px-2.5 py-2 text-xs font-medium text-ink transition-colors hover:border-brand"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
+                              Receipt
+                            </Link>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="komb-no-print inline-flex items-center gap-1 rounded-xl border border-line-strong bg-card px-2.5 py-2 text-xs font-medium text-ink transition-colors hover:border-brand"
+                          >
+                            <Printer className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            Print
+                          </button>
+
                           <button
                             type="button"
                             onClick={focusComposer}
-                            className="inline-flex items-center gap-1 rounded-xl border border-line-strong bg-card px-2.5 py-2 text-xs font-medium text-ink transition-colors hover:border-brand"
+                            className="komb-no-print inline-flex items-center gap-1 rounded-xl border border-line-strong bg-card px-2.5 py-2 text-xs font-medium text-ink transition-colors hover:border-brand"
                           >
                             <Camera className="h-3.5 w-3.5" strokeWidth={1.5} />
                             New
@@ -1782,6 +1815,16 @@ export function KombScanner({
                   </button>
                   <button
                     type="button"
+                    disabled={loading || !isOnline}
+                    onClick={() => setCameraSlot(frontPhoto ? "back" : "front")}
+                    aria-label="Open live camera viewfinder"
+                    className="hidden h-9 items-center gap-1.5 rounded-xl border border-line bg-raised/50 px-3 text-xs font-medium text-ink-2 transition-colors hover:border-brand hover:text-brand disabled:opacity-45 sm:inline-flex sm:text-[13px]"
+                  >
+                    <Video className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    <span>Live cam</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => (showManual ? setShowManual(false) : openManualEntry())}
                     aria-expanded={showManual}
                     aria-label="Cut blister strip or offline? Enter pack details manually"
@@ -1858,6 +1901,20 @@ export function KombScanner({
           </div>
         </main>
       </div>
+
+      {cameraSlot && (
+        <CameraCaptureModal
+          slot={cameraSlot}
+          onCapture={handleLiveCapture}
+          onFallbackUpload={() => {
+            const target = cameraSlot;
+            setCameraSlot(null);
+            if (target === "front") frontInputRef.current?.click();
+            else backInputRef.current?.click();
+          }}
+          onClose={() => setCameraSlot(null)}
+        />
+      )}
     </div>
   );
 }

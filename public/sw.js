@@ -1,5 +1,5 @@
-const CACHE_NAME = "komb-pwa-v4";
-const PRECACHE_URLS = ["/", "/alerts", "/radar", "/manifest.json", "/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE_NAME = "komb-pwa-v5";
+const PRECACHE_URLS = ["/", "/pharmacy", "/alerts", "/radar", "/manifest.json", "/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -9,6 +9,9 @@ import {
   BookOpen,
   ExternalLink,
   Loader2,
+  Mail,
+  MessageSquare,
+  Phone,
   Search,
   ShieldAlert,
 } from "lucide-react";
@@ -50,7 +53,7 @@ interface RegistryItem {
   source?: string;
 }
 
-type DirectoryTab = "alerts" | "blacklist" | "registry";
+type DirectoryTab = "alerts" | "blacklist" | "registry" | "mas";
 
 function matches(fields: Array<string | null | undefined>, query: string): boolean {
   if (!query.trim()) return true;
@@ -66,11 +69,23 @@ export function RecordsDirectory({
   initialAlerts,
   blacklist,
   localRegistry,
+  masVendors,
+  nafdacContacts,
   greenbookLiveEnabled,
 }: {
   initialAlerts: DirectoryAlert[];
   blacklist: BlacklistItem[];
   localRegistry: RegistryItem[];
+  masVendors: Array<{ vendor: string; shortcode: string }>;
+  nafdacContacts: {
+    sf_alert_email: string;
+    complaints_toll_free: string;
+    enquiries_line: string;
+    med_safety_url: string;
+    greenbook_url: string;
+    adr_sms_shortcode: string;
+    adr_sms_note: string;
+  };
   greenbookLiveEnabled: boolean;
 }) {
   const [tab, setTab] = useState<DirectoryTab>("alerts");
@@ -248,10 +263,27 @@ export function RecordsDirectory({
               {filteredLocalRegistry.length}
             </span>
           </button>
+
+          <button
+            type="button"
+            data-testid="tab-mas"
+            onClick={() => setTab("mas")}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${
+              tab === "mas"
+                ? "border-brand bg-brand-tint text-brand"
+                : "border-line bg-card text-ink-2 hover:text-ink"
+            }`}
+          >
+            <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.5} />
+            MAS &amp; Reporting
+            <span className="font-mono-tabular rounded-full bg-canvas px-1.5 py-0.5 text-[10.5px]">
+              {masVendors.length}
+            </span>
+          </button>
         </div>
 
         {tab === "alerts" && (
-          <section aria-label="Active NAFDAC alerts" className="space-y-3">
+          <section key="alerts" aria-label="Active NAFDAC alerts" className="space-y-3 motion-safe:animate-tab">
             {filteredAlerts.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-line-strong p-6 text-center text-xs text-ink-3">
                 No NAFDAC alerts matched &ldquo;{query}&rdquo;.
@@ -330,7 +362,7 @@ export function RecordsDirectory({
         )}
 
         {tab === "blacklist" && (
-          <section aria-label="Blacklisted companies" className="grid gap-3 md:grid-cols-2">
+          <section key="blacklist" aria-label="Blacklisted companies" className="grid gap-3 motion-safe:animate-tab md:grid-cols-2">
             {filteredBlacklist.length === 0 ? (
               <p className="col-span-full rounded-2xl border border-dashed border-line-strong p-6 text-center text-xs text-ink-3">
                 No blacklisted companies matched &ldquo;{query}&rdquo;.
@@ -370,7 +402,7 @@ export function RecordsDirectory({
         )}
 
         {tab === "registry" && (
-          <section aria-label="NAFDAC Greenbook registry" className="space-y-4">
+          <section key="registry" aria-label="NAFDAC Greenbook registry" className="space-y-4 motion-safe:animate-tab">
             {liveError && (
               <p className="rounded-xl border border-caution-line bg-caution-tint px-3.5 py-2.5 text-xs text-caution">
                 {liveError}
@@ -459,6 +491,65 @@ export function RecordsDirectory({
                     </Link>
                   </div>
                 ))}
+              </div>
+            </div>
+          </section>
+        )}
+        {tab === "mas" && (
+          <section key="mas" aria-label="MAS scratch codes and NAFDAC reporting" className="space-y-4 motion-safe:animate-tab">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {masVendors.map((v) => (
+                <article key={v.shortcode} className="rounded-2xl border border-line bg-card p-4 shadow-float">
+                  <p className="text-sm font-semibold text-ink">{v.vendor}</p>
+                  <p className="font-mono-tabular mt-1 text-2xl font-semibold text-brand">{v.shortcode}</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
+                    Scratch the silver MAS panel gently and send the PIN free by SMS to {v.shortcode}.
+                  </p>
+                  <a
+                    href={`sms:${v.shortcode}`}
+                    className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-fill px-3 text-xs font-medium text-on-fill hover:bg-brand-fill-hover"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    Open SMS {v.shortcode}
+                  </a>
+                </article>
+              ))}
+            </div>
+
+            <div className="rounded-2xl border border-line bg-card p-4 shadow-float">
+              <h2 className="text-sm font-semibold text-ink">Official NAFDAC reporting channels</h2>
+              <p className="mt-1 text-xs leading-relaxed text-ink-2">{nafdacContacts.adr_sms_note}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href={`sms:${nafdacContacts.adr_sms_shortcode}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-fill px-3.5 text-xs font-medium text-on-fill hover:bg-brand-fill-hover"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  PRASCOR SMS {nafdacContacts.adr_sms_shortcode}
+                </a>
+                <a
+                  href={`tel:${nafdacContacts.complaints_toll_free}`}
+                  className="font-mono-tabular inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-raised px-3.5 text-xs font-medium text-ink hover:border-brand"
+                >
+                  <Phone className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  {nafdacContacts.complaints_toll_free}
+                </a>
+                <a
+                  href={`mailto:${nafdacContacts.sf_alert_email}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-raised px-3.5 text-xs font-medium text-ink hover:border-brand"
+                >
+                  <Mail className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  {nafdacContacts.sf_alert_email}
+                </a>
+                <a
+                  href={nafdacContacts.med_safety_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-raised px-3.5 text-xs font-medium text-brand hover:border-brand"
+                >
+                  Med Safety App
+                  <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </a>
               </div>
             </div>
           </section>

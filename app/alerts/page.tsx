@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "NAFDAC Records",
   description:
-    "Search verified NAFDAC public alerts, blacklisted pharmaceutical companies, and the live NAFDAC Greenbook registry.",
+    "Search verified NAFDAC public alerts, blacklisted pharmaceutical companies, MAS SMS shortcodes, and the live NAFDAC Greenbook registry.",
 };
 
 export default async function AlertsPage() {
@@ -23,6 +23,8 @@ export default async function AlertsPage() {
       initialAlerts={alerts}
       blacklist={seedData.blacklisted_manufacturers}
       localRegistry={seedData.greenbook_registry}
+      masVendors={seedData.mas_vendors}
+      nafdacContacts={seedData.nafdac_contacts}
       greenbookLiveEnabled={process.env.GREENBOOK_LIVE?.trim().toLowerCase() !== "off"}
     />
   );

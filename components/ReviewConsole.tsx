@@ -439,7 +439,7 @@ export function ReviewConsole({
             </div>
 
             {tab === "alerts" && (
-              <section className="space-y-3">
+              <section key="alerts" className="space-y-3 motion-safe:animate-tab">
                 <div className="flex flex-wrap gap-1.5">
                   {(["pending", "approved", "rejected", "not_medicine", "all"] as const).map((st) => (
                     <button
@@ -655,7 +655,7 @@ export function ReviewConsole({
             )}
 
             {tab === "reports" && (
-              <section className="space-y-3">
+              <section key="reports" className="space-y-3 motion-safe:animate-tab">
                 {!activeToken ? (
                   <p className="rounded-2xl border border-dashed border-line-strong p-6 text-center text-xs text-ink-3">
                     Unlock reviewer controls above to inspect and triage submitted safety reports.
@@ -719,7 +719,7 @@ export function ReviewConsole({
             )}
 
             {tab === "runs" && (
-              <section className="rounded-2xl border border-line bg-card p-4 shadow-float">
+              <section key="runs" className="rounded-2xl border border-line bg-card p-4 shadow-float motion-safe:animate-tab">
                 {runs.length === 0 ? (
                   <p className="text-center text-xs text-ink-3">No watcher runs recorded yet.</p>
                 ) : (
