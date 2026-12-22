@@ -130,10 +130,10 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#050505] text-[#f5f6fa] selection:bg-[#4955c9] selection:text-white">
+    <div className="min-h-screen bg-[#08090b] text-[#f5f6fa] selection:bg-[#4955c9] selection:text-white">
       <div className="komb-film-grain pointer-events-none fixed inset-0 z-40 opacity-35" aria-hidden="true" />
 
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#050505]/72 backdrop-blur-2xl">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#08090b]/72 backdrop-blur-2xl">
         <div className="flex h-16 w-full items-center justify-between gap-3 px-5 sm:px-8 lg:px-12">
           <Link href="/" className="flex h-9 items-center gap-2.5 rounded-full">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2f3a8f] text-white shadow-[0_0_20px_rgba(73,85,201,0.55)]">
@@ -197,7 +197,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         </div>
 
         {mobileMenuOpen && (
-          <div className="w-full border-t border-white/10 bg-[#050505]/95 px-5 py-3 backdrop-blur-2xl md:hidden">
+          <div className="w-full border-t border-white/10 bg-[#08090b]/95 px-5 py-3 backdrop-blur-2xl md:hidden">
             <div className="grid grid-cols-2 gap-1.5 text-sm">
               <a
                 href="#products"
@@ -230,7 +230,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         )}
       </header>
 
-      <section className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#050505] pb-0 pt-24 sm:pt-28">
+      <section className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#08090b] pb-0 pt-24 sm:pt-28">
         <video
           ref={heroVideoRef}
           src={HERO_VIDEO_URL}
@@ -306,7 +306,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
           </div>
         </div>
 
-        <div className="relative z-10 w-full border-t border-white/10 bg-[#050505]/55 backdrop-blur-md">
+        <div className="relative z-10 w-full border-t border-white/10 bg-[#08090b]/55 backdrop-blur-md">
           <div className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 font-mono-tabular text-[11px] tracking-[0.06em] text-white/55 uppercase sm:px-8 lg:px-12">
             <span>{catalog.counts.nafdac_alerts} verified NAFDAC alerts</span>
             <span>{catalog.counts.blacklisted_manufacturers} blacklisted makers</span>
@@ -316,7 +316,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         </div>
       </section>
 
-      <section id="products" className="relative z-10 w-full border-t border-white/10 bg-[#050505] py-20 sm:py-24">
+      <section id="products" className="relative z-10 w-full border-t border-white/10 bg-[#08090b] py-20 sm:py-24">
         <div className="w-full px-5 sm:px-8 lg:px-12">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
@@ -373,7 +373,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         </div>
       </section>
 
-      <section id="engine" className="relative z-10 w-full border-t border-white/10 bg-[#050505] py-20 sm:py-24">
+      <section id="engine" className="relative z-10 w-full border-t border-white/10 bg-[#08090b] py-20 sm:py-24">
         <div className="grid w-full grid-cols-1 gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:items-start lg:px-12">
           <div className="space-y-6 lg:sticky lg:top-24 lg:col-span-5">
             <p className="font-mono-tabular text-[11px] font-medium tracking-[0.16em] text-[#9aa4ff] uppercase">
@@ -388,7 +388,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
               records, Mod-10 checksums, and domain rules that even work offline.
             </p>
 
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[20px] border border-white/10 bg-[#050505]">
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[20px] border border-white/10 bg-[#08090b]">
               <video
                 ref={engineVideoRef}
                 src={ENGINE_VIDEO_URL}
@@ -401,7 +401,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
                 className="komb-video-settle h-full w-full object-cover"
               />
               <div
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050505]/85 via-transparent to-[#050505]/30"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090b]/85 via-transparent to-[#08090b]/30"
                 aria-hidden="true"
               />
               <div className="absolute inset-x-4 bottom-4 flex items-center justify-between gap-2">
@@ -431,7 +431,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         </div>
       </section>
 
-      <section className="relative z-10 w-full border-t border-white/10 bg-[#050505] py-20 sm:py-24">
+      <section className="relative z-10 w-full border-t border-white/10 bg-[#08090b] py-20 sm:py-24">
         <div className="w-full px-5 sm:px-8 lg:px-12">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Link
@@ -488,7 +488,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         </div>
       </section>
 
-      <footer className="relative z-10 w-full overflow-hidden border-t border-white/10 bg-[#050505]">
+      <footer className="relative z-10 w-full overflow-hidden border-t border-white/10 bg-[#08090b]">
         <video
           ref={footerVideoRef}
           src={HERO_VIDEO_URL}

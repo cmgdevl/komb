@@ -144,10 +144,10 @@
   --color-ink-2: #a8b0be;
   --color-ink-3: #8f97a8;
 
-  --color-canvas: #0d0e12;
-  --color-rail: #111319;
-  --color-card: #161821;
-  --color-raised: #1c1f2b;
+  --color-canvas: #08090b;
+  --color-rail: #0e0f13;
+  --color-card: #0e0f13;
+  --color-raised: #131419;
   --color-line: #232734;
   --color-line-strong: #32384a;
 
@@ -281,7 +281,7 @@ body {
 }
 
 .komb-glass-strong {
-  background: rgba(10, 12, 18, 0.62);
+  background: rgba(8, 9, 11, 0.68);
   -webkit-backdrop-filter: blur(28px);
   backdrop-filter: blur(28px);
   box-shadow:
@@ -296,7 +296,7 @@ body {
   gap: 8px;
   border-radius: 999px;
   background: #ffffff;
-  color: #050505;
+  color: #08090b;
   font-weight: 600;
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.18),
@@ -328,14 +328,14 @@ body {
   background:
     linear-gradient(
       to bottom,
-      rgba(5, 5, 5, 0.62) 0%,
-      rgba(5, 5, 5, 0.18) 26%,
-      rgba(5, 5, 5, 0.38) 64%,
-      rgba(5, 5, 5, 0.84) 84%,
-      rgba(5, 5, 5, 0.96) 94%,
-      #050505 100%
+      rgba(8, 9, 11, 0.64) 0%,
+      rgba(8, 9, 11, 0.2) 26%,
+      rgba(8, 9, 11, 0.4) 64%,
+      rgba(8, 9, 11, 0.86) 84%,
+      rgba(8, 9, 11, 0.96) 94%,
+      #08090b 100%
     ),
-    radial-gradient(ellipse 70% 56% at 50% 42%, transparent 32%, rgba(5, 5, 5, 0.66) 100%);
+    radial-gradient(ellipse 70% 56% at 50% 42%, transparent 32%, rgba(8, 9, 11, 0.68) 100%);
 }
 
 .komb-film-grain {
@@ -349,7 +349,7 @@ body {
     rgba(245, 246, 250, 0.24) 0%,
     rgba(154, 164, 255, 0.16) 48%,
     rgba(73, 85, 201, 0.04) 84%,
-    rgba(5, 5, 5, 0) 100%
+    rgba(8, 9, 11, 0) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -361,10 +361,10 @@ body {
   background:
     linear-gradient(
       to bottom,
-      #050505 0%,
-      rgba(5, 5, 5, 0.86) 24%,
-      rgba(5, 5, 5, 0.56) 64%,
-      rgba(5, 5, 5, 0.88) 100%
+      #08090b 0%,
+      rgba(8, 9, 11, 0.86) 24%,
+      rgba(8, 9, 11, 0.56) 64%,
+      rgba(8, 9, 11, 0.88) 100%
     );
 }
 
