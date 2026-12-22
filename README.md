@@ -9,7 +9,8 @@ Photograph a medicine box. Komb reads the label with AI, then plain code checks 
 **[Live demo](https://komb-three.vercel.app)** · [Run it locally](#run-it-locally) · Built in two days at Kwara AI Summit 2.0 (Dec 2026)
 
 - **Stack:** Next.js, TypeScript, Gemini vision, Postgres, Playwright, installable PWA
-- **Proof:** 24 engine tests, 1,197 rule-matrix cases and 25 browser end-to-end tests; CI checks every pull request
+- **Surfaces:** Pack scanner (`/`), NAFDAC Records & Live Greenbook (`/alerts`), Kwara 16-LGA Radar & Insights (`/radar`), Human-in-the-Loop Review Console (`/review`)
+- **Proof:** 23 engine tests, 11 error tests, 1,031 exhaustive rule-matrix cases, 22 Postgres DB tests, 10 agent tests, and full Chromium E2E tests; CI checks every pull request
 
 <p><b><a href="#the-journey-a-pack-with-a-stolen-number">The journey</a> · <a href="#how-komb-meets-the-summit">Summit fit</a> · <a href="#built-with-ai-agents">Built with AI agents</a> · <a href="AGENT_LOG.md">Agent log</a></b></p>
 
@@ -19,7 +20,7 @@ Built for **Kwara AI Summit 2.0**, Build track (Agentic AI & Local Models). See 
 
 > **Submitted 2026-12-19 at 14:20 WAT, at commit [`bc79185`](https://github.com/cmgdevl/komb/tree/bc79185).** Anything marked *(after submission)* was merged later, in PR #11 at 14:26 WAT, and is listed in [After submission](#after-submission).
 
-> **The demo packs are fictional**, as the summit asks: every sample medicine, company, number, batch and alert is made up, copies the pattern of a real 2026 NAFDAC public alert and links to it. **Real packs are checked against real NAFDAC records**: 4 public alerts from 2026, 21 registry entries confirmed on 2026-12-18, 7 companies NAFDAC has warned about, and the live NAFDAC Greenbook for any other number. Every finding says which kind of record it rests on. The NAFDAC reporting contacts, MAS scratch-code shortcodes and Kwara LGAs are real.
+> **Production records only (2026-12-22 cutover):** All fictional summit sample data, rendered demo packs, and `fixture` mode have been removed. Every check runs exclusively against verified NAFDAC public alerts, the NAFDAC company warning list, verified NAFDAC Greenbook entries, approved watcher-agent alerts, and the live NAFDAC Greenbook (cached in Postgres). See [ADR 0007](docs/adr/0007-production-cutover-and-human-review-console.md).
 
 ## At a glance
 
@@ -229,23 +230,40 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the typecheck, 
 ## Code map
 
 ```
-app/                     page, layout, SEO files, API routes
-  api/scan/route.ts      photo or typed check: OCR cache, Gemini read, engine, radar
-  api/radar/route.ts     the shared LGA radar feed
-  api/health/route.ts    dataset counts and whether a key is configured
+app/                     App Router pages, SEO files, API routes
+  page.tsx               Pack scanner (camera + quick NRN lookup + manual + offline)
+  alerts/page.tsx        NAFDAC alerts, blacklisted companies, and live Greenbook search
+  radar/page.tsx         Kwara 16-LGA 48h surveillance radar and 7-day insights
+  review/page.tsx        Human-in-the-loop alert watcher review & safety report triage
+  api/scan/route.ts      Photo or manual check: OCR cache, Gemini read, engine, radar
+  api/radar/route.ts     Shared 48h LGA radar feed
+  api/records/route.ts   Combined NAFDAC alerts, blacklist, local + live Greenbook search
+  api/reports/route.ts   Community safety report submission & reviewer triage
+  api/insights/route.ts  7-day check totals by verdict, LGA, and product
+  api/agent/alerts/      Alert watcher queue status, manual run, and approve/reject/edit
+  api/health/route.ts    Dataset counts, DB health, and watcher status
 components/
-  KombScanner.tsx        the whole scanner screen
-  ErrorNotice.tsx, KombMark.tsx
+  AppHeader.tsx          Shared navigation header, theme toggle, online/offline indicator
+  KombScanner.tsx        Scanner workspace, quick NRN check, inline digit correction, history
+  EvidenceSheet.tsx      Checked vs not-checked-yet transparency checklist
+  ReportDrawer.tsx       Trackable KMB-RPT-* report submission & WhatsApp sharing
+  RecordsDirectory.tsx   Searchable NAFDAC alerts, blacklist & live Greenbook UI
+  RadarDashboard.tsx     16-LGA Kwara surveillance grid and weekly insights charts
+  ReviewConsole.tsx      Token-protected watcher trigger, edit/approve queue, report triage
+  AgentActivity.tsx      Sidebar live watcher summary
+  ErrorNotice.tsx, KombMark.tsx, KombLens.tsx, ThemeToggle.tsx
 lib/
-  verification-engine.ts the five checks and the verdict
+  verification-engine.ts Five deterministic checks and plain-language verdicts
   vision-extractor.ts    Gemini photo reading, model fallback
-  alert-ingest.ts        the ingestion agent's registry guardrail
-  radar-store.ts, rate-limit.ts, ocr-cache.ts, client-stores.ts, scan-errors.ts, schemas.ts
-data/komb-seed-data.json real NAFDAC and fictional sample alerts, warning list, registry (each record tagged), fixtures
-lib/greenbook-live.ts    live NAFDAC Greenbook lookup for numbers Komb does not hold (3.5 s limit, cached)
-scripts/                 tests, checks, the ingestion agent, the sample-pack renderer
-docs/adr/                six architecture decisions; docs/BRAND.md
-public/                  service worker, manifest, brand files, rendered sample packs
+  alert-ingest.ts        Alert normalization with local + live Greenbook ownership guardrails
+  alert-watch.ts         6-hourly NAFDAC alert watcher agent and Postgres queue
+  greenbook-live.ts      Live NAFDAC Greenbook lookup & search with Postgres L2 cache
+  reports.ts             Postgres-backed community safety reports
+  db.ts, lookups.ts, radar-store.ts, rate-limit.ts, ocr-cache.ts, client-stores.ts, scan-errors.ts, schemas.ts
+data/komb-seed-data.json Verified NAFDAC alerts, warning list, Greenbook entries, MAS vendors, Kwara LGAs
+scripts/                 Unit, exhaustive, DB, agent, live Greenbook, and Playwright E2E suites
+docs/adr/                Seven architecture decisions; docs/BRAND.md
+public/                  Service worker (komb-pwa-v4), manifest, brand files
 ```
 
 Files to read first: [`lib/verification-engine.ts`](lib/verification-engine.ts), [`lib/vision-extractor.ts`](lib/vision-extractor.ts), [`app/api/scan/route.ts`](app/api/scan/route.ts), [`lib/alert-ingest.ts`](lib/alert-ingest.ts), [`lib/radar-store.ts`](lib/radar-store.ts), [`scripts/test-e2e.ts`](scripts/test-e2e.ts).
@@ -265,10 +283,8 @@ npm run test:e2e -- --offline       # production build + browser tests, no live 
 Photo reading needs a Gemini API key (free from Google AI Studio). Put it in `.env.local` as `GEMINI_API_KEY`, then `npm run dev` reads photos and `npm run test:e2e` runs the live tier too.
 
 ```bash
-npm run check:sample-data           # needs network: sample data vs the live Greenbook
 npm run check:greenbook-live        # needs network: real numbers looked up live and compared
-npm run ingest:alert                # the ingestion agent on the sample notice (needs the key)
-npx tsx scripts/render-sample-packs.ts   # redraw the sample pack photos
+npm run ingest:alert                # the ingestion agent on Alert 023/2026 (needs GEMINI_API_KEY)
 ```
 
 | Setting | Turns on |

@@ -206,6 +206,40 @@ async function main() {
       expect(!feed.items.some((i: { batch: string }) => i.batch === batch), "typed batch appears in radar feed");
     });
 
+    await step("API: /api/records returns real NAFDAC alerts, blacklist, and Greenbook index", async () => {
+      const res = await fetch(`${base}/api/records?q=04-6433`);
+      expect(res.ok, `HTTP ${res.status}`);
+      const data = await res.json();
+      expect(data.alerts.some((a: { alert_id: string }) => a.alert_id === "023/2026"), "alert 023/2026 returned");
+      expect(
+        data.local_registry.some((g: { nafdac_reg_no: string }) => g.nafdac_reg_no === "04-6433"),
+        "Feroglobin 04-6433 returned"
+      );
+    });
+
+    await step("API: /api/reports logs a safety report and protects GET with token", async () => {
+      const post = await fetch(`${base}/api/reports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scan_id: "KMB-E2E001",
+          lga: "Ilorin South",
+          ward: "Tanke",
+          product_name: "BPPL Artemether/Lumefantrine",
+          nafdac_reg_no: "02-3457",
+          batch_no: "BP5203",
+          verdict: "STOP_DO_NOT_TAKE",
+          findings: ["NAFDAC_ALERT_042/2026"],
+          reporter_note: "E2E verification check",
+        }),
+      });
+      expect(post.status === 201, `POST /api/reports got ${post.status}`);
+      const created = await post.json();
+      expect(typeof created.report_id === "string" && created.report_id.startsWith("KMB-RPT-"), "report_id format");
+      const unauthGet = await fetch(`${base}/api/reports`);
+      expect(unauthGet.status === 401, `unauthenticated GET got ${unauthGet.status}`);
+    });
+
     await step("Page loads with no console errors, no sample-data banner, Online badge, empty ledger", async () => {
       const context = await browser.newContext();
       const page = await context.newPage();
@@ -231,6 +265,44 @@ async function main() {
         return false;
       });
       expect(registered, "no service worker registration after 5s");
+      await context.close();
+    });
+
+    await step("Quick NAFDAC check: 02-3457 stops, shows evidence sheet, and logs a safety report", async () => {
+      const { context, page: qp } = await newPage(browser, base);
+      await qp.getByTestId("quick-nrn-input").fill("02-3457");
+      const v = await scan(qp, () => qp.getByTestId("quick-nrn-submit").click());
+      expect(v.verdict === "STOP_DO_NOT_TAKE", `verdict ${v.verdict}`);
+      expect(v.codes.includes("NAFDAC_ALERT_042/2026"), `findings ${v.codes}`);
+      expect((await qp.getByTestId("evidence-sheet").count()) === 1, "evidence sheet visible");
+      await qp.getByTestId("open-report-drawer").click();
+      await qp.getByTestId("report-drawer").waitFor({ timeout: 5_000 });
+      await qp.getByRole("button", { name: "Submit report" }).click();
+      const refId = (await qp.getByTestId("report-ref-id").innerText()).trim();
+      expect(refId.startsWith("KMB-RPT-"), `report ref ${refId}`);
+      await context.close();
+    });
+
+    await step("NAFDAC Records (/alerts), Kwara Radar (/radar), and Review (/review) render cleanly", async () => {
+      const context = await browser.newContext();
+      const p = await context.newPage();
+      const errors: string[] = [];
+      p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      p.on("pageerror", (e) => errors.push(e.message));
+
+      await p.goto(`${base}/alerts`, { waitUntil: "networkidle" });
+      expect((await p.getByTestId("alert-card").count()) === seed.nafdac_alerts.length, "all alerts shown");
+      await p.getByTestId("tab-blacklist").click();
+      expect((await p.getByTestId("blacklist-card").count()) === seed.blacklisted_manufacturers.length, "all blacklisted shown");
+      await p.getByTestId("tab-registry").click();
+      expect((await p.getByTestId("registry-card").count()) === seed.greenbook_registry.length, "all registry shown");
+
+      await p.goto(`${base}/radar`, { waitUntil: "networkidle" });
+      expect((await p.getByTestId("lga-grid").locator("button").count()) === 16, "all 16 Kwara LGAs shown");
+
+      await p.goto(`${base}/review`, { waitUntil: "networkidle" });
+      await p.getByRole("heading", { name: /Alert & safety review console/ }).waitFor({ timeout: 5_000 });
+      expect(errors.length === 0, `console errors on multi-page nav:\n${errors.join("\n")}`);
       await context.close();
     });
 
