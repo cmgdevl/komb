@@ -17,7 +17,6 @@ import {
   type ScanResponse,
   type VisionExtractedPack,
 } from "@/lib/schemas";
-import { getFixtureById } from "@/lib/seed-store";
 import { verifyDrugPack } from "@/lib/verification-engine";
 import {
   extractPackFromImages,
@@ -116,20 +115,7 @@ export async function POST(req: NextRequest) {
   let visionCacheHit = false;
   let visionMs = 0;
 
-  if (reqData.mode === "fixture") {
-    const fixture = getFixtureById(reqData.fixture_id);
-    if (!fixture) {
-      return NextResponse.json(
-        {
-          error_code: "INVALID_REQUEST",
-          message: `Unknown fixture_id "${reqData.fixture_id}".`,
-        },
-        { status: 400 }
-      );
-    }
-    extracted = fixture.pack;
-    modeUsed = "fixture";
-  } else if (reqData.mode === "manual") {
+  if (reqData.mode === "manual") {
     const m = reqData.manual_pack;
     extracted = {
       is_medicine_pack: true,
@@ -251,7 +237,6 @@ export async function POST(req: NextRequest) {
   const engineContext = {
     lga: reqData.lga,
     ward: reqData.ward,
-    sample_pack: modeUsed === "fixture",
     ...(await liveRegistryContext(extracted.nafdac_reg_no, modeUsed)),
     extra_alerts: await approvedAlerts(),
   };
@@ -267,12 +252,7 @@ export async function POST(req: NextRequest) {
     productName: extracted.product_name,
     activeIngredient: extracted.active_ingredient,
     batchNo: extracted.batch_no,
-    // Typed-in entries never vote. Sample packs vote (the stage demo needs it)
-    // unless RADAR_FIXTURE_VOTES=off, which a real pilot should set.
-    hasAnomaly:
-      baseHasAnomaly &&
-      modeUsed !== "manual" &&
-      !(modeUsed === "fixture" && process.env.RADAR_FIXTURE_VOTES?.trim().toLowerCase() === "off"),
+    hasAnomaly: baseHasAnomaly && modeUsed !== "manual",
     deviceId: deriveDeviceKey(req, reqData.device_id),
   });
 

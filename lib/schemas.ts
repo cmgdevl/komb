@@ -10,11 +10,6 @@ export const ALLOWED_IMAGE_MIME_TYPES = [
 
 export const ImageMimeSchema = z.enum(ALLOWED_IMAGE_MIME_TYPES);
 
-/**
- * Pure visual-perception extraction contract returned by Gemini vision.
- * Strictly observable fields + panel visibility flags.
- * Zero safety verdicts, risk scores, or subjective typo judgments.
- */
 export const ExtractionSchema = z.object({
   is_medicine_pack: z.boolean(),
   image_quality: z.enum(["good", "blurry", "glare", "partial"]),
@@ -38,9 +33,6 @@ export const ExtractionSchema = z.object({
 
 export type VisionExtractedPack = z.infer<typeof ExtractionSchema>;
 
-/**
- * Explicit flat JSON Schema sent to the Gemini Interactions API response_format.
- */
 export const EXTRACTION_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -137,10 +129,6 @@ export const ScanRequestSchema = z.discriminatedUnion("mode", [
     }
   ),
   BaseScanSchema.extend({
-    mode: z.literal("fixture"),
-    fixture_id: z.string().min(1).max(60),
-  }),
-  BaseScanSchema.extend({
     mode: z.literal("manual"),
     manual_pack: ManualPackSchema,
   }),
@@ -163,7 +151,7 @@ export type LayerName =
 
 export type LayerStatus = "PASS" | "WARN" | "FAIL" | "INFO";
 
-export type FindingSourceKind = "sample" | "nafdac" | "greenbook_live";
+export type FindingSourceKind = "nafdac" | "greenbook_live";
 
 export interface VerificationFinding {
   layer: LayerName;
@@ -172,14 +160,12 @@ export interface VerificationFinding {
   title: string;
   detail: string;
   source_url?: string;
-  // Which kind of record the finding rests on, so wording and links stay honest.
   source_kind?: FindingSourceKind;
 }
 
 export interface GreenbookComparison {
   reg_no: string;
   match: boolean;
-  // Why it did not match: a different medicine (cloned number) or only a different maker.
   mismatch: "product" | "maker" | null;
   scanned_product: string;
   scanned_manufacturer: string;
@@ -245,7 +231,7 @@ export interface VerificationResult {
 export interface ClientLogRecord {
   scan_id: string;
   scanned_at: string;
-  mode_used: "live_vision" | "fixture" | "manual" | "offline_local";
+  mode_used: "live_vision" | "manual" | "offline_local";
   model_used?: string;
   lga: string;
   ward?: string;
@@ -260,7 +246,7 @@ export interface ClientLogRecord {
 export interface ScanResponse {
   scan_id: string;
   scanned_at: string;
-  mode_used: "live_vision" | "fixture" | "manual" | "offline_local";
+  mode_used: "live_vision" | "manual" | "offline_local";
   model_used?: string;
   vision_cache_hit?: boolean;
   timings_ms: {

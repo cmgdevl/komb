@@ -67,7 +67,7 @@ export function AgentActivity() {
           <h2 id="agents-heading" className="text-[13px] font-semibold text-ink">
             Agents at work
           </h2>
-          <p className="text-[11px] text-ink-3">Live from the Komb server · added after the 14:20 submission</p>
+          <p className="text-[11px] text-ink-3">Live NAFDAC watcher &amp; weekly checks</p>
         </div>
       </div>
 

@@ -79,9 +79,9 @@ async function searchGreenbook(regNo: string): Promise<LookupResult> {
 
 export async function liveRegistryContext(
   rawRegNo: string | null | undefined,
-  mode: "fixture" | "manual" | "live_vision"
+  mode: "manual" | "live_vision"
 ): Promise<Pick<ScanContext, "live_registry_record" | "live_lookup">> {
-  if (mode === "fixture" || process.env.GREENBOOK_LIVE?.trim().toLowerCase() === "off") return {};
+  if (process.env.GREENBOOK_LIVE?.trim().toLowerCase() === "off") return {};
   const regNo = normalizeRegNo(rawRegNo);
   if (!regNo || !isValidNafdacSyntax(regNo)) return {};
   if (seedData.greenbook_registry.some((r) => normalizeRegNo(r.nafdac_reg_no) === regNo)) return {};

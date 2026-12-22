@@ -198,7 +198,7 @@ export async function runAlertWatch(): Promise<{
       const { data, dropped } = keepNumbersInNotice(read, text);
       const { normalizedRecord, auditNotes } = classifyAlertWithGuardrails(data, alert.url);
       for (const d of dropped) auditNotes.push(`GUARDRAIL: dropped "${d}", which the model returned but the notice does not contain.`);
-      const record = { ...normalizedRecord, pattern_of: null, source: "nafdac" };
+      const record = { ...normalizedRecord, source: "nafdac" as const };
       const status = data.is_medicine_alert ? "pending" : "not_medicine";
       await p.query(
         `INSERT INTO alert_queue (alert_id, title, source_url, status, model, record, audit_notes)

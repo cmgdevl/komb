@@ -15,7 +15,7 @@ export const SITE = {
   shortDescription:
     "Photograph both sides of a medicine pack. Komb checks it against safety alerts, blacklisted companies and registry records.",
   description:
-    "Photograph the front and back of a medicine pack and Komb reads the label, then checks it against safety alerts, blacklisted companies and registry records. A shared 48-hour radar warns your Kwara LGA when a suspect batch keeps turning up. Manual checks work offline. This prototype runs on fictional sample data.",
+    "Photograph the front and back of a medicine pack and Komb reads the label, then checks it against NAFDAC public alerts, blacklisted companies, and the live NAFDAC Greenbook. A shared 48-hour radar warns your Kwara LGA when a suspect batch keeps turning up. Manual checks work offline.",
   locale: "en_NG",
   keywords: [
     "fake drugs Nigeria",

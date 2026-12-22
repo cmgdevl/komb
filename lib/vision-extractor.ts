@@ -145,7 +145,7 @@ async function callVisionModel(
     if (status === 429 || /rate limit|quota|429/i.test(message)) {
       throw new VisionExtractorError(
         "RATE_LIMITED",
-        "Upstream vision API rate limit reached. Switch to manual entry or an offline fixture."
+        "Upstream vision API rate limit reached. Switch to manual entry."
       );
     }
 
@@ -185,7 +185,7 @@ export async function extractPackFromImages(
   if (!apiKey) {
     throw new VisionExtractorError(
       "MISSING_API_KEY",
-      "GEMINI_API_KEY is not configured on the server. Add it to .env.local or use offline fixture/manual mode."
+      "GEMINI_API_KEY is not configured on the server. Add it to .env.local or use manual mode."
     );
   }
 

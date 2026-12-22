@@ -53,45 +53,21 @@ import {
   parseRetryAfter,
   photoFileError,
   readJsonSafely,
-  samplePhotoError,
   type ScanMode,
   type ScanUiError,
 } from "@/lib/scan-errors";
 import { AgentActivity } from "@/components/AgentActivity";
 import { buildScanResponse } from "@/lib/scan-record";
 import type {
-  ClientLogRecord,
   ImagePayloadItem,
-  LayerStatus,
   ScanResponse,
   VerdictLevel,
   VerificationFinding,
 } from "@/lib/schemas";
-import { getFixtureById, type OfficialSamplePhoto } from "@/lib/seed-store";
+import type { CatalogSummary } from "@/lib/seed-store";
 import { verifyDrugPack } from "@/lib/verification-engine";
 
-interface CatalogProps {
-  dataset_version: string;
-  data_notice: string;
-  sample_data: boolean;
-  source_labels: { alert: string; registry: string; blacklist: string };
-  counts: {
-    nafdac_alerts: number;
-    blacklisted_manufacturers: number;
-    greenbook_records: number;
-    mas_vendors: number;
-    demo_fixtures: number;
-  };
-  kwara_lgas: string[];
-  mas_vendors: Array<{ vendor: string; shortcode: string }>;
-  sample_photos: OfficialSamplePhoto[];
-  fixtures: Array<{
-    id: string;
-    label: string;
-    subtitle: string;
-    default_lga: string;
-  }>;
-}
+type CatalogProps = CatalogSummary;
 
 interface CapturedPhoto extends ImagePayloadItem {
   previewUrl: string;
@@ -216,17 +192,11 @@ function csvEscape(val: string | number | boolean | null | undefined): string {
   return s;
 }
 
-/** One message from the person: what they sent Komb to check. */
 interface Ask {
   id: number;
-  kind: "photos" | "typed" | "fixture" | "correction";
+  kind: "photos" | "typed" | "correction";
   text: string;
   photos?: CapturedPhoto[];
-}
-
-interface ThreadEntry {
-  ask: Ask;
-  result: ScanResponse;
 }
 
 let askSeq = 0;
@@ -348,29 +318,8 @@ function ThinkingBubble({
   );
 }
 
-function PastAnswer({ result }: { result: ScanResponse }) {
-  const p = verdictPalette(result.verification.verdict);
-  return (
-    <div className="flex gap-3">
-      <AssistantAvatar />
-      <div className={`min-w-0 flex-1 rounded-2xl rounded-tl-md border px-4 py-3 ${p.card}`}>
-        <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${p.heading}`}>
-          <p.Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
-          {p.label}
-        </span>
-        <p className="mt-1 text-sm leading-relaxed text-ink">{result.verification.headline}</p>
-        <p className="font-mono-tabular mt-1 text-[11px] text-ink-3">{result.scan_id}</p>
-      </div>
-    </div>
-  );
-}
-
-// Says what a source link opens: the real alert a sample copies, or NAFDAC's own page.
 function sourceLinkText(f: VerificationFinding): string {
   if (f.layer === "GREENBOOK_3WAY") return "NAFDAC Greenbook";
-  if (f.source_kind === "sample") {
-    return f.layer === "ALERT_DB" ? "Real NAFDAC alert this sample copies" : "Real NAFDAC notice this sample copies";
-  }
   return f.layer === "ALERT_DB" ? "NAFDAC alert notice" : "NAFDAC notice";
 }
 
@@ -394,14 +343,11 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     updatedAt: radarUpdatedAt,
   } = useRadarFeed();
 
-  // The conversation: earlier exchanges, then the latest message and its answer, error or wait.
-  const [thread, setThread] = useState<ThreadEntry[]>([]);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [result, setResult] = useState<ScanResponse | null>(null);
   const [uiError, setUiError] = useState<ScanUiError | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingSince, setLoadingSince] = useState<number | null>(null);
-  const [loadingSampleId, setLoadingSampleId] = useState<string | null>(null);
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const [showManual, setShowManual] = useState<boolean>(false);
   const [panelOpen, setPanelOpen] = useState<boolean>(false);
@@ -412,7 +358,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
 
   const [frontPhoto, setFrontPhoto] = useState<CapturedPhoto | null>(null);
   const [backPhoto, setBackPhoto] = useState<CapturedPhoto | null>(null);
-  const [photoSource, setPhotoSource] = useState<string | null>(null);
 
   // Inline correction state (instant deterministic re-check with zero extra AI call)
   const [editingRead, setEditingRead] = useState<boolean>(false);
@@ -450,10 +395,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     setEditMaker(scanRes.extracted.stated_manufacturer || "");
   }
 
-  function runOfflineLocal(extracted: ScanResponse["extracted"], samplePack = false): ScanResponse {
+  function runOfflineLocal(extracted: ScanResponse["extracted"]): ScanResponse {
     const start = performance.now();
     const verification = verifyDrugPack(extracted, {
-      sample_pack: samplePack,
       lga,
       ward: ward.trim() || undefined,
       radar_summary: {
@@ -486,13 +430,11 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     abortRef.current?.abort();
     setAsk(null);
     setResult(null);
-    setThread([]);
     setUiError(null);
     setEditingRead(false);
     setShowManual(false);
     setFrontPhoto(null);
     setBackPhoto(null);
-    setPhotoSource(null);
     setPanelOpen(false);
   }
 
@@ -607,7 +549,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     setUiError(null);
     setFrontPhoto(null);
     setBackPhoto(null);
-    setPhotoSource(null);
     frontInputRef.current?.click();
   }
 
@@ -635,7 +576,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     if (!file) return;
     e.target.value = "";
     setUiError(null);
-    setPhotoSource(null);
 
     try {
       const compressed = await compressImageToJpeg(file);
@@ -650,49 +590,18 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
     }
   }
 
-  async function handleLoadOfficialPhoto(sample: OfficialSamplePhoto) {
-    setLoadingSampleId(sample.id);
-    setUiError(null);
-    setShowManual(false);
-    retryRef.current = () => void handleLoadOfficialPhoto(sample);
-    try {
-      const fRes = await fetch(sample.front_url);
-      if (!fRes.ok) throw new Error("Could not load official pack photo");
-      const fBlob = await fRes.blob();
-      const fComp = await compressImageToJpeg(fBlob);
-      setFrontPhoto({ ...fComp, slot: "front" });
-
-      if (sample.back_url) {
-        const bRes = await fetch(sample.back_url);
-        if (!bRes.ok) throw new Error("Could not load back pack photo");
-        const bBlob = await bRes.blob();
-        const bComp = await compressImageToJpeg(bBlob);
-        setBackPhoto({ ...bComp, slot: "back" });
-      } else {
-        setBackPhoto(null);
-      }
-      setPhotoSource(sample.label);
-    } catch {
-      setUiError(samplePhotoError());
-    } finally {
-      setLoadingSampleId(null);
-    }
-  }
-
   async function handleScanPhotos() {
     const selected = [frontPhoto, backPhoto].filter((p): p is CapturedPhoto => Boolean(p));
-    if (selected.length === 0) return; // the button is disabled until a photo is added
+    if (selected.length === 0) return;
     const sides = selected.length === 2 ? "front and back" : selected[0].slot === "front" ? "front" : "back";
     const askInfo: Ask = {
       id: nextAskId(),
       kind: "photos",
-      text: photoSource ? `Check this pack: ${photoSource}` : `Check this pack (${sides})`,
+      text: `Check this pack (${sides})`,
       photos: selected,
     };
-    // Sent photos leave the composer, like any message; they stay in the conversation.
     setFrontPhoto(null);
     setBackPhoto(null);
-    setPhotoSource(null);
     await callScanApi(
       "image",
       { mode: "image", images: selected.map((p) => ({ base64: p.base64, mime_type: p.mime_type })) },
@@ -735,18 +644,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           unreadable_fields: [],
           low_confidence_fields: [],
         })
-    );
-  }
-
-  async function handleFixture(fixtureId: string) {
-    const fixture = getFixtureById(fixtureId);
-    const label = catalog.fixtures.find((f) => f.id === fixtureId)?.label ?? fixtureId;
-    setShowManual(false);
-    await callScanApi(
-      "fixture",
-      { mode: "fixture", fixture_id: fixtureId },
-      { id: nextAskId(), kind: "fixture", text: `Run the test case: ${label}` },
-      fixture ? () => runOfflineLocal(fixture.pack, true) : undefined
     );
   }
 
@@ -850,108 +747,22 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
   const VerdictIcon = vStyle?.Icon ?? ShieldCheck;
   const photoCount = (frontPhoto ? 1 : 0) + (backPhoto ? 1 : 0);
   const gbComp = result?.verification.greenbook_comparison;
-  const hasConversation = thread.length > 0 || ask !== null;
+  const hasConversation = ask !== null;
   const radarStale = Boolean(radarFeed && (radarError || !isOnline));
   const radarAlert = Boolean(radarFeed && radarFeed.active_clusters > 0);
   const fieldClass =
     "w-full rounded-xl border border-line-strong bg-card px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-3 outline-none transition-colors focus:border-brand sm:text-[13px]";
 
-  // Timeline of the answer: what was read, each check, then the verdict and the details.
   const layerCount = result?.verification.layers_checked.length ?? 0;
-  const verdictAt = (layerCount + 1) * STEP_MS + 120;
-  const headlineWords = result ? result.verification.headline.split(" ") : [];
-  const detailsAt = verdictAt + 160 + headlineWords.length * 28 + 120;
   const readStep = !result
     ? ""
     : result.mode_used === "live_vision"
       ? result.vision_cache_hit
         ? "Read the label (same photo as before, from the cache)"
         : `Read the label in ${(result.timings_ms.vision_ms / 1000).toFixed(1)}s`
-      : result.mode_used === "fixture"
-        ? "Loaded the test case"
-        : result.mode_used === "offline_local"
-          ? "Took the details, checked on this phone"
-          : "Took the details you typed";
-  const readBits = result
-    ? [
-        result.extracted.product_name,
-        result.extracted.nafdac_reg_no,
-        result.extracted.batch_no ? `Batch ${result.extracted.batch_no}` : null,
-        result.extracted.exp_date ? `Exp ${result.extracted.exp_date}` : null,
-      ].filter((b): b is string => Boolean(b))
-    : [];
-
-  function renderSuggestions(variant: "cards" | "strip") {
-    const strip = variant === "strip";
-    return (
-      <div className={strip ? "komb-strip-mask -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pr-10 [scrollbar-width:none]" : "space-y-4"}>
-        <div className={strip ? "contents" : ""}>
-          {!strip && (
-            <div className="mb-2 flex items-baseline justify-between gap-2">
-              <h2 className="text-xs font-medium text-ink">Try sample pack photos</h2>
-              <span className="text-[11px] text-ink-3">Fictional packs, read live by the AI</span>
-            </div>
-          )}
-          <div className={strip ? "contents" : "grid gap-2 sm:grid-cols-2"}>
-            {catalog.sample_photos.map((sample) => (
-              <button
-                key={sample.id}
-                data-testid={`sample-${sample.id}`}
-                type="button"
-                disabled={loading || loadingSampleId !== null}
-                onClick={() => handleLoadOfficialPhoto(sample)}
-                className={
-                  strip
-                    ? "flex shrink-0 items-center gap-2 rounded-full border border-line bg-card py-1 pl-1 pr-3.5 text-left transition-colors hover:border-brand disabled:opacity-50"
-                    : "flex items-center gap-3 rounded-2xl border border-line bg-card p-2.5 text-left shadow-float transition-colors hover:border-brand disabled:opacity-50"
-                }
-              >
-                <img
-                  src={sample.front_url}
-                  alt={strip ? "" : sample.label}
-                  className={
-                    strip
-                      ? "komb-pack-thumb h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-line"
-                      : "komb-pack-thumb h-11 w-11 shrink-0 rounded-xl border border-line object-cover ring-1 ring-line"
-                  }
-                />
-                <span className="min-w-0">
-                  <span className={`block truncate font-medium text-ink ${strip ? "text-xs" : "text-[13px]"}`}>
-                    {loadingSampleId === sample.id ? "Loading photo..." : sample.label}
-                  </span>
-                  {!strip && <span className="block truncate text-[11px] text-ink-2">{sample.subtitle}</span>}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-        {strip && <span aria-hidden="true" className="my-1.5 w-px shrink-0 bg-line" />}
-        <div className={strip ? "contents" : ""}>
-          {!strip && (
-            <div className="mb-2 flex items-baseline justify-between gap-2">
-              <h2 className="text-xs font-medium text-ink">Instant rule-engine test cases</h2>
-              <span className="text-[11px] text-ink-3">No photo, works offline</span>
-            </div>
-          )}
-          <div className={strip ? "contents" : "flex flex-wrap gap-1.5"}>
-            {catalog.fixtures.map((f) => (
-              <button
-                key={f.id}
-                data-testid={`fixture-${f.id}`}
-                type="button"
-                disabled={loading}
-                onClick={() => handleFixture(f.id)}
-                title={f.subtitle}
-                className="shrink-0 rounded-full border border-line bg-card px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand disabled:opacity-50"
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+      : result.mode_used === "offline_local"
+        ? "Took the details, checked on this phone"
+        : "Took the details you typed";
 
   return (
     <div ref={abortOnUnmount} className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
@@ -1256,9 +1067,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                   </ul>
                 </div>
                 <p className="font-mono-tabular text-[10.5px] leading-snug text-ink-3">
-                  {catalog.sample_data ? "Real and sample records: " : ""}
-                  {catalog.counts.nafdac_alerts} alerts · {catalog.counts.blacklisted_manufacturers} blacklisted ·{" "}
-                  {catalog.counts.greenbook_records} registry · {catalog.counts.mas_vendors} MAS
+                  NAFDAC index: {catalog.counts.nafdac_alerts} alerts · {catalog.counts.blacklisted_manufacturers} blacklisted ·{" "}
+                  {catalog.counts.greenbook_records} registry + live Greenbook · {catalog.counts.mas_vendors} MAS
                 </p>
               </div>
             )}
@@ -1269,17 +1079,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="komb-grade min-h-0 flex-1 overflow-y-auto px-4 lg:px-7">
             <div className="mx-auto w-full max-w-5xl space-y-4 py-4 pb-6 sm:py-5">
-              {catalog.sample_data && (
-                <div
-                  data-testid="sample-data-notice"
-                  className="flex items-center gap-2 rounded-xl border border-line bg-card/80 px-3.5 py-1.5 text-[11.5px] text-ink-2 backdrop-blur-sm"
-                >
-                  <Info className="h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
-                  <p className="truncate">
-                    <span className="font-semibold text-ink">Sample data.</span> The demo packs are fictional, patterned on 2026 NAFDAC alerts. Real packs are checked against real NAFDAC alerts and the live Greenbook.
-                  </p>
-                </div>
-              )}
               {!isOnline && (
                 <div
                   role="status"
@@ -1300,10 +1099,9 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       Check a medicine before you take it
                     </h1>
                     <p className="mt-2 max-w-md text-[13.5px] leading-relaxed text-pretty text-ink-2 sm:text-[14.5px]">
-                      Snap front and back. AI reads the label; plain code checks alerts, blacklists and the registry.
+                      Snap front and back. AI reads the label; plain code checks NAFDAC alerts, blacklists and the live Greenbook.
                     </p>
                   </div>
-                  {renderSuggestions("cards")}
                 </div>
               )}
 
@@ -1691,8 +1489,6 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
           {/* The composer: photos, typed details and samples, docked at the bottom */}
           <div className="komb-composer-dock shrink-0 border-t border-line/80 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 lg:px-7">
             <div className="mx-auto w-full max-w-4xl space-y-2">
-              {hasConversation && renderSuggestions("strip")}
-
               {showManual && (
                 <div ref={manualRef} className="rounded-tile border border-line-strong bg-card p-3 shadow-composer motion-safe:animate-rise">
                   <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
@@ -1710,8 +1506,8 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                     <div className="grid max-h-[42dvh] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
                       <input value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder="Product name" className={fieldClass} />
                       <input value={manualIngredient} onChange={(e) => setManualIngredient(e.target.value)} placeholder="Active ingredient" className={fieldClass} />
-                      <input value={manualRegNo} onChange={(e) => setManualRegNo(e.target.value)} placeholder="NAFDAC reg no (e.g. C7-2041)" className={`font-mono-tabular ${fieldClass}`} />
-                      <input value={manualBatchNo} onChange={(e) => setManualBatchNo(e.target.value)} placeholder="Batch no (e.g. PQ600)" className={`font-mono-tabular ${fieldClass}`} />
+                      <input value={manualRegNo} onChange={(e) => setManualRegNo(e.target.value)} placeholder="NAFDAC reg no (e.g. 04-0411)" className={`font-mono-tabular ${fieldClass}`} />
+                      <input value={manualBatchNo} onChange={(e) => setManualBatchNo(e.target.value)} placeholder="Batch no (e.g. BN600)" className={`font-mono-tabular ${fieldClass}`} />
                       <input value={manualMaker} onChange={(e) => setManualMaker(e.target.value)} placeholder="Manufacturer or marketer" className={fieldClass} />
                       <input value={manualExp} onChange={(e) => setManualExp(e.target.value)} placeholder="Expiry (AUG 2027, 08/27, 2027-08)" className={`font-mono-tabular ${fieldClass}`} />
                       <select
@@ -1789,12 +1585,12 @@ export function KombScanner({ catalog }: { catalog: CatalogProps }) {
                       ) : null
                     )}
                     <p className="min-w-0 text-xs leading-relaxed text-ink-2">
-                      {photoSource ?? (photoCount === 2 ? "Both sides added" : frontPhoto ? "Now add the back or side" : "Add the front too")}
+                      {photoCount === 2 ? "Both sides added" : frontPhoto ? "Now add the back or side" : "Add the front too"}
                     </p>
                   </div>
                 ) : (
                   <p className="px-2 pb-1.5 pt-0.5 text-xs text-ink-3">
-                    {isOnline ? "Snap front & back, or pick a sample" : "Offline: type the pack details"}
+                    {isOnline ? "Snap front & back, or type the pack details" : "Offline: type the pack details"}
                   </p>
                 )}
 

@@ -14,17 +14,11 @@ import type {
 export interface ScanContext {
   lga: string;
   ward?: string;
-  reference_date?: string; // YYYY-MM format
+  reference_date?: string;
   radar_summary?: RadarSummary;
-  // A record found in the live NAFDAC Greenbook for a number Komb does not hold,
-  // or why none was found. Set by the server; the offline engine leaves both out.
   live_registry_record?: RegistryRecord;
   live_lookup?: "not_found" | "unavailable";
-  // NAFDAC alerts the alert watcher agent found and a person approved. They match on
-  // registration and batch numbers only, never on a name alone.
   extra_alerts?: Array<(typeof seedData.nafdac_alerts)[number]>;
-  // True for the fictional demo packs, so their reports are always marked as tests.
-  sample_pack?: boolean;
 }
 
 export type RegistryRecord = (typeof seedData.greenbook_registry)[number] | LiveRegistryRecord;
@@ -189,21 +183,16 @@ export function getCoreEntityTokens(name?: string | null): string[] {
     .filter((t) => t.length >= 2 && !CORPORATE_STOPWORDS.has(t));
 }
 
-// Where each record came from, worded by the dataset itself: "sample alert" in
-// the demo's fictional data, "NAFDAC public alert" in a real NAFDAC dataset.
-const SOURCE = seedData.source_labels;
 const NAFDAC_SOURCE = seedData.nafdac_source_labels;
 
-// Each record says where it came from: "sample" (fictional demo record),
-// "nafdac" (a real NAFDAC record) or "greenbook_live" (looked up live).
 function kindOf(record?: { source?: string } | null): FindingSourceKind {
-  return record?.source === "nafdac" || record?.source === "greenbook_live" ? record.source : "sample";
+  return record?.source === "greenbook_live" ? "greenbook_live" : "nafdac";
 }
 
 function labelOf(kind: "alert" | "registry" | "blacklist", record?: { source?: string } | null): string {
   const k = kindOf(record);
   if (k === "greenbook_live") return kind === "registry" ? "live NAFDAC Greenbook" : NAFDAC_SOURCE[kind];
-  return k === "nafdac" ? NAFDAC_SOURCE[kind] : SOURCE[kind];
+  return NAFDAC_SOURCE[kind];
 }
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -244,8 +233,6 @@ const KNOWN_GENUINE_TOKENS = new Set<string>([
   ]),
 ]);
 
-// Names an alert printed for the counterfeit itself, e.g. "Glucorax" and
-// "Glukora" in sample alert SA-04 (copying the pattern of NAFDAC Alert 036/2026).
 function counterfeitNameTokens(alert: (typeof seedData.nafdac_alerts)[number]): string[] {
   return getProductTokens(alert.product_name).filter((t) => t.length >= 5 && !KNOWN_GENUINE_TOKENS.has(t));
 }
@@ -408,12 +395,8 @@ function compareWithGreenbookRecord(
   const makerCandidates = [gbRecord.manufacturer, ...(gbRecord.aliases ?? [])];
   const makerMatches = Boolean(statedMaker) && makerCandidates.some((c) => entityMatches(statedMaker, c));
 
-  // Same molecule, different brand: counterfeiters often borrow the number of a
-  // same-ingredient competitor ("Zedmol" paracetamol on Kovipara's number). The
-  // ingredient alone does not clear it; the brand or the registered maker must match.
   if (!nameMatches && brandsClearlyDiffer(productName, gbRecord.product_name, [activeIngredient, gbRecord.active_ingredient])) {
     if (makerMatches) return "match";
-    // An unsure read of the name calls for a check, not a stop.
     return (pack.low_confidence_fields ?? []).includes("product_name") ? "maker" : "product";
   }
 
@@ -971,8 +954,6 @@ export function verifyDrugPack(
     }
   }
 
-  // A report is only marked as a sample test when a fictional record shaped the answer.
-  const usedSampleRecord = Boolean(context.sample_pack) || findings.some((f) => f.source_kind === "sample");
   const nafdacReportPacket =
     verdict === "STOP_DO_NOT_TAKE" || verdict === "CAUTION_CHECK_FURTHER"
       ? {
@@ -981,11 +962,9 @@ export function verifyDrugPack(
           phone_enquiries: seedData.nafdac_contacts.enquiries_line,
           reforms_email: seedData.nafdac_contacts.reforms_email,
           med_safety_url: seedData.nafdac_contacts.med_safety_url,
-          subject: `${usedSampleRecord ? "[SAMPLE DATA TEST, NOT A REAL REPORT] " : ""}[Komb Alert] Suspected Falsified/Substandard Pack: ${productName || "Unknown"} (Batch: ${batchNo || "N/A"})`,
+          subject: `[Komb Alert] Suspected Falsified/Substandard Pack: ${productName || "Unknown"} (Batch: ${batchNo || "N/A"})`,
           body: [
-            usedSampleRecord
-              ? "SAMPLE DATA TEST: this pack and its details are fictional. Do not action this report."
-              : "Suspected substandard/falsified medicine flagged via Komb.",
+            "Suspected substandard/falsified medicine flagged via Komb.",
             `Verdict: ${verdict}`,
             `Product: ${productName || "Unreadable"}`,
             `Active Ingredient: ${activeIngredient || "Unreadable"}`,

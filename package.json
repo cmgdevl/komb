@@ -2,7 +2,7 @@
   "name": "komb",
   "version": "0.1.0",
   "private": true,
-  "description": "Komb: check a medicine pack before you take it (Kwara AI Summit 2.0 prototype)",
+  "description": "Komb: check any medicine pack before you take it",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
@@ -18,7 +18,6 @@
     "test:agent": "tsx scripts/test-alert-agent.ts",
     "test:e2e": "next build && tsx scripts/test-e2e.ts",
     "test": "npm run typecheck && npm run check:effects && npm run check:em-dash && npm run test:engine && npm run test:errors && npm run test:exhaustive && npm run test:agent && npm run test:e2e",
-    "check:sample-data": "tsx scripts/check-sample-data.ts",
     "check:greenbook-live": "tsx scripts/check-greenbook-live.ts",
     "ingest:alert": "tsx scripts/ingest-alert.ts",
     "brand:assets": "node scripts/generate-brand-assets.mjs"

@@ -5,7 +5,7 @@
  * so the UI never shows it. It shows the copy below, chosen by `error_code` and HTTP status.
  */
 
-export type ScanMode = "image" | "manual" | "fixture";
+export type ScanMode = "image" | "manual";
 
 export type ScanErrorKind =
   | "offline"
@@ -17,8 +17,7 @@ export type ScanErrorKind =
   | "photo_too_large"
   | "bad_request"
   | "server"
-  | "photo_file"
-  | "sample_photo";
+  | "photo_file";
 
 export interface ScanUiError {
   kind: ScanErrorKind;
@@ -177,15 +176,6 @@ export function photoFileError(): ScanUiError {
     "That file couldn't be opened",
     "Choose a JPG or PNG photo of the pack, or take a new one with the camera.",
     { canRetake: true }
-  );
-}
-
-export function samplePhotoError(): ScanUiError {
-  return make(
-    "sample_photo",
-    "The sample photo didn't load",
-    "Check your connection and try again, or use one of the test cases below. They work offline.",
-    { canRetry: true }
   );
 }
 

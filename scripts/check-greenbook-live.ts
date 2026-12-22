@@ -62,8 +62,7 @@ async function main() {
   console.log("ok   04-99999 not in the Greenbook: a note, not a warning");
 
   assert.deepEqual(await liveRegistryContext("04-0411", "manual"), {}, "a number Komb holds is not looked up");
-  assert.deepEqual(await liveRegistryContext("04-7953", "fixture"), {}, "sample packs never look up live");
-  console.log("ok   held numbers and sample packs skip the lookup");
+  console.log("ok   held numbers skip the lookup");
   console.log("check:greenbook-live: all passed");
 }
 

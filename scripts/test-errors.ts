@@ -5,7 +5,6 @@ import {
   parseRetryAfter,
   photoFileError,
   readJsonSafely,
-  samplePhotoError,
   type ScanUiError,
 } from "../lib/scan-errors";
 
@@ -65,8 +64,7 @@ async function run() {
   assert.equal(srv.kind, "server");
   passed++;
 
-  // Manual and fixture checks never offer "type the details instead": they already are that.
-  for (const mode of ["manual", "fixture"] as const) {
+  for (const mode of ["manual"] as const) {
     for (const f of [{ status: 500 }, { networkFailure: true }, { timedOut: true }, { status: 400, errorCode: "INVALID_REQUEST" }]) {
       const e = check(describeScanFailure({ mode, ...f }));
       assert.equal(e.canUseManual, false, `${mode} ${JSON.stringify(f)}`);
@@ -78,7 +76,6 @@ async function run() {
   check(describeScanFailure({ mode: "image", status: 504, errorCode: "TIMEOUT" }));
   check(describeScanFailure({ mode: "image", status: 502, errorCode: "INVALID_OUTPUT" }));
   check(photoFileError());
-  check(samplePhotoError());
 
   // No message a person sees mentions keys, env files, JSON or HTTP.
   all.forEach(assertPlain);

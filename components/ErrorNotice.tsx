@@ -15,7 +15,6 @@ const ICONS: Record<ScanErrorKind, typeof AlertTriangle> = {
   bad_request: AlertTriangle,
   server: AlertTriangle,
   photo_file: Camera,
-  sample_photo: AlertTriangle,
 };
 
 interface ErrorNoticeProps {
