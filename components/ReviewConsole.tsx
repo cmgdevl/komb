@@ -62,6 +62,12 @@ function splitList(raw: string): string[] {
     .filter(Boolean);
 }
 
+function clipText(raw: string | null | undefined, max = 140): { text: string; truncated: boolean } {
+  const cleaned = (raw ?? "").replace(/\s+/g, " ").trim();
+  if (cleaned.length <= max) return { text: cleaned, truncated: false };
+  return { text: `${cleaned.slice(0, max).trimEnd()}...`, truncated: true };
+}
+
 export function ReviewConsole({
   databaseConfigured,
   authConfigured,
@@ -90,6 +96,7 @@ export function ReviewConsole({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editProduct, setEditProduct] = useState("");
   const [editMaker, setEditMaker] = useState("");
   const [editFabricated, setEditFabricated] = useState("");
@@ -267,23 +274,23 @@ export function ReviewConsole({
   const runs = queue?.runs ?? [];
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+    <div className="komb-grade flex min-h-dvh flex-col text-ink">
       <AppHeader />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6 lg:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">Alert &amp; safety review console</h1>
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Alert &amp; safety review console</h1>
             <p className="mt-1 text-xs leading-relaxed text-ink-2 sm:text-sm">
               Human-in-the-loop approval for NAFDAC notices read by the watcher agent, plus triage for community safety reports.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={refreshing}
               onClick={() => void refreshQueue()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-card px-3 py-2 text-xs font-medium text-ink hover:border-brand disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line-strong bg-card px-3.5 text-xs font-medium text-ink hover:border-brand disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} strokeWidth={1.5} />
               Refresh
@@ -294,7 +301,7 @@ export function ReviewConsole({
                 data-testid="run-watcher-btn"
                 disabled={runningWatcher}
                 onClick={() => void handleRunWatcher()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-fill px-3.5 py-2 text-xs font-medium text-on-fill hover:bg-brand-fill-hover disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-fill px-3.5 text-xs font-medium text-on-fill hover:bg-brand-fill-hover disabled:opacity-50"
               >
                 {runningWatcher ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" strokeWidth={1.5} />}
                 Check NAFDAC now
@@ -439,7 +446,7 @@ export function ReviewConsole({
                       key={st}
                       type="button"
                       onClick={() => setStatusFilter(st)}
-                      className={`rounded-full border px-3 py-1 text-[11px] font-medium ${
+                      className={`h-8 rounded-full border px-3 text-xs font-medium capitalize transition-colors ${
                         statusFilter === st
                           ? "border-brand bg-brand-tint text-brand"
                           : "border-line bg-card text-ink-2 hover:text-ink"
@@ -459,6 +466,11 @@ export function ReviewConsole({
                     {filteredItems.map((item) => {
                       const isEditing = editingId === item.alert_id;
                       const isBusy = busyId === item.alert_id;
+                      const isExpanded = expandedId === item.alert_id;
+                      const clippedTitle = clipText(item.record.product_name, 100);
+                      const clippedMaker = clipText(item.record.stated_manufacturer, 120);
+                      const clippedIngredient = clipText(item.record.active_ingredient, 80);
+                      const hasOverflow = clippedTitle.truncated || clippedMaker.truncated || clippedIngredient.truncated;
                       return (
                         <article
                           key={item.alert_id}
@@ -466,7 +478,7 @@ export function ReviewConsole({
                           className="rounded-2xl border border-line bg-card p-4 shadow-float"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${STATUS_BADGES[item.status]}`}>
                                   {item.status.replace("_", " ")}
@@ -478,16 +490,28 @@ export function ReviewConsole({
                                   {item.model} · found {formatDate(item.found_at)}
                                 </span>
                               </div>
-                              <h2 className="mt-2 text-sm font-semibold text-ink">{item.record.product_name}</h2>
-                              <p className="mt-0.5 text-xs text-ink-2">
-                                {item.record.active_ingredient} · Maker: {item.record.stated_manufacturer}
+                              <h2 className="mt-2 text-sm font-semibold text-ink">
+                                {isExpanded ? item.record.product_name : clippedTitle.text}
+                              </h2>
+                              <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
+                                {isExpanded ? item.record.active_ingredient : clippedIngredient.text} · Maker:{" "}
+                                {isExpanded ? item.record.stated_manufacturer : clippedMaker.text}
                               </p>
+                              {hasOverflow && (
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedId(isExpanded ? null : item.alert_id)}
+                                  className="mt-1 text-[11px] font-medium text-brand hover:underline"
+                                >
+                                  {isExpanded ? "Show less" : "Show full extracted text"}
+                                </button>
+                              )}
                             </div>
                             <a
                               href={item.source_url}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-line bg-raised px-2.5 py-1.5 text-xs font-medium text-brand hover:border-brand"
+                              className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-line bg-raised px-3 text-xs font-medium text-brand hover:border-brand"
                             >
                               NAFDAC page
                               <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />

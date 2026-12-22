@@ -9,29 +9,29 @@ export function EvidenceSheet({ result }: { result: ScanResponse }) {
   const notChecked: string[] = [];
 
   if (!extracted.nafdac_reg_no) {
-    notChecked.push("NAFDAC registration number was not visible or provided");
+    notChecked.push("NAFDAC registration number not read yet");
   }
   if (!extracted.batch_no) {
-    notChecked.push("Batch number was not read; check the carton against batch-specific recalls");
+    notChecked.push("Batch number not read (confirm on carton)");
   }
   if (!extracted.exp_date) {
-    notChecked.push("Expiry date was not read; verify the stamped date on the pack");
+    notChecked.push("Expiry date not read (check stamped date)");
   }
   if (extracted.has_mas_scratch_panel !== false) {
-    notChecked.push("MAS scratch-code PIN (scratch and text free SMS to verify this exact unit)");
+    notChecked.push("MAS scratch-code PIN via free SMS");
   }
   if (result.mode_used === "offline_local") {
-    notChecked.push("Live NAFDAC Greenbook lookup and shared Kwara LGA radar (offline)");
+    notChecked.push("Live Greenbook & Kwara LGA radar (offline)");
   }
-  notChecked.push("Laboratory assay (a photo or label check cannot test chemical contents)");
+  notChecked.push("Lab assay (label checks cannot test chemical purity)");
 
   return (
     <section
       data-testid="evidence-sheet"
       aria-label="Evidence checklist"
-      className="rounded-2xl border border-line bg-card p-3.5"
+      className="rounded-2xl border border-line bg-card p-3.5 shadow-float"
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-3">
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink">
             <CheckCircle2 className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
@@ -46,14 +46,14 @@ export function EvidenceSheet({ result }: { result: ScanResponse }) {
                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${st.dot}`} />
                     <span className="truncate">{layer.label}</span>
                   </span>
-                  <span className={`shrink-0 text-[10.5px] font-medium ${st.text}`}>{st.label}</span>
+                  <span className={`shrink-0 whitespace-nowrap text-[10.5px] font-medium ${st.text}`}>{st.label}</span>
                 </li>
               );
             })}
           </ul>
         </div>
 
-        <div className="border-t border-line pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+        <div className="border-t border-line pt-3">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-2">
             <CircleDashed className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.5} />
             Not checked yet

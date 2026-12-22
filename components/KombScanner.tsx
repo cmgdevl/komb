@@ -818,11 +818,11 @@ export function KombScanner({
     ? ""
     : result.mode_used === "live_vision"
       ? result.vision_cache_hit
-        ? "Read the label (same photo as before, from the cache)"
-        : `Read the label in ${(result.timings_ms.vision_ms / 1000).toFixed(1)}s`
+        ? "Label read (cached)"
+        : `Label read (${(result.timings_ms.vision_ms / 1000).toFixed(1)}s)`
       : result.mode_used === "offline_local"
-        ? "Took the details, checked on this phone"
-        : "Took the details you typed";
+        ? "Offline check"
+        : "Typed check";
 
   return (
     <div ref={abortOnUnmount} className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
@@ -882,7 +882,7 @@ export function KombScanner({
                   type="button"
                   disabled={radarLoading}
                   onClick={() => void refreshRadarFeed()}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line-strong bg-card px-2 py-1 text-[11px] font-medium text-ink transition-colors hover:border-brand disabled:opacity-50"
+                  className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong bg-card px-2.5 text-[11px] font-medium text-ink transition-colors hover:border-brand disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3 w-3 ${radarLoading ? "animate-spin" : ""}`} strokeWidth={1.5} />
                   Refresh
@@ -1019,7 +1019,7 @@ export function KombScanner({
                   <button
                     type="button"
                     onClick={handleExportCsv}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-card px-2 py-1 text-[11px] font-medium text-ink transition-colors hover:border-brand"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-line-strong bg-card px-2.5 text-[11px] font-medium text-ink transition-colors hover:border-brand"
                   >
                     <Download className="h-3 w-3" strokeWidth={1.5} />
                     CSV
@@ -1027,10 +1027,10 @@ export function KombScanner({
                   <button
                     type="button"
                     onClick={() => clearScanLogs()}
-                    className="inline-flex items-center rounded-lg border border-line-strong bg-card p-1.5 text-ink-3 transition-colors hover:border-stop hover:text-stop"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-card text-ink-3 transition-colors hover:border-stop hover:text-stop"
                     aria-label="Clear scan log"
                   >
-                    <Trash2 className="h-3 w-3" strokeWidth={1.5} />
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                   </button>
                 </div>
               )}
@@ -1134,26 +1134,71 @@ export function KombScanner({
               )}
 
               {!hasConversation && (
-                <div className="mx-auto max-w-2xl space-y-5">
-                  <div className="flex flex-col items-center pt-2 text-center sm:pt-6">
-                    <div className="w-20 sm:w-24">
+                <div className="mx-auto max-w-2xl space-y-4 pb-2">
+                  <div className="flex flex-col items-center pt-0.5 text-center sm:pt-5">
+                    <div className="w-14 sm:w-20">
                       <KombLens />
                     </div>
-                    <h1 className="mt-3.5 max-w-[16ch] text-[28px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance text-ink sm:text-[38px]">
+                    <h1 className="mt-2.5 max-w-[16ch] text-[25px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance text-ink sm:mt-3 sm:text-[36px]">
                       Check a medicine before you take it
                     </h1>
-                    <p className="mt-2 max-w-md text-[13.5px] leading-relaxed text-pretty text-ink-2 sm:text-[14.5px]">
-                      Snap front and back below, or check a NAFDAC number now against official alerts, blacklists and the live Greenbook.
+                    <p className="mt-1.5 max-w-md text-[12.5px] leading-relaxed text-pretty text-ink-2 sm:mt-2 sm:text-[14px]">
+                      AI reads the label; deterministic code checks official NAFDAC alerts, blacklists and the live Greenbook.
+                    </p>
+                    <p className="font-mono-tabular mt-2 hidden flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-ink-3 sm:flex">
+                      <span>{catalog.counts.nafdac_alerts} NAFDAC alerts</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{catalog.counts.blacklisted_manufacturers} blacklisted makers</span>
+                      <span aria-hidden="true">·</span>
+                      <span>Live Greenbook</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{catalog.kwara_lgas.length} Kwara LGAs</span>
                     </p>
                   </div>
 
-                  <form
-                    data-testid="quick-nrn-form"
-                    onSubmit={handleQuickNrnSubmit}
-                    className="rounded-tile border border-line-strong bg-card p-3.5 shadow-float"
-                  >
-                    <p className="mb-2 text-xs font-semibold text-ink">Quick NAFDAC registration check</p>
-                    <div className="grid gap-2 sm:grid-cols-12">
+                  <div className="rounded-tile border border-line-strong bg-card p-3.5 shadow-panel sm:p-4">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={loading || !isOnline}
+                        onClick={() => frontInputRef.current?.click()}
+                        className="flex items-center gap-2.5 rounded-xl border border-dashed border-brand/40 bg-brand-tint/50 px-3 py-2.5 text-left transition-colors hover:border-brand hover:bg-brand-tint disabled:opacity-45 sm:gap-3 sm:px-3.5 sm:py-3"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-fill text-on-fill sm:h-9 sm:w-9">
+                          <Camera className="h-4 w-4" strokeWidth={1.5} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-semibold text-ink">1. Front photo</span>
+                          <span className="hidden truncate text-[11px] text-ink-2 sm:block">
+                            {frontPhoto ? "Front added · tap to replace" : "Brand name & strength"}
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={loading || !isOnline}
+                        onClick={() => backInputRef.current?.click()}
+                        className="flex items-center gap-2.5 rounded-xl border border-dashed border-line-strong bg-raised/60 px-3 py-2.5 text-left transition-colors hover:border-brand hover:bg-brand-tint/40 disabled:opacity-45 sm:gap-3 sm:px-3.5 sm:py-3"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-brand sm:h-9 sm:w-9">
+                          <ImagePlus className="h-4 w-4" strokeWidth={1.5} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-semibold text-ink">2. Back photo</span>
+                          <span className="hidden truncate text-[11px] text-ink-2 sm:block">
+                            {backPhoto ? "Back added · tap to replace" : "NAFDAC number, batch & expiry"}
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="my-3.5 flex items-center gap-3">
+                      <span className="h-px flex-1 bg-line" />
+                      <span className="text-[11px] font-medium text-ink-3">or check a NAFDAC number now</span>
+                      <span className="h-px flex-1 bg-line" />
+                    </div>
+
+                    <form data-testid="quick-nrn-form" onSubmit={handleQuickNrnSubmit} className="grid gap-2 sm:grid-cols-12">
                       <input
                         data-testid="quick-nrn-input"
                         value={quickNrn}
@@ -1166,7 +1211,7 @@ export function KombScanner({
                         data-testid="quick-name-input"
                         value={quickName}
                         onChange={(e) => setQuickName(e.target.value)}
-                        placeholder="Medicine name on pack (optional)"
+                        placeholder="Medicine name (optional)"
                         aria-label="Medicine name on pack"
                         className={`sm:col-span-5 ${fieldClass}`}
                       />
@@ -1174,38 +1219,34 @@ export function KombScanner({
                         type="submit"
                         data-testid="quick-nrn-submit"
                         disabled={loading || (!quickNrn.trim() && !quickName.trim())}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-fill px-4 py-2.5 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover disabled:opacity-45 sm:col-span-2"
+                        className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-fill px-4 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover disabled:opacity-45 sm:col-span-2"
                       >
                         <Search className="h-3.5 w-3.5" strokeWidth={1.5} />
                         Check
                       </button>
-                    </div>
-                  </form>
+                    </form>
+                  </div>
 
-                  <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <Link
                       href="/alerts"
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3.5 shadow-float transition-colors hover:border-brand"
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-card px-3.5 py-2.5 shadow-float transition-colors hover:border-brand"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-ink">NAFDAC alerts &amp; Greenbook</p>
-                        <p className="mt-0.5 text-[11.5px] text-ink-2">
-                          Search active alerts, blacklisted companies &amp; live Greenbook
-                        </p>
+                        <p className="truncate text-xs font-semibold text-ink">NAFDAC records</p>
+                        <p className="truncate text-[11px] text-ink-2">Alerts, blacklist &amp; Greenbook</p>
                       </div>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={1.5} />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
                     </Link>
                     <Link
                       href="/radar"
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3.5 shadow-float transition-colors hover:border-brand"
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-card px-3.5 py-2.5 shadow-float transition-colors hover:border-brand"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-ink">Kwara 48h LGA radar</p>
-                        <p className="mt-0.5 text-[11.5px] text-ink-2">
-                          Live cluster tracking across all 16 Kwara State LGAs
-                        </p>
+                        <p className="truncate text-xs font-semibold text-ink">Kwara 48h radar</p>
+                        <p className="truncate text-[11px] text-ink-2">All 16 Kwara State LGAs</p>
                       </div>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={1.5} />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
                     </Link>
                   </div>
                 </div>
@@ -1231,23 +1272,25 @@ export function KombScanner({
                   aria-labelledby="result-heading"
                   className="flex scroll-mt-4 gap-3 motion-safe:animate-rise"
                 >
-                  <AssistantAvatar />
+                  <div className="hidden sm:block">
+                    <AssistantAvatar />
+                  </div>
                   <div className="min-w-0 flex-1 space-y-3">
                     <div>
                       <button
                         type="button"
                         onClick={() => setShowChecks((v) => !v)}
                         aria-expanded={showChecks}
-                        className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-xs text-ink-2 transition-colors hover:border-brand hover:text-ink"
+                        className="inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-card px-3 text-left text-xs text-ink-2 transition-colors hover:border-brand hover:text-ink"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-brand" strokeWidth={1.5} />
                         <span>
-                          {readStep} · <span className="font-mono-tabular font-medium text-ink">{layerCount} code checks ({result.timings_ms.rules_ms}ms)</span>
+                          {readStep} · <span className="font-mono-tabular font-medium text-ink">{layerCount} rules ({result.timings_ms.rules_ms}ms)</span>
                         </span>
                         {showChecks ? (
-                          <ChevronUp className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.5} />
+                          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
                         ) : (
-                          <ChevronDown className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.5} />
+                          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
                         )}
                       </button>
 
@@ -1461,7 +1504,7 @@ export function KombScanner({
                                       href={f.source_url}
                                       target="_blank"
                                       rel="noreferrer"
-                                      className="rounded-md border border-line bg-raised px-1.5 py-0.5 text-left text-[10.5px] font-medium text-brand hover:border-brand"
+                                      className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg border border-line bg-raised px-2.5 text-[11px] font-medium text-brand hover:border-brand"
                                     >
                                       {sourceLinkText(f)}
                                     </a>
@@ -1472,18 +1515,16 @@ export function KombScanner({
                             ))}
                           </ul>
                         )}
-
-                        <EvidenceSheet result={result} />
                       </div>
 
                       <div className="min-w-0 space-y-2.5 xl:col-span-5">
-                        <div className="rounded-2xl border border-line bg-card p-3.5">
+                        <div className="rounded-2xl border border-line bg-card p-3.5 shadow-float">
                           <div className="mb-2 flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-ink">Pack label</span>
                             <button
                               type="button"
                               onClick={() => setEditingRead((v) => !v)}
-                              className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-brand hover:text-brand-hover"
+                              className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-medium text-brand hover:bg-brand-tint/60 hover:text-brand-hover"
                             >
                               <Pencil className="h-3 w-3" strokeWidth={1.5} />
                               {editingRead ? "Cancel" : "Correct a misread digit"}
@@ -1543,6 +1584,8 @@ export function KombScanner({
                             </dl>
                           )}
                         </div>
+
+                        <EvidenceSheet result={result} />
 
                         {result.verification.next_actions.mas_sms_route && !result.verification.next_actions.mas_sms_route.sms_uri && (
                           <div className="rounded-xl border border-line bg-card px-3 py-2.5">
@@ -1720,61 +1763,63 @@ export function KombScanner({
                         : "border-dashed border-line-strong bg-raised/70 text-ink-2 hover:border-brand hover:bg-brand-tint/60 hover:text-brand"
                     }`}
                   >
-                    <Camera className="h-4 w-4" strokeWidth={1.5} />
-                    <span className="hidden sm:inline">Front</span>
+                    <Camera className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    <span>Front</span>
                   </button>
                   <button
                     type="button"
                     disabled={loading || !isOnline}
                     onClick={() => backInputRef.current?.click()}
                     aria-label="Back or side panel photo"
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors disabled:opacity-45 sm:text-[13px] ${
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors disabled:opacity-45 sm:px-3 sm:text-[13px] ${
                       backPhoto
                         ? "border-brand/40 bg-brand-tint text-brand"
                         : "border-dashed border-line-strong bg-raised/70 text-ink-2 hover:border-brand hover:bg-brand-tint/60 hover:text-brand"
                     }`}
                   >
-                    <ImagePlus className="h-4 w-4" strokeWidth={1.5} />
-                    <span className="hidden sm:inline">Back</span>
+                    <ImagePlus className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    <span>Back</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => (showManual ? setShowManual(false) : openManualEntry())}
                     aria-expanded={showManual}
                     aria-label="Cut blister strip or offline? Enter pack details manually"
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors sm:text-[13px] ${
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors sm:px-3 sm:text-[13px] ${
                       showManual
                         ? "border-brand/40 bg-brand-tint text-brand"
                         : "border-line bg-raised/50 text-ink-2 hover:border-line-strong hover:text-ink"
                     }`}
                   >
-                    <Keyboard className="h-4 w-4" strokeWidth={1.5} />
-                    <span className="hidden sm:inline">Type</span>
+                    <Keyboard className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    <span>Type</span>
                   </button>
-                  <span className="font-mono-tabular ml-auto px-1 text-[11px] text-ink-3">{photoCount}/2 loaded</span>
-                  <button
-                    type="button"
-                    data-testid="scan-photos"
-                    disabled={loading || photoCount === 0 || !isOnline || rateLimitSecondsLeft > 0}
-                    onClick={handleScanPhotos}
-                    className="inline-flex h-9 items-center gap-2 rounded-xl bg-brand-fill px-4 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover disabled:cursor-not-allowed disabled:border disabled:border-line disabled:bg-raised disabled:text-ink-3 sm:text-[13px]"
-                  >
-                    {loading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
-                    ) : rateLimitSecondsLeft > 0 ? (
-                      <>
-                        <Clock className="h-4 w-4" strokeWidth={1.5} />
-                        {rateLimitSecondsLeft}s
-                      </>
-                    ) : (
-                      <>
-                        <span className="hidden sm:inline">
-                          {photoCount === 2 ? "Check both photos" : photoCount === 1 ? "Check photo" : "Check"}
-                        </span>
-                        <ArrowUp className="h-4 w-4" strokeWidth={1.5} />
-                      </>
-                    )}
-                  </button>
+                  <span className="ml-auto flex items-center gap-2">
+                    <span className="font-mono-tabular hidden px-1 text-[11px] text-ink-3 sm:inline">{photoCount}/2 loaded</span>
+                    <button
+                      type="button"
+                      data-testid="scan-photos"
+                      disabled={loading || photoCount === 0 || !isOnline || rateLimitSecondsLeft > 0}
+                      onClick={handleScanPhotos}
+                      className="inline-flex h-9 items-center gap-2 rounded-xl bg-brand-fill px-4 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover disabled:cursor-not-allowed disabled:border disabled:border-line disabled:bg-raised disabled:text-ink-3 sm:text-[13px]"
+                    >
+                      {loading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+                      ) : rateLimitSecondsLeft > 0 ? (
+                        <>
+                          <Clock className="h-4 w-4" strokeWidth={1.5} />
+                          {rateLimitSecondsLeft}s
+                        </>
+                      ) : (
+                        <>
+                          <span className="hidden sm:inline">
+                            {photoCount === 2 ? "Check both photos" : photoCount === 1 ? "Check photo" : "Check"}
+                          </span>
+                          <ArrowUp className="h-4 w-4" strokeWidth={1.5} />
+                        </>
+                      )}
+                    </button>
+                  </span>
                 </div>
 
                 <div className="mt-1 flex items-center gap-1.5 border-t border-line px-2 pt-1.5 text-xs text-ink-3">

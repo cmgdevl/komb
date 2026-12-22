@@ -26,6 +26,25 @@ function formatRelative(iso: string): string {
   return `${hrs}h ago`;
 }
 
+function backendLabel(backend: string): string {
+  if (backend === "postgres") return "Postgres live";
+  if (backend === "upstash_redis") return "Upstash Redis";
+  return "Local store";
+}
+
+function verdictBarFill(verdict: VerdictLevel): string {
+  switch (verdict) {
+    case "STOP_DO_NOT_TAKE":
+      return "bg-stop-fill";
+    case "CAUTION_CHECK_FURTHER":
+      return "bg-caution-fill";
+    case "NO_ALERT_VERIFY_MAS":
+      return "bg-safe-fill";
+    default:
+      return "bg-info-fill";
+  }
+}
+
 export function RadarDashboard({
   kwaraLgas,
   initialRadar,
@@ -91,35 +110,36 @@ export function RadarDashboard({
     selectedLga === "ALL" ? radar.items : radar.items.filter((i) => i.lga === selectedLga);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+    <div className="komb-grade flex min-h-dvh flex-col text-ink">
       <AppHeader />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 lg:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-ink">Kwara State LGA radar</h1>
-              <span className="font-mono-tabular rounded-full border border-line bg-card px-2.5 py-0.5 text-[11px] text-ink-2">
-                {radar.backend}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Kwara State LGA radar</h1>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-0.5 text-[11px] font-medium text-ink-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+                {backendLabel(radar.backend)}
               </span>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-ink-2 sm:text-sm">
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-2 sm:text-sm">
               Rolling 48-hour batch surveillance across all 16 Kwara LGAs. Three separate phones flagging the same suspect batch trigger an active LGA cluster alert.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               disabled={loading}
               onClick={() => void refreshAll()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs font-medium text-ink hover:border-brand disabled:opacity-50"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line-strong bg-card px-3.5 text-xs font-medium text-ink transition-colors hover:border-brand disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={1.5} />
               Refresh live
             </button>
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-fill px-3.5 py-2 text-xs font-medium text-on-fill hover:bg-brand-fill-hover"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-fill px-3.5 text-xs font-medium text-on-fill transition-colors hover:bg-brand-fill-hover"
             >
               Check a pack
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -255,7 +275,7 @@ export function RadarDashboard({
                   </div>
                   <p className="font-mono-tabular mt-1 text-[11px] text-ink-2">
                     {r ? `${r.tracked} watched` : "0 watched"}
-                    {ins ? ` · ${ins.checks} checks` : ""}
+                    {ins ? ` · ${ins.checks} ${ins.checks === 1 ? "check" : "checks"}` : ""}
                   </p>
                 </button>
               );
@@ -325,8 +345,11 @@ export function RadarDashboard({
                               {v.checks} ({pct}%)
                             </span>
                           </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised">
-                            <div className="h-full rounded-full bg-brand-fill" style={{ width: `${pct}%` }} />
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-raised">
+                            <div
+                              className={`h-full rounded-full ${verdictBarFill(v.verdict as VerdictLevel)}`}
+                              style={{ width: `${pct}%` }}
+                            />
                           </div>
                         </li>
                       );
@@ -345,7 +368,8 @@ export function RadarDashboard({
                       <li key={p.product} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
                         <span className="truncate font-medium text-ink">{p.product}</span>
                         <span className="font-mono-tabular shrink-0 text-ink-2">
-                          {p.checks} checks{p.flagged > 0 ? ` · ${p.flagged} flagged` : ""}
+                          {p.checks} {p.checks === 1 ? "check" : "checks"}
+                          {p.flagged > 0 ? ` · ${p.flagged} flagged` : ""}
                         </span>
                       </li>
                     ))}

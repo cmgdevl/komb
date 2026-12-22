@@ -43,11 +43,11 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
             tabIndex={selected ? 0 : -1}
             data-theme-option={value}
             onClick={() => setThemeChoice(value)}
-            className={`flex h-7 w-7 items-center justify-center rounded-[0.6rem] transition-colors sm:h-8 sm:w-8 ${
+            className={`flex h-8 w-8 items-center justify-center rounded-[0.6rem] transition-colors ${
               selected ? "bg-brand-tint text-brand" : "text-ink-3 hover:text-ink"
             }`}
           >
-            <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} aria-hidden="true" />
+            <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
         );
       })}

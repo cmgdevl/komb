@@ -150,20 +150,20 @@ export function RecordsDirectory({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+    <div className="komb-grade flex min-h-dvh flex-col text-ink">
       <AppHeader />
 
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 py-6 lg:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">NAFDAC safety records</h1>
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">NAFDAC safety records</h1>
             <p className="mt-1 text-xs leading-relaxed text-ink-2 sm:text-sm">
-              Verified NAFDAC alerts, blacklisted companies, and Greenbook records powering Komb checks.
+              Verified NAFDAC alerts, blacklisted companies, and Greenbook records powering every Komb check.
             </p>
           </div>
           <Link
             href="/"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand-fill px-3.5 py-2 text-xs font-medium text-on-fill hover:bg-brand-fill-hover"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-fill px-3.5 text-xs font-medium text-on-fill hover:bg-brand-fill-hover"
           >
             Check a medicine pack
             <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -261,7 +261,7 @@ export function RecordsDirectory({
                 <article
                   key={alert.alert_id}
                   data-testid="alert-card"
-                  className="rounded-2xl border border-stop-line bg-card p-4 shadow-float"
+                  className="rounded-2xl border border-line border-l-4 border-l-stop-fill bg-card p-4 shadow-float"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -289,7 +289,7 @@ export function RecordsDirectory({
                         href={alert.source_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-line-strong bg-raised px-3 py-1.5 text-xs font-medium text-brand hover:border-brand"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line-strong bg-raised px-3 text-xs font-medium text-brand transition-colors hover:border-brand"
                       >
                         NAFDAC notice
                         <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -355,7 +355,7 @@ export function RecordsDirectory({
                         href={item.source_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-raised px-2 py-1 text-[11px] font-medium text-brand hover:border-brand"
+                        className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-raised px-2.5 text-[11px] font-medium text-brand hover:border-brand"
                       >
                         Notice
                         <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
