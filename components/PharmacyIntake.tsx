@@ -252,7 +252,7 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
     <div className="komb-grade flex min-h-dvh flex-col text-ink">
       <AppHeader />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6 lg:px-6">
+      <main className="w-full flex-1 space-y-5 px-4 py-6 sm:px-6 lg:px-10">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Pharmacy stock intake</h1>

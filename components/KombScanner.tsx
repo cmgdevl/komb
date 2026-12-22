@@ -1205,7 +1205,7 @@ export function KombScanner({
 
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="komb-grade min-h-0 flex-1 overflow-y-auto px-4 lg:px-7">
-            <div className="mx-auto w-full max-w-5xl space-y-4 py-4 pb-6 sm:py-5">
+            <div className="w-full space-y-4 py-4 pb-6 sm:py-5">
               {!isOnline && (
                 <div
                   role="status"
@@ -1865,7 +1865,7 @@ export function KombScanner({
           </div>
 
           <div className="komb-composer-dock shrink-0 border-t border-line/80 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 lg:px-7">
-            <div className="mx-auto w-full max-w-4xl space-y-2">
+            <div className="w-full space-y-2">
               {showManual && (
                 <div ref={manualRef} className="rounded-tile border border-line-strong bg-card p-3 shadow-composer motion-safe:animate-rise">
                   <div className="mb-2.5 flex items-center justify-between gap-3 px-1">

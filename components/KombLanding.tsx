@@ -133,43 +133,43 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
     <div className="min-h-screen bg-[#050505] text-[#f5f6fa] selection:bg-[#4955c9] selection:text-white">
       <div className="komb-film-grain pointer-events-none fixed inset-0 z-40 opacity-35" aria-hidden="true" />
 
-      <header className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:px-6">
-        <div className="komb-glass komb-glass-strong mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-full px-3 sm:px-4">
-          <Link href="/" className="flex h-9 items-center gap-2.5 rounded-full pl-1 pr-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2f3a8f] text-white shadow-[0_0_20px_rgba(73,85,201,0.55)]">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#050505]/72 backdrop-blur-2xl">
+        <div className="flex h-16 w-full items-center justify-between gap-3 px-5 sm:px-8 lg:px-12">
+          <Link href="/" className="flex h-9 items-center gap-2.5 rounded-full">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2f3a8f] text-white shadow-[0_0_20px_rgba(73,85,201,0.55)]">
               <KombMark className="h-3.5 w-auto" />
             </span>
-            <span className="text-[15px] font-semibold tracking-[-0.02em] text-white">Komb</span>
+            <span className="text-[16px] font-semibold tracking-[-0.02em] text-white">Komb</span>
           </Link>
 
           <nav aria-label="Landing navigation" className="hidden items-center gap-1 md:flex">
             <a
               href="#products"
-              className="rounded-full px-3.5 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+              className="rounded-full px-4 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
             >
               Products
             </a>
             <a
               href="#engine"
-              className="rounded-full px-3.5 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+              className="rounded-full px-4 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
             >
               Verification
             </a>
             <Link
               href="/pharmacy"
-              className="rounded-full px-3.5 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+              className="rounded-full px-4 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
             >
               Stock intake
             </Link>
             <Link
               href="/alerts"
-              className="rounded-full px-3.5 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+              className="rounded-full px-4 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
             >
               Records
             </Link>
             <Link
               href="/radar"
-              className="rounded-full px-3.5 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+              className="rounded-full px-4 py-2 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/5 hover:text-white"
             >
               Radar
             </Link>
@@ -197,32 +197,32 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         </div>
 
         {mobileMenuOpen && (
-          <div className="komb-glass komb-glass-strong mx-auto mt-2 max-w-6xl rounded-3xl p-3 md:hidden">
+          <div className="w-full border-t border-white/10 bg-[#050505]/95 px-5 py-3 backdrop-blur-2xl md:hidden">
             <div className="grid grid-cols-2 gap-1.5 text-sm">
               <a
                 href="#products"
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-2xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10"
+                className="rounded-xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10"
               >
                 Products
               </a>
               <a
                 href="#engine"
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-2xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10"
+                className="rounded-xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10"
               >
                 Verification
               </a>
-              <Link href="/pharmacy" className="rounded-2xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10">
+              <Link href="/pharmacy" className="rounded-xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10">
                 Stock intake
               </Link>
-              <Link href="/alerts" className="rounded-2xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10">
+              <Link href="/alerts" className="rounded-xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10">
                 Records &amp; MAS
               </Link>
-              <Link href="/radar" className="rounded-2xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10">
+              <Link href="/radar" className="rounded-xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10">
                 Kwara radar
               </Link>
-              <Link href="/review" className="rounded-2xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10">
+              <Link href="/review" className="rounded-xl px-3.5 py-2.5 font-medium text-white/85 hover:bg-white/10">
                 Review queue
               </Link>
             </div>
@@ -230,7 +230,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         )}
       </header>
 
-      <section className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-[#050505] pb-10 pt-28 sm:pb-12 sm:pt-32">
+      <section className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#050505] pb-0 pt-24 sm:pt-28">
         <video
           ref={heroVideoRef}
           src={HERO_VIDEO_URL}
@@ -244,18 +244,18 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         />
         <div className="komb-hero-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
 
-        <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-5 text-center sm:px-8">
+        <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-center px-5 py-12 text-center sm:px-8 lg:px-12">
           <div className="komb-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-medium tracking-[0.14em] text-white/85 uppercase motion-safe:animate-[komb-hero-in_650ms_var(--ease-out-expo)_both]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#9aa4ff] shadow-[0_0_8px_#9aa4ff]" />
             <span className="font-mono-tabular">NAFDAC · SON · GS1 · QR Shield</span>
           </div>
 
-          <h1 className="mt-6 max-w-[14ch] text-[clamp(44px,6.4vw,86px)] font-semibold leading-[0.99] tracking-[-0.035em] text-balance text-white motion-safe:animate-[komb-hero-in_760ms_var(--ease-out-expo)_80ms_both]">
+          <h1 className="mt-6 max-w-[14ch] text-[clamp(44px,6.8vw,96px)] font-semibold leading-[0.98] tracking-[-0.035em] text-balance text-white motion-safe:animate-[komb-hero-in_760ms_var(--ease-out-expo)_80ms_both]">
             Verify any product before you{" "}
             <span className="font-editorial font-normal italic text-[#b4bcff]">trust</span> it.
           </h1>
 
-          <p className="mt-5 max-w-[50ch] text-[clamp(15px,1.35vw,18px)] leading-[1.58] text-pretty text-white/72 motion-safe:animate-[komb-hero-in_760ms_var(--ease-out-expo)_160ms_both]">
+          <p className="mt-5 max-w-[52ch] text-[clamp(15px,1.35vw,19px)] leading-[1.58] text-pretty text-white/72 motion-safe:animate-[komb-hero-in_760ms_var(--ease-out-expo)_160ms_both]">
             Scan medicines, packaged foods, cosmetics, electronics, or barcodes. AI reads the label; deterministic
             code checks official alerts, GS1 math, SON marks, and spoofed QR domains.
           </p>
@@ -263,7 +263,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
           <form
             onSubmit={handleQuickVerify}
             data-testid="landing-quick-form"
-            className="komb-glass komb-glass-strong mt-8 flex w-full max-w-xl items-center gap-2 rounded-full p-1.5 pl-4 motion-safe:animate-[komb-hero-in_760ms_var(--ease-out-expo)_240ms_both]"
+            className="komb-glass komb-glass-strong mt-8 flex w-full max-w-2xl items-center gap-2 rounded-full p-1.5 pl-4 motion-safe:animate-[komb-hero-in_760ms_var(--ease-out-expo)_240ms_both]"
           >
             <Barcode className="h-4 w-4 shrink-0 text-[#9aa4ff]" strokeWidth={1.5} />
             <input
@@ -306,38 +306,35 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
           </div>
         </div>
 
-        <div className="relative z-10 mx-auto mt-10 w-full max-w-5xl px-5 sm:px-8">
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-white/10 pt-5 font-mono-tabular text-[11px] tracking-[0.06em] text-white/50 uppercase">
+        <div className="relative z-10 w-full border-t border-white/10 bg-[#050505]/55 backdrop-blur-md">
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 font-mono-tabular text-[11px] tracking-[0.06em] text-white/55 uppercase sm:px-8 lg:px-12">
             <span>{catalog.counts.nafdac_alerts} verified NAFDAC alerts</span>
-            <span className="hidden text-white/25 sm:inline">/</span>
             <span>{catalog.counts.blacklisted_manufacturers} blacklisted makers</span>
-            <span className="hidden text-white/25 sm:inline">/</span>
             <span>6 product categories</span>
-            <span className="hidden text-white/25 sm:inline">/</span>
             <span>{catalog.kwara_lgas.length} Kwara LGA radar zones</span>
           </div>
         </div>
       </section>
 
-      <section id="products" className="relative z-10 border-t border-white/10 bg-[#050505] py-20 sm:py-28">
-        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+      <section id="products" className="relative z-10 w-full border-t border-white/10 bg-[#050505] py-20 sm:py-24">
+        <div className="w-full px-5 sm:px-8 lg:px-12">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
               <p className="font-mono-tabular text-[11px] font-medium tracking-[0.16em] text-[#9aa4ff] uppercase">
                 01 / Universal counterfeit defense
               </p>
-              <h2 className="mt-3 max-w-[16ch] text-[clamp(30px,4vw,52px)] font-semibold leading-[1.04] tracking-[-0.03em] text-white">
+              <h2 className="mt-3 max-w-[16ch] text-[clamp(30px,4vw,54px)] font-semibold leading-[1.04] tracking-[-0.03em] text-white">
                 Every product counterfeiters{" "}
                 <span className="font-editorial font-normal italic text-[#b4bcff]">target.</span>
               </h2>
             </div>
-            <p className="max-w-md text-[14.5px] leading-relaxed text-white/65">
+            <p className="max-w-lg text-[14.5px] leading-relaxed text-white/65">
               Counterfeiting goes far beyond pharmacy shelves. Select any category to apply its exact regulatory
               syntax, barcode math, and physical seal checks.
             </p>
           </div>
 
-          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {PRODUCT_CATEGORIES.map((cat) => {
               const Icon = CATEGORY_ICONS[cat.id];
               return (
@@ -345,7 +342,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
                   key={cat.id}
                   href={`/scan?category=${cat.id}`}
                   data-testid={`category-card-${cat.id}`}
-                  className="komb-glass group flex min-h-[250px] flex-col justify-between rounded-[22px] p-6 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[inset_0_1px_1px_rgba(180,188,255,0.28),0_16px_40px_-16px_rgba(73,85,201,0.35)]"
+                  className="komb-glass group flex min-h-[250px] flex-col justify-between rounded-[20px] p-6 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[inset_0_1px_1px_rgba(180,188,255,0.28),0_16px_40px_-16px_rgba(73,85,201,0.35)]"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
@@ -376,22 +373,22 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         </div>
       </section>
 
-      <section id="engine" className="relative z-10 border-t border-white/10 bg-[#050505] py-20 sm:py-28">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-5 sm:px-8 lg:grid-cols-12 lg:items-start">
+      <section id="engine" className="relative z-10 w-full border-t border-white/10 bg-[#050505] py-20 sm:py-24">
+        <div className="grid w-full grid-cols-1 gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:items-start lg:px-12">
           <div className="space-y-6 lg:sticky lg:top-24 lg:col-span-5">
             <p className="font-mono-tabular text-[11px] font-medium tracking-[0.16em] text-[#9aa4ff] uppercase">
               02 / Deterministic architecture
             </p>
-            <h2 className="text-[clamp(30px,3.8vw,48px)] font-semibold leading-[1.05] tracking-[-0.03em] text-white">
+            <h2 className="text-[clamp(30px,3.8vw,50px)] font-semibold leading-[1.05] tracking-[-0.03em] text-white">
               AI reads the label. Plain code{" "}
               <span className="font-editorial font-normal italic text-[#b4bcff]">decides.</span>
             </h2>
-            <p className="text-[14.5px] leading-relaxed text-white/68">
+            <p className="max-w-xl text-[14.5px] leading-relaxed text-white/68">
               The vision model never invents safety verdicts. Every stop or pause signal comes from inspectable
               records, Mod-10 checksums, and domain rules that even work offline.
             </p>
 
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[22px] border border-white/10 bg-[#050505]">
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[20px] border border-white/10 bg-[#050505]">
               <video
                 ref={engineVideoRef}
                 src={ENGINE_VIDEO_URL}
@@ -416,7 +413,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
             </div>
           </div>
 
-          <div className="komb-glass rounded-[24px] p-2 sm:p-4 lg:col-span-7">
+          <div className="komb-glass rounded-[22px] p-2 sm:p-4 lg:col-span-7">
             <ol className="divide-y divide-white/10">
               {ENGINE_LAYERS.map((layer) => (
                 <li key={layer.index} className="flex gap-4 px-4 py-5 sm:gap-6 sm:px-5 sm:py-6">
@@ -434,12 +431,12 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
         </div>
       </section>
 
-      <section className="relative z-10 border-t border-white/10 bg-[#050505] py-20 sm:py-24">
-        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+      <section className="relative z-10 w-full border-t border-white/10 bg-[#050505] pb-12 pt-20 sm:pt-24">
+        <div className="w-full px-5 sm:px-8 lg:px-12">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Link
               href="/pharmacy"
-              className="komb-glass group flex flex-col justify-between rounded-[22px] p-6 transition-transform duration-300 hover:-translate-y-1"
+              className="komb-glass group flex flex-col justify-between rounded-[20px] p-6 transition-transform duration-300 hover:-translate-y-1"
             >
               <div>
                 <PackageCheck className="h-5 w-5 text-[#9aa4ff]" strokeWidth={1.5} />
@@ -456,7 +453,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
 
             <Link
               href="/alerts"
-              className="komb-glass group flex flex-col justify-between rounded-[22px] p-6 transition-transform duration-300 hover:-translate-y-1"
+              className="komb-glass group flex flex-col justify-between rounded-[20px] p-6 transition-transform duration-300 hover:-translate-y-1"
             >
               <div>
                 <ShieldCheck className="h-5 w-5 text-[#9aa4ff]" strokeWidth={1.5} />
@@ -473,7 +470,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
 
             <Link
               href="/radar"
-              className="komb-glass group flex flex-col justify-between rounded-[22px] p-6 transition-transform duration-300 hover:-translate-y-1"
+              className="komb-glass group flex flex-col justify-between rounded-[20px] p-6 transition-transform duration-300 hover:-translate-y-1"
             >
               <div>
                 <Radio className="h-5 w-5 text-[#9aa4ff]" strokeWidth={1.5} />
@@ -489,7 +486,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
             </Link>
           </div>
 
-          <div className="komb-glass mt-10 flex flex-col items-start justify-between gap-6 rounded-[28px] px-6 py-10 sm:flex-row sm:items-center sm:px-10">
+          <div className="komb-glass mt-8 flex flex-col items-start justify-between gap-6 rounded-[24px] px-6 py-10 sm:flex-row sm:items-center sm:px-10">
             <div>
               <p className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] tracking-[0.14em] text-[#9aa4ff] uppercase">
                 <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -505,7 +502,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
             </Link>
           </div>
 
-          <footer className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs text-white/48 sm:flex-row sm:items-center">
+          <footer className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs text-white/48 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2.5">
               <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#2f3a8f] text-white">
                 <KombMark className="h-3 w-auto" />
