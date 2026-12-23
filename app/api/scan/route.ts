@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp } from "@/lib/client-ip";
 import {
   computeImagesFingerprint,
   getCachedOcr,
@@ -8,7 +9,7 @@ import {
 import { approvedAlerts } from "@/lib/alert-watch";
 import { liveRegistryContext } from "@/lib/greenbook-live";
 import { recordLookup } from "@/lib/lookups";
-import { checkAndRecordRadarSighting, hashDeviceId } from "@/lib/radar-store";
+import { checkAndRecordRadarSighting, countsAsRadarVote, hashDeviceId } from "@/lib/radar-store";
 import { checkVisionBudget } from "@/lib/rate-limit";
 import { buildScanResponse } from "@/lib/scan-record";
 import {
@@ -17,6 +18,7 @@ import {
   type ScanResponse,
   type VisionExtractedPack,
 } from "@/lib/schemas";
+import { packFromTypedEntry } from "@/lib/typed-pack";
 import { verifyProductPack } from "@/lib/verification-engine";
 import {
   extractPackFromImages,
@@ -29,16 +31,9 @@ export const dynamic = "force-dynamic";
 const MAX_RAW_BYTES = 3.5 * 1024 * 1024;
 
 function makeScanId(): string {
-  return `KMB-${randomBytes(3).toString("hex").toUpperCase()}`;
+  return `KMB-${randomBytes(6).toString("hex").toUpperCase()}`;
 }
 
-function clientIp(req: NextRequest): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "local"
-  );
-}
 
 function deriveDeviceKey(req: NextRequest, clientDeviceId?: string): string {
   if (clientDeviceId && clientDeviceId.trim().length >= 4) {
@@ -114,35 +109,7 @@ export async function POST(req: NextRequest) {
   let visionMs = 0;
 
   if (reqData.mode === "manual") {
-    const m = reqData.manual_pack;
-    const category = m.product_category;
-    extracted = {
-      is_medicine_pack: !category || category === "medicine",
-      is_scannable_product: true,
-      ...(category ? { product_category: category } : {}),
-      image_quality: "good",
-      nrn_panel_visible: true,
-      manufacturer_panel_visible: true,
-      is_small_blister_or_vial: m.is_small_blister_or_vial ?? null,
-      product_name: m.product_name ?? null,
-      active_ingredient: m.active_ingredient ?? null,
-      strength: m.strength ?? null,
-      nafdac_reg_no: m.nafdac_reg_no ?? null,
-      son_cert_no: m.son_cert_no ?? null,
-      barcode_gtin: m.barcode_gtin ?? null,
-      qr_url: m.qr_url ?? null,
-      serial_no: m.serial_no ?? null,
-      seal_intact: m.seal_intact ?? null,
-      batch_no: m.batch_no ?? null,
-      mfg_date: null,
-      exp_date: m.exp_date ?? null,
-      stated_manufacturer: m.stated_manufacturer ?? null,
-      has_physical_factory_address: m.has_physical_factory_address ?? null,
-      has_mas_scratch_panel: m.has_mas_scratch_panel ?? null,
-      mas_vendor_hint: m.mas_vendor_hint ?? null,
-      unreadable_fields: [],
-      low_confidence_fields: [],
-    };
+    extracted = packFromTypedEntry(reqData.manual_pack);
     modeUsed = "manual";
   } else {
     const images: ImagePayloadItem[] =
@@ -251,7 +218,7 @@ export async function POST(req: NextRequest) {
   const engineContext = {
     lga: reqData.lga,
     ward: reqData.ward,
-    ...(await liveRegistryContext(extracted.nafdac_reg_no, modeUsed)),
+    ...(await liveRegistryContext(extracted.nafdac_reg_no)),
     extra_alerts: await approvedAlerts(),
   };
   const baseCheck = verifyProductPack(extracted, engineContext);
@@ -266,7 +233,7 @@ export async function POST(req: NextRequest) {
     productName: extracted.product_name,
     activeIngredient: extracted.active_ingredient,
     batchNo: extracted.batch_no || extracted.serial_no || null,
-    hasAnomaly: baseHasAnomaly && modeUsed !== "manual",
+    hasAnomaly: countsAsRadarVote({ flagged: baseHasAnomaly, mode: modeUsed, photoFromCache: visionCacheHit }),
     deviceId: deriveDeviceKey(req, reqData.device_id),
   });
 

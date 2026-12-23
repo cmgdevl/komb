@@ -77,11 +77,7 @@ function makeCleanPack(overrides: Partial<VisionExtractedPack> = {}): VisionExtr
 async function main() {
   const startedAt = performance.now();
 
-  // =========================================================================
-  // 1. VERIFIED GREENBOOK FULL MATRIX (All 22 Real NRNs x Genuine/Alias/Clone/Noise)
-  // =========================================================================
   for (const record of seedData.greenbook_registry) {
-    // 1a. Canonical genuine pack
     runCase("greenbook_matrix", `genuine canonical ${record.nafdac_reg_no}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
@@ -99,7 +95,6 @@ async function main() {
       assert.ok(!res.findings.some((f) => f.code === "CLONED_GREENBOOK_REG_NO"));
     });
 
-    // 1b. Every manufacturer alias
     for (const alias of record.aliases ?? []) {
       runCase("greenbook_matrix", `genuine alias ${record.nafdac_reg_no} (${alias})`, () => {
         const res = verifyDrugPack(
@@ -117,7 +112,6 @@ async function main() {
       });
     }
 
-    // 1c. Cut strip (manufacturer omitted)
     runCase("greenbook_matrix", `cut-strip ${record.nafdac_reg_no}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
@@ -133,7 +127,6 @@ async function main() {
       assert.ok(res.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
     });
 
-    // 1d. Lowercase/whitespace formatted NRN normalization
     runCase("greenbook_matrix", `normalized NRN ${record.nafdac_reg_no}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
@@ -149,7 +142,6 @@ async function main() {
       assert.ok(res.findings.some((f) => f.code === "GREENBOOK_RECORD_MATCHED"));
     });
 
-    // 1e. Cloned NRN with unrelated product & active ingredient
     for (const [fakeProd, fakeIng] of [
       ["Suspicious Quinine 300mg", "Quinine Sulfate"],
       ["Rogue Metformin 500mg", "Metformin Hydrochloride"],
@@ -170,9 +162,6 @@ async function main() {
       });
     }
 
-    // 1f. Right medicine and number, different maker: a Pause, not a STOP.
-    // Genuine imports print the foreign factory while the registry lists the
-    // local importer, so a maker-only difference is a reason to check.
     runCase("greenbook_matrix", `maker-only mismatch on ${record.nafdac_reg_no}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
@@ -190,7 +179,6 @@ async function main() {
       assert.equal(res.greenbook_comparison?.mismatch, "maker");
     });
 
-    // 1g. The maker read together with its factory address still matches
     runCase("greenbook_matrix", `maker with address on ${record.nafdac_reg_no}`, () => {
       const res = verifyDrugPack(
         makeCleanPack({
@@ -207,9 +195,6 @@ async function main() {
     });
   }
 
-  // =========================================================================
-  // 2. BLACKLIST & CORPORATE-STOPWORD NON-COLLISION MATRIX
-  // =========================================================================
   for (const banned of seedData.blacklisted_manufacturers) {
     const variants = [
       banned.manufacturer_name,
@@ -422,9 +407,6 @@ async function main() {
     });
   }
 
-  // =========================================================================
-  // 5. NAFDAC NRN SYNTAX REGEX EXHAUSTIVE MATRIX
-  // =========================================================================
   const validPrefixes: string[] = [];
   for (let i = 1; i <= 19; i++) {
     validPrefixes.push(String(i).padStart(2, "0"));
@@ -455,7 +437,6 @@ async function main() {
           makeCleanPack({ nafdac_reg_no: bad, batch_no: "SYN-1" }),
           { lga: "Ilorin South", reference_date: REF_DATE }
         );
-        // Must downgrade to CAUTION, never STOP on unrecognized syntax alone
         if (!res.findings.some((f) => f.severity === "CRITICAL")) {
           assert.equal(res.verdict, "CAUTION_CHECK_FURTHER");
         }
@@ -463,9 +444,6 @@ async function main() {
     });
   }
 
-  // =========================================================================
-  // 6. EXPIRY DATE PARSER STRESS MATRIX (All Months x Real Formats + Boundaries)
-  // =========================================================================
   const monthNames = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
   for (let m = 1; m <= 12; m++) {
     const mm = String(m).padStart(2, "0");
@@ -490,13 +468,12 @@ async function main() {
     }
   }
 
-  // Boundary checks against reference_date = 2026-12
   for (const [exp, shouldStop] of [
     ["2026-11", true],
     ["NOV 2026", true],
     ["11/26", true],
     ["30/11/2026", true],
-    ["2026-12", false], // Valid through end of expiry month (standard pharma convention)
+    ["2026-12", false],
     ["DEC 2026", false],
     ["12/26", false],
     ["2027-01", false],
@@ -527,9 +504,6 @@ async function main() {
     });
   }
 
-  // =========================================================================
-  // 7. FULL 2^6 = 64 STATUTORY & PANEL VISIBILITY TRUTH TABLE
-  // =========================================================================
   const bools = [false, true] as const;
   for (const hasNrn of bools) {
     for (const nrnVisible of bools) {
@@ -577,9 +551,6 @@ async function main() {
     }
   }
 
-  // =========================================================================
-  // 8. MAS VENDOR ROUTING MATRIX
-  // =========================================================================
   for (const vendor of seedData.mas_vendors) {
     for (const hint of [
       vendor.vendor,
@@ -617,13 +588,9 @@ async function main() {
     assert.equal(res.next_actions.mas_sms_route, undefined);
   });
 
-  // =========================================================================
-  // 9. SHARED 48H LGA OUTBREAK RADAR STRESS & ISOLATION SUITE (All 16 Kwara LGAs)
-  // =========================================================================
   resetLocalRadarStore();
   const baseNow = Date.now();
 
-  // 9a. Every Kwara LGA tracks independently
   for (const lga of seedData.kwara_lgas) {
     await runCaseAsync("lga_radar", `isolated 3-device cluster in ${lga}`, async () => {
       const batch = `ISO-${lga.slice(0, 3).toUpperCase()}-01`;
@@ -640,7 +607,6 @@ async function main() {
       assert.equal(s1.unique_sightings_48h, 1);
       assert.equal(s1.cluster_active, false);
 
-      // Clean scan must NOT increment count
       const sClean = await checkAndRecordRadarSighting({
         lga,
         ward: "Central",
@@ -653,7 +619,6 @@ async function main() {
       });
       assert.equal(sClean.unique_sightings_48h, 1);
 
-      // Same device repeating 3 times stays 1/3
       for (let rep = 0; rep < 3; rep++) {
         const sDup = await checkAndRecordRadarSighting({
           lga,
@@ -696,7 +661,6 @@ async function main() {
     });
   }
 
-  // 9b. 48-hour rolling TTL expiration boundary (47h59m kept vs 48h01m pruned)
   await runCaseAsync("lga_radar", "48h window expiry boundary pruning", async () => {
     resetLocalRadarStore();
     const t0 = 1_800_000_000_000;
@@ -722,7 +686,6 @@ async function main() {
       nowMs: t0 + 10_000,
     });
 
-    // At 47h59m later: 2 old + 1 new = 3 -> CLUSTER ACTIVE
     const at4759 = await checkAndRecordRadarSighting({
       lga: "Ilorin South",
       productName: "Batch Expiry Test",
@@ -735,7 +698,6 @@ async function main() {
     assert.equal(at4759.unique_sightings_48h, 3);
     assert.equal(at4759.cluster_active, true);
 
-    // At 48h01m after t0: ttl-dev-1 & ttl-dev-2 expired; only ttl-dev-3 + new ttl-dev-4 remain = 2
     const at4801 = await checkAndRecordRadarSighting({
       lga: "Ilorin South",
       productName: "Batch Expiry Test",
@@ -754,9 +716,6 @@ async function main() {
   });
   resetLocalRadarStore();
 
-  // =========================================================================
-  // 10. ZOD SCHEMA & ADVERSARIAL API CONTRACT FUZZING
-  // =========================================================================
   const validB64 = "A".repeat(100);
   for (const mime of ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] as const) {
     runCase("schema_fuzz", `accepts 1-photo & 2-photo ${mime}`, () => {
@@ -815,9 +774,6 @@ async function main() {
     assert.equal(ExtractionSchema.safeParse(partial).success, false);
   });
 
-  // =========================================================================
-  // 11. HONESTY, WARM ANSWER CONSISTENCY, OCR NORMALIZATION & GREENBOOK COMPARATOR
-  // =========================================================================
   for (const [raw, expected] of [
     ["O4-0411", "04-0411"],
     ["04\u20140411", "04-0411"],
@@ -868,10 +824,8 @@ async function main() {
     const blocked = await checkVisionRateLimit("rl-client-1", t0 + 10_000, 5);
     assert.equal(blocked.allowed, false);
     assert.ok(blocked.retry_after_seconds > 0);
-    // Different client remains unaffected
     const other = await checkVisionRateLimit("rl-client-2", t0 + 10_000, 5);
     assert.equal(other.allowed, true);
-    // Original client allowed again after 10m window expires
     const reset = await checkVisionRateLimit("rl-client-1", t0 + 601_000, 5);
     assert.equal(reset.allowed, true);
     resetLocalRateLimit();

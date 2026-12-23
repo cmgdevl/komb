@@ -1,9 +1,3 @@
-/**
- * Turns every way a check can fail into one plain-language message with the right next steps.
- *
- * The server's own `message` is written for developers (it can mention API keys or limits),
- * so the UI never shows it. It shows the copy below, chosen by `error_code` and HTTP status.
- */
 
 export type ScanMode = "image" | "manual";
 
@@ -23,27 +17,18 @@ export interface ScanUiError {
   kind: ScanErrorKind;
   title: string;
   body: string;
-  /** Show "Try again" (re-runs the same check). */
   canRetry: boolean;
-  /** Show "Type the details instead" (opens the manual form). */
   canUseManual: boolean;
-  /** Show "Retake photo" (clears the photos and opens the camera). */
   canRetake: boolean;
-  /** Seconds before "Try again" and photo checks are allowed again. */
   retryAfterSeconds?: number;
 }
 
 export interface ScanFailure {
   mode: ScanMode;
-  /** HTTP status, when the server answered. */
   status?: number;
-  /** `error_code` from a JSON error body, when there was one. */
   errorCode?: string;
-  /** Seconds from the Retry-After header. */
   retryAfterSeconds?: number;
-  /** fetch() itself failed: no connection, DNS, CORS, connection reset. */
   networkFailure?: boolean;
-  /** Our own client-side timer aborted the request. */
   timedOut?: boolean;
 }
 
@@ -68,7 +53,7 @@ function make(
 
 export function describeScanFailure(f: ScanFailure): ScanUiError {
   const isPhoto = f.mode === "image";
-  const offerManual = isPhoto; // manual and fixture checks are already the fallback
+  const offerManual = isPhoto;
 
   if (f.timedOut) {
     return make(
@@ -144,7 +129,6 @@ export function describeScanFailure(f: ScanFailure): ScanUiError {
       "photo_reading_down",
       "Photo reading isn't working right now",
       `Komb couldn't read the label this time. This isn't caused by your pack. Please ${MANUAL_HINT}`,
-      // A missing key won't fix itself, so don't offer a retry that can only fail again.
       { canRetry: code !== "MISSING_API_KEY", canUseManual: true }
     );
   }
@@ -187,7 +171,6 @@ export function formatWait(seconds: number): string {
   return rest === 0 ? `${m} minute${m === 1 ? "" : "s"}` : `${m} min ${rest} s`;
 }
 
-/** Retry-After is either delta-seconds or an HTTP date. */
 export function parseRetryAfter(header: string | null, now = Date.now()): number | undefined {
   if (!header) return undefined;
   const secs = Number(header);
@@ -197,7 +180,6 @@ export function parseRetryAfter(header: string | null, now = Date.now()): number
   return undefined;
 }
 
-/** Reads a response body as JSON without throwing on HTML error pages or empty bodies. */
 export async function readJsonSafely(res: Response): Promise<unknown | undefined> {
   const text = await res.text().catch(() => "");
   if (!text) return undefined;

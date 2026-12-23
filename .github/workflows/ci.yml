@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   static-checks:
-    name: Typecheck, effect ban and em dash ban
+    name: Typecheck, effect, comment and em dash bans
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -31,6 +31,11 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         name: No React effects (ADR-0006)
         run: npm run check:effects
+
+      - id: comments
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        name: No code comments
+        run: npm run check:comments
 
       - id: em-dash
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

@@ -19,7 +19,6 @@ const ICONS: Record<ScanErrorKind, typeof AlertTriangle> = {
 
 interface ErrorNoticeProps {
   error: ScanUiError;
-  /** Seconds left before retrying is allowed (rate limit). */
   secondsLeft?: number;
   onRetry?: () => void;
   onManual?: () => void;
@@ -27,10 +26,6 @@ interface ErrorNoticeProps {
   onDismiss: () => void;
 }
 
-/**
- * Neutral on purpose: red and amber mean "Stop" and "Pause" verdicts in Komb, and a failed check
- * is neither. The "Not checked" line makes clear that no verdict exists for this pack.
- */
 export const ErrorNotice = forwardRef<HTMLDivElement, ErrorNoticeProps>(function ErrorNotice(
   { error, secondsLeft = 0, onRetry, onManual, onRetake, onDismiss },
   ref

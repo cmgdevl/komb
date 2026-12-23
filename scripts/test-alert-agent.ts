@@ -1,14 +1,7 @@
-// Tests the alert watcher agent without network or a model key: reading NAFDAC's
-// listing, cutting a notice down to its text, the guardrail that drops numbers the
-// model invented, how approved alerts reach the checks, and (with DATABASE_URL) the
-// review queue in Postgres.
-//
-//   npm run test:agent
-//   DATABASE_URL=postgres://... npm run test:agent
 import assert from "node:assert/strict";
-import { classifyAlertWithLiveGuardrails, parseOfflineFallback } from "../lib/alert-ingest";
+import { classifyAlertWithLiveGuardrails, guardReviewedNumbers, parseOfflineFallback } from "../lib/alert-ingest";
 import { db, closeDatabase, hasDatabase } from "../lib/db";
-import { alertQueueStatus, approvedAlerts, keepNumbersInNotice, pageText, parseListing, reviewAlert } from "../lib/alert-watch";
+import { alertQueueStatus, approvedAlerts, keepNumbersInNotice, pageText, parseListing, reviewAlert, runAlertWatch } from "../lib/alert-watch";
 import { verifyDrugPack } from "../lib/verification-engine";
 import type { VisionExtractedPack } from "../lib/schemas";
 
@@ -95,6 +88,33 @@ ok("approved alert: name, maker and an \"ALL\" batch alone never stop a pack");
 assert.ok(!verifyDrugPack(pack({ nafdac_reg_no: "A4-9912" }), { lga: "Ilorin South", reference_date: "2026-12" }).findings.some((f) => f.code === "NAFDAC_ALERT_044/2026"));
 ok("without approval the alert is not used");
 
+async function reviewGuardrail() {
+  const reviewed = {
+    alert_id: "950/2026",
+    date_issued: "2026-12-20",
+    severity: "COUNTERFEIT",
+    product_name: "Projeanil Capsules",
+    active_ingredient: "Ferrous fumarate",
+    fabricated_reg_numbers: ["04-6433", "A4-0001"],
+    cloned_reg_numbers: [],
+    affected_batches: ["PJ01"],
+    stated_manufacturer: "Unknown Lab",
+    mimicked_brands: [],
+    red_flags: ["Reviewer edit"],
+    source_url: "https://nafdac.gov.ng/test-950",
+  };
+  const { record, notes } = await guardReviewedNumbers(reviewed);
+  assert.deepEqual(record.fabricated_reg_numbers, ["A4-0001"]);
+  assert.deepEqual(record.cloned_reg_numbers, ["04-6433"]);
+  assert.ok(notes.some((n) => n.includes("04-6433") && n.includes("moved from fabricated to cloned")));
+  const genuine = verifyDrugPack(
+    pack({ product_name: "Feroglobin B12 Capsules", active_ingredient: "Iron, Vitamin B12", nafdac_reg_no: "04-6433", stated_manufacturer: "Vitabiotics Nigeria Ltd" }),
+    { lga: "Ilorin South", reference_date: "2026-12", extra_alerts: [{ ...record, source: "nafdac" }] }
+  );
+  assert.ok(!genuine.findings.some((f) => f.code === "NAFDAC_ALERT_950/2026"), "a reviewer edit never blocks the genuine owner of a number");
+  ok("review guardrail: a genuine product's number filed as fabricated is moved to cloned");
+}
+
 async function queue() {
   if (!hasDatabase()) {
     console.log("skip queue tests: DATABASE_URL is not set");
@@ -129,6 +149,29 @@ async function queue() {
   assert.ok(status!.approved >= 1 && status!.rejected >= 1 && Array.isArray(status!.runs));
   ok("queue: approved alerts accept reviewer overrides and go live; rejected ones stay excluded");
 
+  const notes944 = await p.query<{ audit_notes: string[] }>("SELECT audit_notes FROM alert_queue WHERE alert_id = '944/2026'");
+  assert.ok(
+    notes944.rows[0].audit_notes.some((n) => /^REVIEW \d{4}-\d{2}-\d{2}T.*approved, edited affected_batches$/.test(n)),
+    "each review decision is logged with its time and the fields edited"
+  );
+  ok("queue: every review decision is logged with its time and edits");
+
+  const holder = await p.connect();
+  const savedKey = process.env.GEMINI_API_KEY;
+  try {
+    await holder.query("SELECT pg_advisory_lock(70442026)");
+    process.env.GEMINI_API_KEY = "test-key-not-used";
+    const skipped = await runAlertWatch();
+    assert.equal(skipped.skipped, "another_run_in_progress");
+    assert.equal(skipped.queued.length, 0);
+  } finally {
+    await holder.query("SELECT pg_advisory_unlock(70442026)");
+    holder.release();
+    if (savedKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = savedKey;
+  }
+  ok("watcher lock: a second instance skips while one run is in progress");
+
   const liveGuardrail = await classifyAlertWithLiveGuardrails(
     parseOfflineFallback(
       [
@@ -155,7 +198,8 @@ async function queue() {
   await closeDatabase();
 }
 
-queue()
+reviewGuardrail()
+  .then(queue)
   .then(() => console.log(`test:agent: ${passed} passed`))
   .catch((err) => {
     console.error("FAIL", err);

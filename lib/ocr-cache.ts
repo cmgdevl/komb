@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ImagePayloadItem, VisionExtractedPack } from "@/lib/schemas";
 
-const CACHE_TTL_SECONDS = 600; // 10 minutes
+const CACHE_TTL_SECONDS = 600;
 const CACHE_TTL_MS = CACHE_TTL_SECONDS * 1000;
 const MAX_LOCAL_ENTRIES = 100;
 
@@ -63,7 +63,6 @@ export async function getCachedOcr(
       return { pack: parsed.pack, model_used: parsed.model_used };
     }
   } catch {
-    // Non-fatal cache miss
   }
   return null;
 }
@@ -100,6 +99,5 @@ export async function setCachedOcr(
       cache: "no-store",
     });
   } catch {
-    // Non-fatal cache write error
   }
 }

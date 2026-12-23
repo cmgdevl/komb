@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import seedData from "@/data/komb-seed-data.json";
 import { z } from "zod";
-import { IngestedAlertSchema, classifyAlertWithLiveGuardrails } from "@/lib/alert-ingest";
+import { IngestedAlertSchema, classifyAlertWithLiveGuardrails, guardReviewedNumbers } from "@/lib/alert-ingest";
 import { db, hasDatabase } from "@/lib/db";
 import { lookupLiveGreenbookRecord } from "@/lib/greenbook-live";
 import type { ProductCategory } from "@/lib/product-codes";
@@ -219,16 +219,38 @@ export function keepNumbersInNotice<T extends { mentioned_reg_numbers: string[];
   };
 }
 
-export async function runAlertWatch(): Promise<{
+const ALERT_WATCH_LOCK = 70_442_026;
+
+type AlertWatchRun = {
   listed: number;
   new_found: number;
   queued: Array<{ alert_id: string; product: string; model: string; medicine: boolean; category: string }>;
   errors: string[];
-}> {
+  skipped?: "another_run_in_progress";
+};
+
+export async function runAlertWatch(): Promise<AlertWatchRun> {
   if (!hasDatabase()) throw new Error("DATABASE_URL is not set");
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set: the agent only queues alerts a model has read");
   const p = await pool();
+  const lockClient = await p.connect();
+  try {
+    const lock = await lockClient.query<{ locked: boolean }>("SELECT pg_try_advisory_lock($1) AS locked", [ALERT_WATCH_LOCK]);
+    if (!lock.rows[0]?.locked) {
+      return { listed: 0, new_found: 0, queued: [], errors: [], skipped: "another_run_in_progress" };
+    }
+    try {
+      return await watchOnce(p, apiKey);
+    } finally {
+      await lockClient.query("SELECT pg_advisory_unlock($1)", [ALERT_WATCH_LOCK]);
+    }
+  } finally {
+    lockClient.release();
+  }
+}
+
+async function watchOnce(p: Awaited<ReturnType<typeof pool>>, apiKey: string): Promise<AlertWatchRun> {
   const res = await fetch(LISTING_URL, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(20_000), cache: "no-store" });
   if (!res.ok) throw new Error(`NAFDAC listing HTTP ${res.status}`);
   const listing = parseListing(await res.text());
@@ -328,39 +350,35 @@ export async function reviewAlert(
 ): Promise<boolean> {
   const p = await pool();
   const nextStatus = decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "pending";
-  if (overrides && Object.keys(overrides).length > 0) {
-    const existing = await p.query<{ record: AlertRecord }>(
-      "SELECT record FROM alert_queue WHERE alert_id = $1",
-      [alertId]
-    );
-    const current = existing.rows[0]?.record;
-    if (!current) return false;
-    const merged: AlertRecord = {
-      ...current,
-      ...(overrides.product_name !== undefined ? { product_name: overrides.product_name.trim() || current.product_name } : {}),
-      ...(overrides.stated_manufacturer !== undefined
-        ? { stated_manufacturer: overrides.stated_manufacturer.trim() || current.stated_manufacturer }
-        : {}),
-      ...(overrides.fabricated_reg_numbers !== undefined
-        ? { fabricated_reg_numbers: overrides.fabricated_reg_numbers.map((v) => v.trim()).filter(Boolean) }
-        : {}),
-      ...(overrides.cloned_reg_numbers !== undefined
-        ? { cloned_reg_numbers: overrides.cloned_reg_numbers.map((v) => v.trim()).filter(Boolean) }
-        : {}),
-      ...(overrides.affected_batches !== undefined
-        ? { affected_batches: overrides.affected_batches.map((v) => v.trim()).filter(Boolean) }
-        : {}),
-    };
-    const res = await p.query(
-      "UPDATE alert_queue SET status = $2, record = $3, reviewed_at = now() WHERE alert_id = $1",
-      [alertId, nextStatus, JSON.stringify(merged)]
-    );
-    approvedCache = null;
-    return (res.rowCount ?? 0) > 0;
-  }
+  const existing = await p.query<{ record: AlertRecord }>("SELECT record FROM alert_queue WHERE alert_id = $1", [alertId]);
+  const current = existing.rows[0]?.record;
+  if (!current) return false;
+  const changed = overrides ? Object.keys(overrides).filter((k) => overrides[k as keyof AlertReviewOverrides] !== undefined) : [];
+  const edited: AlertRecord = overrides
+    ? {
+        ...current,
+        ...(overrides.product_name !== undefined ? { product_name: overrides.product_name.trim() || current.product_name } : {}),
+        ...(overrides.stated_manufacturer !== undefined
+          ? { stated_manufacturer: overrides.stated_manufacturer.trim() || current.stated_manufacturer }
+          : {}),
+        ...(overrides.fabricated_reg_numbers !== undefined
+          ? { fabricated_reg_numbers: overrides.fabricated_reg_numbers.map((v) => v.trim()).filter(Boolean) }
+          : {}),
+        ...(overrides.cloned_reg_numbers !== undefined
+          ? { cloned_reg_numbers: overrides.cloned_reg_numbers.map((v) => v.trim()).filter(Boolean) }
+          : {}),
+        ...(overrides.affected_batches !== undefined
+          ? { affected_batches: overrides.affected_batches.map((v) => v.trim()).filter(Boolean) }
+          : {}),
+      }
+    : current;
+  const guarded = await guardReviewedNumbers(edited, lookupLiveGreenbookRecord);
+  const logLine = `REVIEW ${new Date().toISOString()}: ${nextStatus}${changed.length ? `, edited ${changed.join(", ")}` : ""}`;
   const res = await p.query(
-    "UPDATE alert_queue SET status = $2, reviewed_at = now() WHERE alert_id = $1",
-    [alertId, nextStatus]
+    `UPDATE alert_queue
+        SET status = $2, record = $3, reviewed_at = now(), audit_notes = audit_notes || $4::text[]
+      WHERE alert_id = $1`,
+    [alertId, nextStatus, JSON.stringify(guarded.record), [...guarded.notes, logLine]]
   );
   approvedCache = null;
   return (res.rowCount ?? 0) > 0;

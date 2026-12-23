@@ -6,10 +6,8 @@ import { GoogleGenAI } from "@google/genai";
 try {
   setDefaultResultOrder("ipv4first");
 } catch {
-  // ignore
 }
 
-// Auto-load .env.local when run via CLI
 const localEnvPath = resolve(process.cwd(), ".env.local");
 if (existsSync(localEnvPath)) {
   for (const line of readFileSync(localEnvPath, "utf8").split(/\r?\n/)) {
@@ -30,22 +28,6 @@ import {
   parseOfflineFallback,
   type IngestedAlert,
 } from "../lib/alert-ingest";
-
-/**
- * Loop-1 Human-in-the-Loop AI Regulatory Ingestion Agent.
- *
- * Parses raw NAFDAC Public Alert notices (from file, URL, or built-in sample) into
- * Komb's normalized schema, then runs deterministic Greenbook conflict checks to
- * separate FABRICATED NRNs from CLONED NRNs (so legitimate owners are never blocked).
- *
- * Usage:
- *   npm run ingest:alert                         # Built-in Alert 023/2026 demo
- *   npm run ingest:alert -- path/to/alert.txt    # Parse local notice file
- *   npm run ingest:alert -- --url https://...    # Fetch & parse live NAFDAC notice
- *   npm run ingest:alert -- alert.txt --apply    # Append validated entry to seed JSON
- */
-
-
 
 const INGEST_JSON_SCHEMA = {
   type: "object",

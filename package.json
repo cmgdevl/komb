@@ -17,10 +17,11 @@
     "test:db": "tsx scripts/test-db.ts",
     "test:agent": "tsx scripts/test-alert-agent.ts",
     "test:e2e": "next build && tsx scripts/test-e2e.ts",
-    "test": "npm run typecheck && npm run check:effects && npm run check:em-dash && npm run test:engine && npm run test:errors && npm run test:exhaustive && npm run test:agent && npm run test:e2e",
+    "test": "npm run typecheck && npm run check:effects && npm run check:comments && npm run check:em-dash && npm run test:engine && npm run test:errors && npm run test:exhaustive && npm run test:agent && npm run test:e2e",
     "check:greenbook-live": "tsx scripts/check-greenbook-live.ts",
     "ingest:alert": "tsx scripts/ingest-alert.ts",
-    "brand:assets": "node scripts/generate-brand-assets.mjs"
+    "brand:assets": "node scripts/generate-brand-assets.mjs",
+    "check:comments": "tsx scripts/check-no-comments.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

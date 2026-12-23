@@ -1,5 +1,3 @@
-// Renders .github/submission/komb-slides.html to komb-slides.pdf (1920x1080, one slide per page)
-// and, with --png <dir>, one PNG per slide for checking by eye.
 import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";

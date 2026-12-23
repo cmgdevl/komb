@@ -1,6 +1,3 @@
-// Light, Dark or System (the default). The stored choice lives in localStorage; the resolved theme is
-// written to <html data-theme> so the CSS tokens in app/globals.css switch. THEME_SCRIPT runs in the
-// document head before first paint, so a dark-mode reader never sees a white flash.
 
 export type ThemeChoice = "light" | "dark" | "system";
 
@@ -32,8 +29,6 @@ export function applyTheme(choice: ThemeChoice = readThemeChoice()): void {
   }
 }
 
-// The same logic as applyTheme, inlined as a string for the head. It also follows a System change
-// while the page is open, and a change made in another tab.
 export const THEME_SCRIPT = `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)},m=window.matchMedia(${JSON.stringify(
   DARK_QUERY
 )});function a(){var c=localStorage.getItem(k);if(c!=="light"&&c!=="dark")c="system";var d=c==="dark"||(c==="system"&&m.matches),r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";var t=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<t.length;i++)t[i].setAttribute("content",d?${JSON.stringify(

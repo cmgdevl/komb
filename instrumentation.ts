@@ -1,5 +1,3 @@
-// Starts the alert watcher agent on a long-running server (Railway): first run a
-// minute after start, then every 6 hours. Needs DATABASE_URL; ALERT_WATCH=off turns it off.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   if (!process.env.DATABASE_URL?.trim() || process.env.ALERT_WATCH?.trim().toLowerCase() === "off") return;

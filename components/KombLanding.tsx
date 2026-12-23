@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -22,12 +22,6 @@ import {
 import { KombMark } from "@/components/KombMark";
 import { PRODUCT_CATEGORIES, type ProductCategory } from "@/lib/product-codes";
 import type { CatalogSummary } from "@/lib/seed-store";
-
-const HERO_VIDEO_URL =
-  "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260508_064122_c4750c0e-7476-4b44-94a2-a85a65c63bf2.mp4";
-
-const ENGINE_VIDEO_URL =
-  "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260418_080021_d598092b-c4c2-4e53-8e46-94cf9064cd50.mp4";
 
 const CATEGORY_ICONS: Record<ProductCategory, typeof Pill> = {
   medicine: Pill,
@@ -66,58 +60,11 @@ const ENGINE_LAYERS = [
   },
 ] as const;
 
-function attachMotionVideo(video: HTMLVideoElement | null) {
-  if (!video) return;
-  video.muted = true;
-  video.playsInline = true;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const markReady = () => video.classList.add("is-ready");
-
-  if (video.readyState >= 2) {
-    markReady();
-  } else {
-    video.addEventListener("loadeddata", markReady, { once: true });
-  }
-
-  if (reduced) {
-    video.removeAttribute("autoplay");
-    video.pause();
-    markReady();
-    return () => {
-      video.removeEventListener("loadeddata", markReady);
-    };
-  }
-
-  video.play().catch(() => {
-    markReady();
-  });
-
-  const observer = new IntersectionObserver(
-    ([entry]) => {
-      if (entry.isIntersecting) {
-        video.play().catch(() => {});
-      } else {
-        video.pause();
-      }
-    },
-    { threshold: 0.1 }
-  );
-  observer.observe(video);
-
-  return () => {
-    video.removeEventListener("loadeddata", markReady);
-    observer.disconnect();
-  };
-}
-
 export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
   const router = useRouter();
   const [quickCode, setQuickCode] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const heroVideoRef = useCallback((el: HTMLVideoElement | null) => attachMotionVideo(el), []);
-  const engineVideoRef = useCallback((el: HTMLVideoElement | null) => attachMotionVideo(el), []);
-  const footerVideoRef = useCallback((el: HTMLVideoElement | null) => attachMotionVideo(el), []);
 
   function handleQuickVerify(e: React.FormEvent) {
     e.preventDefault();
@@ -231,17 +178,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
       </header>
 
       <section className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#08090b] pb-0 pt-24 sm:pt-28">
-        <video
-          ref={heroVideoRef}
-          src={HERO_VIDEO_URL}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          aria-hidden="true"
-          className="komb-video-settle pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
-        />
+        <div aria-hidden="true" className="komb-ambient pointer-events-none absolute inset-0" />
         <div className="komb-hero-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
 
         <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-center px-5 py-12 text-center sm:px-8 lg:px-12">
@@ -389,17 +326,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
             </p>
 
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[20px] border border-white/10 bg-[#08090b]">
-              <video
-                ref={engineVideoRef}
-                src={ENGINE_VIDEO_URL}
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                aria-hidden="true"
-                className="komb-video-settle h-full w-full object-cover"
-              />
+              <div aria-hidden="true" className="komb-ambient komb-ambient-engine h-full w-full" />
               <div
                 className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090b]/85 via-transparent to-[#08090b]/30"
                 aria-hidden="true"
@@ -476,8 +403,8 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
                 <Radio className="h-5 w-5 text-[#9aa4ff]" strokeWidth={1.5} />
                 <h3 className="mt-4 text-lg font-semibold text-white">Kwara 48-Hour Outbreak Radar</h3>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-white/65">
-                  Monitor active counterfeit clusters across all {catalog.kwara_lgas.length} Kwara State LGAs and
-                  subscribe your pharmacy or clinic to local alerts.
+                  See which batches several phones have flagged in the last 48 hours across all{" "}
+                  {catalog.kwara_lgas.length} Kwara State LGAs.
                 </p>
               </div>
               <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#b4bcff]">
@@ -489,17 +416,7 @@ export function KombLanding({ catalog }: { catalog: CatalogSummary }) {
       </section>
 
       <footer className="relative z-10 w-full overflow-hidden border-t border-white/10 bg-[#08090b]">
-        <video
-          ref={footerVideoRef}
-          src={HERO_VIDEO_URL}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          aria-hidden="true"
-          className="komb-video-settle pointer-events-none absolute inset-0 h-full w-full -scale-y-100 object-cover object-bottom opacity-60 brightness-75"
-        />
+        <div aria-hidden="true" className="komb-ambient pointer-events-none absolute inset-0 -scale-y-100 opacity-60" />
         <div className="komb-footer-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
 
         <div className="relative z-10 w-full">

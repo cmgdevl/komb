@@ -1,14 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-// Fails on any em dash (U+2014) in the repo's text files: code, UI copy, data,
-// docs and config. Reword with a colon, comma, full stop or parentheses
-// instead. To match the character in code or tests, write "\u2014".
-// .env files are skipped so this check never reads secrets.
-
 const ROOT = process.cwd();
 const SKIP_DIRS = new Set(["node_modules", ".next", ".git"]);
-// AGENTS.md is written by `next dev` on every start and is gitignored, so it is not repo text.
 const SKIP_FILES = new Set(["package-lock.json", "AGENTS.md"]);
 const EM_DASH = "\u2014";
 

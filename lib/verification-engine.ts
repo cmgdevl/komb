@@ -433,12 +433,63 @@ function brandsClearlyDiffer(packName: string, registeredName: string, ingredien
   );
 }
 
+const MEDICINE_FORM_WORDS = new Set([
+  "tablet",
+  "tablets",
+  "tab",
+  "tabs",
+  "capsule",
+  "capsules",
+  "caplet",
+  "caplets",
+  "syrup",
+  "suspension",
+  "injection",
+  "injectable",
+  "softgel",
+  "dispersible",
+  "infusion",
+  "ampoule",
+  "ampoules",
+  "lozenge",
+  "lozenges",
+  "pessary",
+  "suppository",
+  "antibiotic",
+  "antimalarial",
+]);
+
+const DOSE_PATTERN = /\b\d+(\.\d+)?\s?(mg|mcg|µg|iu)\b/i;
+
+export function medicineSignals(pack: VisionExtractedPack): string[] {
+  const signals: string[] = [];
+  const prefixClass = classifyNafdacPrefix(pack.nafdac_reg_no);
+  if (prefixClass && prefixClass.categories.length === 1 && prefixClass.categories[0] === "medicine") {
+    signals.push("a NAFDAC medicine registration number");
+  }
+  const category = pack.product_category;
+  if (pack.active_ingredient?.trim() && category !== "agro_chemical" && category !== "cosmetics") {
+    signals.push("an active ingredient");
+  }
+  const text = `${pack.product_name ?? ""} ${pack.strength ?? ""}`;
+  if (DOSE_PATTERN.test(text)) signals.push("a dose strength");
+  const words = normalizeText(pack.product_name).split(" ");
+  if (words.some((w) => MEDICINE_FORM_WORDS.has(w))) signals.push("a medicine dosage form");
+  const regNo = normalizeRegNo(pack.nafdac_reg_no);
+  if (regNo && seedData.greenbook_registry.some((g) => normalizeRegNo(g.nafdac_reg_no) === regNo)) {
+    signals.push("a registered medicine number");
+  }
+  return signals;
+}
+
 export function verifyProductPack(
   pack: VisionExtractedPack,
   context: ScanContext
 ): VerificationResult {
   const explicitCategory = pack.product_category;
-  const category: ProductCategory = explicitCategory ?? "medicine";
+  const signals = explicitCategory && explicitCategory !== "medicine" ? medicineSignals(pack) : [];
+  const reclassified = signals.length > 0;
+  const category: ProductCategory = reclassified ? "medicine" : explicitCategory ?? "medicine";
   const categoryMeta = getCategoryMeta(category);
   const isMedicine = category === "medicine";
 
@@ -459,6 +510,16 @@ export function verifyProductPack(
     | "seal"
     | null = null;
   let greenbookComparison: GreenbookComparison | undefined;
+
+  if (reclassified) {
+    findings.push({
+      layer: "STATUTORY_AUDIT",
+      severity: "INFO",
+      code: "CHECKED_AS_MEDICINE",
+      title: "Checked as a medicine",
+      detail: `This item was filed as ${getCategoryMeta(explicitCategory!).label.toLowerCase()}, but the label shows ${signals.join(", ")}. Medicines must carry a NAFDAC registration number, so the medicine rules were applied.`,
+    });
+  }
 
   const layerStatus: Record<LayerName, LayerStatus> = {
     ALERT_DB: "PASS",
@@ -815,9 +876,6 @@ export function verifyProductPack(
 
   if (barcodeAnalysis) {
     if (barcodeAnalysis.valid) {
-      if (!categoryMeta.requiresNafdac && layerStatus.GREENBOOK_3WAY === "INFO") {
-        layerStatus.GREENBOOK_3WAY = "PASS";
-      }
       const originText = barcodeAnalysis.gs1_origin
         ? ` GS1 prefix registered in ${barcodeAnalysis.gs1_origin}.`
         : "";
@@ -826,7 +884,7 @@ export function verifyProductPack(
         severity: "INFO",
         code: "BARCODE_CHECKSUM_VALID",
         title: `Valid ${barcodeAnalysis.format} barcode (${barcodeAnalysis.normalized})`,
-        detail: `GS1 check digit (${barcodeAnalysis.actual_check_digit}) passed mathematical verification.${originText} Note: GS1 prefixes show where the barcode was registered, not always where the item was manufactured.`,
+        detail: `GS1 check digit (${barcodeAnalysis.actual_check_digit}) is arithmetically correct.${originText} A correct check digit is easy to print on a fake, so it only rules out a misprint or misread; it does not show the item is genuine. GS1 prefixes show where the barcode was registered, not where the item was made.`,
       });
     } else {
       hasCautionSignal = true;
@@ -1102,10 +1160,6 @@ export function verifyProductPack(
     nextStepSummary = statedMaker
       ? `The registration number, medicine name, and manufacturer all match the ${labelOf("registry", gbRecord)}. Scratch the silver MAS panel if present to confirm this exact physical pack.`
       : `The registration number and medicine name match the ${labelOf("registry", gbRecord)}. The manufacturer wasn't readable, so check the pack names ${gbRecord?.manufacturer ?? "the registered company"}, then scratch the silver MAS panel if present.`;
-  } else if (!isMedicine && barcodeAnalysis?.valid && sonAnalysis?.valid) {
-    headline = `No warnings found: ${barcodeAnalysis.format} barcode and SON ${sonAnalysis.scheme} format passed`;
-  } else if (!isMedicine && barcodeAnalysis?.valid) {
-    headline = `No warnings found: ${barcodeAnalysis.format} barcode checksum passed`;
   }
 
   let masSmsRoute: VerificationResult["next_actions"]["mas_sms_route"];

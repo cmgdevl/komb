@@ -5,9 +5,6 @@ import { lookupInsights, type LookupInsights } from "@/lib/lookups";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Totals only: what is being checked, where, and how often it is flagged. No device ids.
-// One database read per 30 seconds however often it is called, and an optional
-// INSIGHTS_TOKEN (sent as "Authorization: Bearer <token>") to keep it private.
 const CACHE_MS = 30_000;
 let cached: { at: number; data: LookupInsights | null } | null = null;
 let inFlight: Promise<LookupInsights | null> | null = null;
