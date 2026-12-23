@@ -38,7 +38,8 @@ export function AppHeader({ extraAction }: { extraAction?: React.ReactNode }) {
             <span className="text-[16px] font-semibold tracking-[-0.025em] text-ink">Komb</span>
           </Link>
 
-          <nav aria-label="Primary" className="komb-segment hidden md:inline-flex">
+          <div className="hidden md:block">
+          <nav aria-label="Primary" className="komb-segment">
             {NAV_ITEMS.map(({ href, label, Icon }) => {
               const active = pathname === href || pathname.startsWith(`${href}/`);
               return (
@@ -58,6 +59,7 @@ export function AppHeader({ extraAction }: { extraAction?: React.ReactNode }) {
               );
             })}
           </nav>
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">

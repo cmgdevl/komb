@@ -1,5 +1,7 @@
 # Komb: submission video (1:55, under the 2:00 limit)
 
+> **This is the script of the video submitted on 2026-12-19, kept as a record.** It ran on fictional sample data, as the summit asked, and the sample packs, test cases and the Railway sample-data deploy it names no longer exist in the app. Since 2026-12-22 Komb checks real NAFDAC records only. For the finalist pitch, follow [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) and the slides in [`PITCH_DECK.md`](PITCH_DECK.md).
+
 **Kwara AI Summit 2.0.** A screen recording of the running app with a voice-over. Shots add up to 1:55, which leaves 5 seconds of slack under the summit's 2:00 limit. `DEMO_SCRIPT.md` is the longer script for the live demo slot; this one is for the recorded video.
 
 **Sample data, said up front.** Every medicine, company, registration number, batch and alert in the demo is fictional, as the summit asks. Each sample alert copies the pattern of a real 2026 NAFDAC public alert. The NAFDAC contacts, MAS scratch-code shortcodes and Kwara LGAs are real. The first shot says this on screen and aloud.
