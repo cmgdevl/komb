@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { approvedAlerts } from "@/lib/alert-watch";
 import { clientIp } from "@/lib/client-ip";
-import { liveRegistryContext } from "@/lib/greenbook-live";
+import { liveRegistryContexts } from "@/lib/greenbook-live";
 import { checkVisionRateLimit } from "@/lib/rate-limit";
 import { ManualPackSchema, type VerdictLevel } from "@/lib/schemas";
 import { packFromTypedEntry } from "@/lib/typed-pack";
@@ -16,19 +16,6 @@ export const maxDuration = 60;
 const BatchPackItemSchema = ManualPackSchema.extend({
   quantity: z.number().int().min(1).max(100_000).optional(),
 });
-
-const LIVE_LOOKUP_CONCURRENCY = 8;
-
-async function liveContextsFor(regNos: Array<string | null>) {
-  const unique = [...new Set(regNos.filter((r): r is string => Boolean(r)))];
-  const contexts = new Map<string, Awaited<ReturnType<typeof liveRegistryContext>>>();
-  for (let i = 0; i < unique.length; i += LIVE_LOOKUP_CONCURRENCY) {
-    const slice = unique.slice(i, i + LIVE_LOOKUP_CONCURRENCY);
-    const results = await Promise.all(slice.map((r) => liveRegistryContext(r)));
-    slice.forEach((r, j) => contexts.set(r, results[j]));
-  }
-  return contexts;
-}
 
 const PharmacyBatchSchema = z.object({
   lga: z.string().min(1).max(80).default("Ilorin South"),
@@ -67,7 +54,7 @@ export async function POST(req: NextRequest) {
   };
 
   const packs = items.map((item) => packFromTypedEntry(item));
-  const liveContexts = await liveContextsFor(packs.map((p) => p.nafdac_reg_no));
+  const liveContexts = await liveRegistryContexts(packs.map((p) => p.nafdac_reg_no));
 
   const results = items.map((item, index) => {
     const pack = packs[index];

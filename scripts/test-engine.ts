@@ -1,3 +1,4 @@
+import { liveRegistryContexts } from "../lib/greenbook-live";
 import { clientIpFrom } from "../lib/client-ip";
 import { countsAsRadarVote } from "../lib/radar-store";
 import { packFromTypedEntry } from "../lib/typed-pack";
@@ -641,6 +642,70 @@ async function runTests() {
   }
   passed++;
 
+  const notMedicines = [
+    { product_category: "electronics", product_name: "Samsung Galaxy Tab A9", nafdac_reg_no: null },
+    { product_category: "household_general", product_name: "Finish Dishwasher Tabs", nafdac_reg_no: null },
+    { product_category: "household_general", product_name: "Fuel Injection Cleaner", nafdac_reg_no: null },
+    { product_category: "food_beverage", product_name: "Vitamin C Drink 100mg", nafdac_reg_no: "01-1234" },
+  ] as const;
+  for (const item of notMedicines) {
+    const r = verifyProductPack(
+      makePack({
+        is_medicine_pack: false,
+        is_scannable_product: true,
+        product_category: item.product_category,
+        product_name: item.product_name,
+        active_ingredient: item.product_category === "food_beverage" ? "Ascorbic acid" : null,
+        strength: null,
+        nafdac_reg_no: item.nafdac_reg_no,
+        exp_date: "2028-01",
+      }),
+      { lga: "Ilorin South", reference_date: "2026-12" }
+    );
+    assert.equal(r.product_category, item.product_category, `${item.product_name} stays ${item.product_category}`);
+    assert.ok(!r.findings.some((f) => f.code === "CHECKED_AS_MEDICINE"), `${item.product_name} is not checked as a medicine`);
+  }
+  passed++;
+
+  const creamOnMedicineNumber = verifyProductPack(
+    makePack({
+      is_medicine_pack: false,
+      is_scannable_product: true,
+      product_category: "cosmetics",
+      product_name: "Glow Cream",
+      active_ingredient: null,
+      strength: null,
+      nafdac_reg_no: "04-9876",
+      exp_date: "2028-01",
+    }),
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(creamOnMedicineNumber.product_category, "cosmetics", "a medicine number alone does not refile a pack");
+  assert.equal(creamOnMedicineNumber.verdict, "CAUTION_CHECK_FURTHER");
+  const creamMismatch = creamOnMedicineNumber.findings.find((f) => f.code === "NAFDAC_CATEGORY_MISMATCH");
+  assert.ok(creamMismatch && /not Cosmetics/i.test(creamMismatch.title), "the mismatch names the filed category");
+
+  const tabletsOnMedicineNumber = verifyProductPack(
+    makePack({
+      is_medicine_pack: false,
+      is_scannable_product: true,
+      product_category: "cosmetics",
+      product_name: "Ciprofloxacin 500mg Tablets",
+      active_ingredient: null,
+      strength: null,
+      nafdac_reg_no: "04-9876",
+      exp_date: "2028-01",
+    }),
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.equal(tabletsOnMedicineNumber.product_category, "medicine");
+  assert.ok(tabletsOnMedicineNumber.findings.some((f) => f.code === "CHECKED_AS_MEDICINE"));
+  assert.ok(
+    !tabletsOnMedicineNumber.findings.some((f) => f.code === "NAFDAC_CATEGORY_MISMATCH"),
+    "a pack checked as a medicine is never cautioned for not being one"
+  );
+  passed++;
+
   const charger = verifyProductPack(
     makePack({
       is_medicine_pack: false,
@@ -658,6 +723,29 @@ async function runTests() {
   );
   assert.ok(!/checksum|barcode/i.test(charger.headline), "a valid check digit is never the headline reason");
   assert.equal(charger.product_category, "electronics");
+  passed++;
+
+  {
+    const looked: string[] = [];
+    const slow = await liveRegistryContexts(
+      ["04-1001", "04-1002", "04-1003", "04-1004", null],
+      {
+        concurrency: 2,
+        maxLookups: 3,
+        deadlineMs: 150,
+        lookup: async (r) => {
+          looked.push(r);
+          await new Promise((res) => setTimeout(res, r === "04-1001" ? 10 : 1000));
+          return { live_lookup: "not_found" };
+        },
+      }
+    );
+    assert.deepEqual(slow.get("04-1001"), { live_lookup: "not_found" }, "a fast lookup keeps its answer");
+    assert.deepEqual(slow.get("04-1002"), { live_lookup: "unavailable" }, "a lookup past the deadline is unavailable");
+    assert.deepEqual(slow.get("04-1004"), { live_lookup: "unavailable" }, "numbers over the cap are never looked up");
+    assert.ok(!looked.includes("04-1004"), "the cap limits calls to the Greenbook");
+    assert.equal(slow.size, 4);
+  }
   passed++;
 
   assert.equal(countsAsRadarVote({ flagged: true, mode: "live_vision", photoFromCache: false }), true);

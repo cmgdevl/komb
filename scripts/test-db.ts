@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { Client } from "pg";
 import { closeDatabase, db, hasDatabase } from "../lib/db";
 import { getLookupByScanId, lookupInsights, recordLookup } from "../lib/lookups";
 import { checkAndRecordRadarSighting, listActiveRadarItems } from "../lib/radar-store";
@@ -25,6 +26,15 @@ async function main() {
   const lga = `Komb Test ${tag}`;
   const batch = `TST${tag.toUpperCase()}`;
   const base = { lga, productName: "Testamol 500", batchNo: batch, hasAnomaly: true };
+
+  const raw = new Client({ connectionString: process.env.DATABASE_URL });
+  await raw.connect();
+  await raw.query("CREATE TABLE IF NOT EXISTS lga_subscriptions (id serial PRIMARY KEY, contact text)");
+  await raw.query("INSERT INTO lga_subscriptions (contact) VALUES ('test-contact')");
+  await db();
+  const left = await raw.query("SELECT to_regclass('public.lga_subscriptions') AS t");
+  check(left.rows[0]?.t === null, "old lga_subscriptions table and its contact details are dropped");
+  await raw.end();
 
   try {
     const first = await checkAndRecordRadarSighting({ ...base, ward: "Ward A", deviceId: `phone-1-${tag}` });

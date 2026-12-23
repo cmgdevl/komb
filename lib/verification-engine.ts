@@ -463,21 +463,17 @@ const DOSE_PATTERN = /\b\d+(\.\d+)?\s?(mg|mcg|µg|iu)\b/i;
 
 export function medicineSignals(pack: VisionExtractedPack): string[] {
   const signals: string[] = [];
+  const filed = pack.product_category;
   const prefixClass = classifyNafdacPrefix(pack.nafdac_reg_no);
-  if (prefixClass && prefixClass.categories.length === 1 && prefixClass.categories[0] === "medicine") {
-    signals.push("a NAFDAC medicine registration number");
-  }
-  const category = pack.product_category;
-  if (pack.active_ingredient?.trim() && category !== "agro_chemical" && category !== "cosmetics") {
-    signals.push("an active ingredient");
-  }
-  const text = `${pack.product_name ?? ""} ${pack.strength ?? ""}`;
-  if (DOSE_PATTERN.test(text)) signals.push("a dose strength");
-  const words = normalizeText(pack.product_name).split(" ");
-  if (words.some((w) => MEDICINE_FORM_WORDS.has(w))) signals.push("a medicine dosage form");
+  if (filed && prefixClass && prefixClass.categories.includes(filed)) return signals;
   const regNo = normalizeRegNo(pack.nafdac_reg_no);
   if (regNo && seedData.greenbook_registry.some((g) => normalizeRegNo(g.nafdac_reg_no) === regNo)) {
     signals.push("a registered medicine number");
+  }
+  const text = `${pack.product_name ?? ""} ${pack.strength ?? ""}`;
+  const words = normalizeText(pack.product_name).split(" ");
+  if (DOSE_PATTERN.test(text) && words.some((w) => MEDICINE_FORM_WORDS.has(w))) {
+    signals.push("a dose with a medicine dosage form");
   }
   return signals;
 }
@@ -811,8 +807,8 @@ export function verifyProductPack(
     if (
       explicitCategory &&
       prefixClass &&
-      !prefixClass.categories.includes(explicitCategory) &&
-      explicitCategory !== "household_general"
+      !prefixClass.categories.includes(category) &&
+      category !== "household_general"
     ) {
       hasCautionSignal = true;
       cautionReason = cautionReason ?? "label";
