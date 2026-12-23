@@ -9,8 +9,6 @@ import {
 } from "lucide-react";
 import type { LayerStatus, VerdictLevel } from "@/lib/schemas";
 
-// Shared by the app and the landing page, so each answer looks and reads the same everywhere.
-
 export function verdictPalette(verdict: VerdictLevel) {
   switch (verdict) {
     case "STOP_DO_NOT_TAKE":

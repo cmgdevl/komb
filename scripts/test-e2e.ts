@@ -67,7 +67,6 @@ async function startServer() {
       const res = await fetch(`${base}/api/health`);
       if (res.ok) return { base, child, radarDir, logs };
     } catch {
-      // waiting for server
     }
     await new Promise((r) => setTimeout(r, 250));
   }
@@ -271,22 +270,16 @@ async function main() {
       const data = await res.json();
       expect(data.summary.total === 2, `total ${data.summary.total}`);
       expect(data.summary.quarantine === 1, `quarantine ${data.summary.quarantine}`);
-      expect(data.summary.clear === 1, `clear ${data.summary.clear}`);
+      expect(data.summary.no_warning === 1, `no_warning ${data.summary.no_warning}`);
     });
 
-    await step("API: /api/alerts/subscribe validates input and accepts Kwara LGA subscription", async () => {
-      const bad = await fetch(`${base}/api/alerts/subscribe`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lga: "Ilorin South", channel: "email", destination: "not-an-email" }),
-      });
-      expect(bad.status === 400, `invalid email got ${bad.status}`);
-      const ok = await fetch(`${base}/api/alerts/subscribe`, {
+    await step("API: /api/alerts/subscribe is gone, so no contact details are collected", async () => {
+      const res = await fetch(`${base}/api/alerts/subscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lga: "Ilorin South", channel: "whatsapp", destination: "+2348012345678" }),
       });
-      expect(ok.status === 201, `valid subscribe got ${ok.status}`);
+      expect(res.status === 404 || res.status === 405, `subscribe route answered ${res.status}`);
     });
 
     await step("Landing page (/) renders all 6 categories and routes instant verify to /scan", async () => {
@@ -387,9 +380,6 @@ async function main() {
 
       await p.goto(`${base}/radar`, { waitUntil: "networkidle" });
       expect((await p.getByTestId("lga-grid").locator("button").count()) === 16, "all 16 Kwara LGAs shown");
-      await p.getByTestId("lga-subscribe-input").fill("+2348012345678");
-      await p.getByTestId("lga-subscribe-btn").click();
-      await p.getByTestId("lga-subscribe-status").waitFor({ timeout: 5_000 });
 
       await p.goto(`${base}/pharmacy`, { waitUntil: "networkidle" });
       await p.getByRole("button", { name: "Import CSV manifest" }).click();

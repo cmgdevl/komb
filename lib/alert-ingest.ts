@@ -176,3 +176,57 @@ export async function classifyAlertWithLiveGuardrails(
   }
   return classifyWithResolvedOwners(extracted, sourceUrl, owners);
 }
+
+export interface ReviewableAlert {
+  alert_id: string;
+  date_issued: string;
+  severity: string;
+  product_name: string;
+  genuine_target?: string;
+  active_ingredient: string;
+  fabricated_reg_numbers: string[];
+  cloned_reg_numbers: string[];
+  affected_batches: string[];
+  stated_manufacturer: string;
+  mimicked_brands: string[];
+  red_flags: string[];
+  source_url: string;
+}
+
+export async function guardReviewedNumbers<T extends ReviewableAlert>(
+  record: T,
+  resolveLiveOwner?: Parameters<typeof classifyAlertWithLiveGuardrails>[2]
+): Promise<{ record: T; notes: string[] }> {
+  const severity = IngestedAlertSchema.shape.severity.safeParse(record.severity);
+  const asIngested: IngestedAlert = {
+    alert_id: record.alert_id,
+    date_issued: record.date_issued,
+    severity: severity.success ? severity.data : "COUNTERFEIT",
+    product_name: record.product_name,
+    genuine_target: record.genuine_target ?? null,
+    active_ingredient: record.active_ingredient,
+    mentioned_reg_numbers: record.fabricated_reg_numbers,
+    affected_batches: record.affected_batches,
+    stated_manufacturer: record.stated_manufacturer,
+    mimicked_brands: record.mimicked_brands,
+    red_flags: record.red_flags.length > 0 ? record.red_flags : ["Reviewed by a person"],
+  };
+  const { normalizedRecord } = await classifyAlertWithLiveGuardrails(asIngested, record.source_url, resolveLiveOwner);
+  const kept = new Set(normalizedRecord.fabricated_reg_numbers);
+  const moved = new Set(normalizedRecord.cloned_reg_numbers);
+  const notes: string[] = [];
+  for (const raw of record.fabricated_reg_numbers) {
+    const nrn = normalizeRegNo(raw);
+    if (!nrn || kept.has(nrn)) continue;
+    notes.push(
+      moved.has(nrn)
+        ? `REVIEW GUARDRAIL: ${nrn} belongs to a different registered product, so it was moved from fabricated to cloned and the genuine product is not blocked.`
+        : `REVIEW GUARDRAIL: ${nrn} is this product's own registered number, so it was removed from fabricated; the alert relies on its batches instead.`
+    );
+  }
+  const cloned = [...new Set([...record.cloned_reg_numbers.map(normalizeRegNo).filter(Boolean), ...moved])];
+  return {
+    record: { ...record, fabricated_reg_numbers: [...kept], cloned_reg_numbers: cloned },
+    notes,
+  };
+}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp } from "@/lib/client-ip";
 import { agentAuthorized } from "@/lib/agent-auth";
 import { hashDeviceId } from "@/lib/radar-store";
 import { checkVisionRateLimit } from "@/lib/rate-limit";
@@ -14,13 +15,6 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function clientIp(req: NextRequest): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "local"
-  );
-}
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);

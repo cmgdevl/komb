@@ -4,24 +4,22 @@ import { RadarDashboard } from "@/components/RadarDashboard";
 import { hasDatabase } from "@/lib/db";
 import { lookupInsights } from "@/lib/lookups";
 import { listActiveRadarItems } from "@/lib/radar-store";
-import { countActiveSubscriptions } from "@/lib/subscriptions";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Kwara LGA Radar",
   description:
-    "Live 48-hour counterfeit batch cluster surveillance, LGA alert watchlist subscriptions, and weekly medicine check insights across all 16 Kwara State LGAs.",
+    "Live 48-hour counterfeit batch cluster surveillance and weekly medicine check insights across all 16 Kwara State LGAs.",
 };
 
 export default async function RadarPage() {
   const insightsProtected = Boolean(process.env.INSIGHTS_TOKEN?.trim());
   const dbConfigured = hasDatabase();
 
-  const [radar, initialInsights, activeSubscribers] = await Promise.all([
+  const [radar, initialInsights] = await Promise.all([
     listActiveRadarItems().catch(() => ({ backend: "local_file" as const, items: [] })),
     !insightsProtected && dbConfigured ? lookupInsights(7).catch(() => null) : Promise.resolve(null),
-    dbConfigured ? countActiveSubscriptions() : Promise.resolve(0),
   ]);
 
   return (
@@ -35,7 +33,6 @@ export default async function RadarPage() {
         timestamp: new Date().toISOString(),
       }}
       initialInsights={initialInsights}
-      initialSubscriberCount={activeSubscribers}
       insightsProtected={insightsProtected}
       databaseConfigured={dbConfigured}
     />

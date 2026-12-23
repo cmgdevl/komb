@@ -1,8 +1,3 @@
-// Generates every Komb logo, app icon, favicon and social image from one master drawing.
-// Run with: npm run brand:assets
-// Inputs: the Bold-bars Barcode K below, IBM Plex Sans (OFL) from @fontsource/ibm-plex-sans.
-// Outputs: public/brand/** (downloadable logo kit), public/icons/*, public/icon.svg,
-//          app/icon.svg, app/apple-icon.png, app/favicon.ico, public/og.jpg (social preview).
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -15,13 +10,11 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = (...p) => path.join(ROOT, ...p);
 
-// ---- Brand tokens used by the artwork (keep in sync with app/globals.css) ----
-const BRAND = "#2f3a8f"; // Komb Indigo
-const INK = "#15181c"; // Ink
+const BRAND = "#2f3a8f";
+const INK = "#15181c";
 const WHITE = "#ffffff";
-const BRAND_SOFT = "#c9cdee"; // secondary text on Indigo
+const BRAND_SOFT = "#c9cdee";
 
-// ---- Master mark: Barcode K, "Bold bars" (64-unit grid, bars span y 8..56) ----
 const BARS = [
   [10.5, 8, 9, 48],
   [23.25, 8, 3.5, 48],
@@ -39,14 +32,12 @@ const rects = (fill, dx = 0, dy = 0, s = 1) =>
   ).join("");
 const r = (n) => Math.round(n * 1000) / 1000;
 
-// ---- Wordmark: "Komb" in IBM Plex Sans SemiBold, outlined ----
 const fontDir = path.dirname(require.resolve("@fontsource/ibm-plex-sans/package.json"));
 const loadFont = (weight) =>
   opentype.loadSync(path.join(fontDir, "files", `ibm-plex-sans-latin-${weight}-normal.woff`));
 const plex600 = loadFont(600);
 const plex400 = loadFont(400);
 
-/** Lays out text glyph by glyph with kerning and tracking; returns path data and box. */
 function textPath(font, text, x, baseline, size, trackingEm = 0) {
   const scale = size / font.unitsPerEm;
   let cursor = x;
@@ -61,13 +52,12 @@ function textPath(font, text, x, baseline, size, trackingEm = 0) {
   return { d: parts.join(""), width: cursor - x - trackingEm * size, bbox };
 }
 
-// Lockup geometry, in mark units: cap height 40 sits on the bars' baseline (y = 56).
 const capRatio = plex600.tables.os2.sCapHeight / plex600.unitsPerEm;
 const WORD_SIZE = 40 / capRatio;
 const GAP = 15;
 function lockupSvg(markFill, textFill) {
   const word = textPath(plex600, "Komb", 0, 0, WORD_SIZE, -0.02);
-  const lsb = word.bbox.x1; // glyph side bearing of the K
+  const lsb = word.bbox.x1;
   const textX = MARK.w + GAP - lsb;
   const placed = textPath(plex600, "Komb", textX, MARK.h, WORD_SIZE, -0.02);
   const width = r(placed.bbox.x2);
@@ -77,7 +67,6 @@ function lockupSvg(markFill, textFill) {
 const markSvg = (fill) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MARK.w} ${MARK.h}" width="${MARK.w * 10}" height="${MARK.h * 10}" role="img" aria-label="Komb">${rects(fill)}</svg>`;
 
-/** Square app icon. markRatio = mark height / tile size; radius as a share of the tile. */
 function appIconSvg({ size = 1024, markRatio = 0.5, radius = 0.2225, bg = BRAND, fg = WHITE } = {}) {
   const s = (size * markRatio) / MARK.h;
   const dx = (size - MARK.w * s) / 2;
@@ -111,7 +100,6 @@ function ogImageSvg() {
 </svg>`;
 }
 
-// ---- Writers ----
 function writeText(rel, text) {
   const file = out(rel);
   mkdirSync(path.dirname(file), { recursive: true });
@@ -187,7 +175,6 @@ async function main() {
     return w / h;
   };
 
-  // Vector masters
   add(writeText("public/brand/svg/komb-mark-on-light.svg", markOnLight));
   add(writeText("public/brand/svg/komb-mark-on-dark.svg", markOnDark));
   add(writeText("public/brand/svg/komb-logo-on-light.svg", logoOnLight));
@@ -195,7 +182,6 @@ async function main() {
   add(writeText("public/brand/svg/komb-app-icon.svg", appIcon));
   add(writeText("public/brand/svg/komb-app-icon-maskable.svg", appIconMaskable));
 
-  // Transparent PNGs
   for (const s of [512, 1024]) {
     add(await writePng(`public/brand/png/komb-mark-on-light-${s}.png`, markOnLight, Math.round((s * MARK.w) / MARK.h), s));
     add(await writePng(`public/brand/png/komb-mark-on-dark-${s}.png`, markOnDark, Math.round((s * MARK.w) / MARK.h), s));
@@ -210,7 +196,6 @@ async function main() {
   }
   add(await writePng("public/brand/png/komb-app-icon-maskable-512.png", appIconMaskable, 512, 512));
 
-  // JPEGs (no transparency, so each sits on its mode's background)
   const lightBg = hex(WHITE);
   const darkBg = hex(INK);
   add(await writeJpeg("public/brand/jpg/komb-logo-on-light-1200.jpg", logoOnLight, 1200, 400, lightBg, 80));
@@ -221,7 +206,6 @@ async function main() {
   add(await writeJpeg("public/brand/jpg/komb-social-1200x630.jpg", og, 1200, 630, hex(BRAND)));
   add(await writePng("public/brand/png/komb-social-1200x630.png", og, 1200, 630));
 
-  // Files the running app uses
   add(writeText("public/icon.svg", appIcon));
   add(writeText("app/icon.svg", smallIcon));
   add(await writePng("app/apple-icon.png", appIconSvg({ radius: 0 }), 180, 180));
@@ -229,7 +213,6 @@ async function main() {
   add(await writePng("public/icons/icon-192.png", appIcon, 192, 192));
   add(await writePng("public/icons/icon-512.png", appIcon, 512, 512));
   add(await writePng("public/icons/icon-maskable-512.png", appIconMaskable, 512, 512));
-  // Social preview: declared in app/layout.tsx metadata (with alt text), served from public/.
   add(await writeJpeg("public/og.jpg", og, 1200, 630, hex(BRAND)));
 
   console.log(`Wrote ${written.length} files:`);

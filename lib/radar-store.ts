@@ -78,7 +78,6 @@ function loadLocalStore(): LocalStoreShape {
       }
     }
   } catch {
-    // Fallback cleanly to in-memory store
   }
   return memoryStore;
 }
@@ -88,7 +87,6 @@ function persistLocalStore(store: LocalStoreShape): void {
   try {
     writeFileSync(LOCAL_CACHE_PATH, JSON.stringify(store), "utf8");
   } catch {
-    // Ignore read-only filesystem errors; memoryStore still holds state
   }
 }
 
@@ -190,7 +188,6 @@ function parseRedisHgetall(raw: unknown): Record<string, SightingEntry> {
       try {
         out[k] = JSON.parse(String(raw[i + 1])) as SightingEntry;
       } catch {
-        // skip malformed
       }
     }
   } else if (raw && typeof raw === "object") {
@@ -199,7 +196,6 @@ function parseRedisHgetall(raw: unknown): Record<string, SightingEntry> {
         out[k] =
           typeof v === "string" ? (JSON.parse(v) as SightingEntry) : (v as SightingEntry);
       } catch {
-        // skip malformed
       }
     }
   }
@@ -241,7 +237,6 @@ async function postgresCheckAndRecord(params: {
   let duplicate = false;
 
   if (params.hasAnomaly) {
-    // A device counts once per batch per 48h; an older sighting from the same device is refreshed.
     const res = await pool.query(
       `INSERT INTO radar_sightings (radar_key, device_hash, lga, ward, batch, product, seen_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -291,10 +286,6 @@ async function postgresCheckAndRecord(params: {
   return { bucket, counted, duplicate };
 }
 
-/**
- * Checks active 48h sightings for (lga, batch_no, product_key) and, if the current scan
- * is flagged anomalous, records this unique device once (anti-spam deduplication).
- */
 export async function checkAndRecordRadarSighting(params: {
   lga: string;
   ward?: string;
@@ -394,7 +385,6 @@ export async function checkAndRecordRadarSighting(params: {
         duplicateSuppressed,
       });
     } catch {
-      // Fall through gracefully to local store so demo never crashes
     }
   }
 
@@ -436,9 +426,6 @@ export async function checkAndRecordRadarSighting(params: {
   });
 }
 
-/**
- * Lists all live 48h flagged batch sightings across Kwara LGAs for the live Radar feed.
- */
 export async function listActiveRadarItems(nowMs = Date.now()): Promise<{
   backend: RadarSummary["backend"];
   items: ActiveRadarItem[];
@@ -515,7 +502,6 @@ export async function listActiveRadarItems(nowMs = Date.now()): Promise<{
       );
       return { backend: "upstash_redis", items };
     } catch {
-      // Fallback cleanly
     }
   }
 
@@ -540,6 +526,13 @@ export function resetLocalRadarStore(): void {
   try {
     writeFileSync(LOCAL_CACHE_PATH, "{}", "utf8");
   } catch {
-    // ignore
   }
+}
+
+export function countsAsRadarVote(params: {
+  flagged: boolean;
+  mode: "manual" | "live_vision";
+  photoFromCache: boolean;
+}): boolean {
+  return params.flagged && params.mode === "live_vision" && !params.photoFromCache;
 }

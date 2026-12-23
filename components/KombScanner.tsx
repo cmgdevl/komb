@@ -11,7 +11,6 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  Download,
   ExternalLink,
   FileText,
   Flag,
@@ -27,25 +26,34 @@ import {
   Printer,
   QrCode,
   Radio,
-  RefreshCw,
   Search,
   ShieldCheck,
-  Trash2,
   Video,
   WifiOff,
   X,
 } from "lucide-react";
 import { AgentActivity } from "@/components/AgentActivity";
+import { csvEscape } from "@/lib/scan-log-format";
+import { GuidePanel } from "@/components/scanner/GuidePanel";
+import { HistoryPanel } from "@/components/scanner/HistoryPanel";
+import { RadarPanel } from "@/components/scanner/RadarPanel";
+import {
+  AssistantAvatar,
+  prefersReducedMotion,
+  ThinkingBubble,
+  UserBubble,
+  scrollIntoViewEnd,
+  type Ask,
+  type CapturedPhoto,
+} from "@/components/scanner/ChatBubbles";
 import { AppHeader } from "@/components/AppHeader";
 import { CameraCaptureModal } from "@/components/CameraCaptureModal";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { EvidenceSheet } from "@/components/EvidenceSheet";
 import { KombLens } from "@/components/KombLens";
-import { KombMark } from "@/components/KombMark";
 import { ReportDrawer } from "@/components/ReportDrawer";
 import {
   addScanLog,
-  clearScanLogs,
   getOrCreateDeviceId,
   getScanSnapshot,
   refreshRadarFeed,
@@ -64,39 +72,14 @@ import {
   type ScanMode,
   type ScanUiError,
 } from "@/lib/scan-errors";
-import {
-  detectQuickCodeKind,
-  getCategoryMeta,
-  PRODUCT_CATEGORIES,
-  type ProductCategory,
-} from "@/lib/product-codes";
+import { detectQuickCodeKind, getCategoryMeta, PRODUCT_CATEGORIES, type ProductCategory } from "@/lib/product-codes";
 import { buildScanResponse } from "@/lib/scan-record";
-import type {
-  ClientLogRecord,
-  ImagePayloadItem,
-  ScanResponse,
-  VerdictLevel,
-  VerificationFinding,
-} from "@/lib/schemas";
+import type { ClientLogRecord, ScanResponse, VerificationFinding } from "@/lib/schemas";
 import type { CatalogSummary } from "@/lib/seed-store";
-import { VERDICT_GUIDE, layerStatusStyle, verdictPalette } from "@/lib/verdict-ui";
+import { layerStatusStyle, verdictPalette } from "@/lib/verdict-ui";
 import { verifyProductPack } from "@/lib/verification-engine";
-
-interface CapturedPhoto extends ImagePayloadItem {
-  previewUrl: string;
-  slot: "front" | "back";
-}
-
 const PHOTO_CHECK_TIMEOUT_MS = 45_000;
 const RULES_CHECK_TIMEOUT_MS = 15_000;
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function formatClock(ms: number): string {
-  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
 
 function revealError(el: HTMLDivElement | null) {
   if (!el) return;
@@ -165,153 +148,10 @@ function compressImageToJpeg(file: Blob): Promise<{
   });
 }
 
-function logBadge(verdict: VerdictLevel): { label: string; cls: string } {
-  switch (verdict) {
-    case "STOP_DO_NOT_TAKE":
-      return { label: "Stop", cls: "bg-stop-tint text-stop" };
-    case "CAUTION_CHECK_FURTHER":
-      return { label: "Pause", cls: "bg-caution-tint text-caution" };
-    case "INCOMPLETE_PHOTO":
-      return { label: "Need photo", cls: "border border-line-strong bg-card text-info" };
-    default:
-      return { label: "No warning", cls: "bg-safe-tint text-safe" };
-  }
-}
-
-function formatLogTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-}
-
-function csvEscape(val: string | number | boolean | null | undefined): string {
-  let s = val == null ? "" : String(val);
-  if (typeof val === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-}
-
-interface Ask {
-  id: number;
-  kind: "photos" | "typed" | "correction";
-  text: string;
-  photos?: CapturedPhoto[];
-}
-
 let askSeq = 0;
 function nextAskId() {
   askSeq += 1;
   return askSeq;
-}
-
-function scrollIntoViewEnd(el: HTMLElement | null) {
-  el?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "end" });
-}
-
-function stagger(ms: number): React.CSSProperties {
-  return { animationDelay: `${ms}ms` };
-}
-
-const PENDING_STEPS = [
-  "Safety alerts",
-  "Blacklisted companies",
-  "Registry 3-way check",
-  "Expiry & label compliance",
-  "48h Kwara LGA radar",
-];
-
-function AssistantAvatar({ thinking = false }: { thinking?: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-deep text-white"
-    >
-      <KombMark className="h-4 w-auto" />
-      {thinking && (
-        <span className="absolute inset-0 motion-safe:animate-scan">
-          <span className="absolute inset-x-1.5 top-1/2 h-0.5 rounded-full bg-white/90" />
-        </span>
-      )}
-    </span>
-  );
-}
-
-function UserBubble({ ask }: { ask: Ask }) {
-  return (
-    <div className="flex justify-end">
-      <div className="flex max-w-[85%] flex-col items-end gap-2 sm:max-w-[75%]">
-        {ask.photos && ask.photos.length > 0 && (
-          <div className="flex gap-2">
-            {ask.photos.map((p) => (
-              <img
-                key={p.slot}
-                src={p.previewUrl}
-                alt={p.slot === "front" ? "Front of the pack you sent" : "Back of the pack you sent"}
-                className="h-28 w-28 rounded-2xl border border-line object-cover sm:h-32 sm:w-32"
-              />
-            ))}
-          </div>
-        )}
-        <p className="rounded-2xl rounded-br-md bg-brand-fill px-4 py-2.5 text-sm leading-relaxed text-on-fill shadow-float">
-          {ask.text}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ThinkingBubble({
-  photo,
-  seconds,
-  onCancel,
-}: {
-  photo: boolean;
-  seconds: number;
-  onCancel: () => void;
-}) {
-  return (
-    <div ref={scrollIntoViewEnd} className="flex gap-3" role="status" aria-live="polite">
-      <AssistantAvatar thinking />
-      <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-line bg-card px-4 py-3.5 shadow-float motion-safe:animate-rise">
-        <p className="flex items-center gap-2 text-sm font-medium text-ink">
-          {photo ? "Reading the label" : "Running the checks"}
-          <span className="inline-flex gap-1" aria-hidden="true">
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className="h-1.5 w-1.5 rounded-full bg-brand motion-safe:animate-dot"
-                style={stagger(i * 160)}
-              />
-            ))}
-          </span>
-          {photo && seconds > 0 && (
-            <span className="font-mono-tabular text-xs font-normal text-ink-3">{seconds}s</span>
-          )}
-        </p>
-        {photo && (
-          <p className="mt-1 text-xs leading-relaxed text-ink-2">
-            The AI is reading the printed name, registration number, batch, expiry and maker. Small print
-            can take a few seconds.
-          </p>
-        )}
-        <ol className="mt-3 space-y-1.5">
-          {PENDING_STEPS.map((s) => (
-            <li key={s} className="flex items-center gap-2 text-xs text-ink-3">
-              <span className="h-1.5 w-1.5 rounded-full bg-line-strong" />
-              {s}
-            </li>
-          ))}
-        </ol>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="mt-3 rounded-md text-xs font-medium text-ink-2 underline underline-offset-2 hover:text-ink"
-        >
-          Cancel check
-        </button>
-      </div>
-    </div>
-  );
 }
 
 function sourceLinkText(f: VerificationFinding): string {
@@ -361,7 +201,6 @@ export function KombScanner({
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const [showManual, setShowManual] = useState<boolean>(Boolean(initialRegNo || initialProductName));
   const [panelOpen, setPanelOpen] = useState<boolean>(false);
-  const [showGuide, setShowGuide] = useState<boolean>(false);
   const [showChecks, setShowChecks] = useState<boolean>(false);
   const [showReportDrawer, setShowReportDrawer] = useState<boolean>(false);
   const [copiedReport, setCopiedReport] = useState<boolean>(false);
@@ -942,263 +781,13 @@ export function KombScanner({
             New verification
           </button>
 
-          <section id="radar" aria-labelledby="radar-heading" className="komb-surface p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-brand">
-                  <Radio className="h-4 w-4" strokeWidth={1.6} />
-                </span>
-                <div className="min-w-0">
-                  <h2 id="radar-heading" className="text-[13px] font-semibold tracking-[-0.01em] text-ink">
-                    Kwara LGA radar
-                  </h2>
-                  <p className="font-mono-tabular text-[10.5px] text-ink-3">
-                    48h sightings
-                    {radarFeed && radarUpdatedAt ? ` · ${formatClock(radarUpdatedAt)}` : ""}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={radarLoading}
-                onClick={() => void refreshRadarFeed()}
-                className="komb-inset inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-medium text-ink transition-colors hover:text-brand disabled:opacity-50"
-              >
-                <RefreshCw className={`h-3 w-3 ${radarLoading ? "animate-spin" : ""}`} strokeWidth={1.6} />
-                Refresh
-              </button>
-            </div>
-
-            {radarStale && (
-              <p
-                role="status"
-                className="komb-inset mt-3 flex items-start gap-2 px-3 py-2 text-[11px] leading-snug text-ink-2"
-              >
-                <WifiOff className="mt-px h-3.5 w-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
-                <span>
-                  {isOnline ? "Couldn't refresh." : "Offline."} Showing counts from{" "}
-                  {radarUpdatedAt ? formatClock(radarUpdatedAt) : "earlier"}.
-                </span>
-              </p>
-            )}
-
-            {!radarFeed ? (
-              radarError ? (
-                <div role="status" className="komb-inset mt-3 p-3.5 text-xs text-ink-2">
-                  <p className="font-medium text-ink">Radar unavailable</p>
-                  <p className="mt-0.5 text-[11px] leading-snug">Your own checks still work.</p>
-                  <button
-                    type="button"
-                    onClick={() => void refreshRadarFeed()}
-                    disabled={radarLoading || !isOnline}
-                    className="mt-2.5 inline-flex h-8 items-center gap-1 rounded-xl bg-card px-3 text-[11px] font-medium text-ink shadow-float hover:text-brand disabled:opacity-50"
-                  >
-                    <RefreshCw className={`h-3 w-3 ${radarLoading ? "animate-spin" : ""}`} strokeWidth={1.5} />
-                    Try again
-                  </button>
-                </div>
-              ) : (
-                <div className="komb-inset mt-3 p-3.5 text-center text-[11px] text-ink-3" aria-busy="true">
-                  Loading sightings...
-                </div>
-              )
-            ) : (
-              <>
-                <div className={`komb-inset mt-3 grid grid-cols-2 divide-x divide-line ${radarStale ? "opacity-70" : ""}`}>
-                  <div className="px-3.5 py-3">
-                    <p className="text-[10.5px] font-medium text-ink-3">Active alerts</p>
-                    <p
-                      data-testid="radar-active-clusters"
-                      className={`font-mono-tabular mt-1 text-2xl font-semibold tracking-[-0.02em] ${radarAlert ? "text-stop" : "text-ink"}`}
-                    >
-                      {radarFeed.active_clusters}
-                    </p>
-                  </div>
-                  <div className="px-3.5 py-3">
-                    <p className="text-[10.5px] font-medium text-ink-3">Watched (48h)</p>
-                    <p className="font-mono-tabular mt-1 text-2xl font-semibold tracking-[-0.02em] text-ink">
-                      {radarFeed.total_tracked_batches}
-                    </p>
-                  </div>
-                </div>
-
-                {radarFeed.items.length === 0 ? (
-                  <p className="mt-3 text-[11.5px] leading-relaxed text-ink-3">
-                    No flagged batches in 48h. 3 separate phones flagging one batch trigger an LGA alert.
-                  </p>
-                ) : (
-                  <ul className="mt-3 space-y-2">
-                    {radarFeed.items.slice(0, 6).map((item) => {
-                      const pct = Math.min(100, Math.round((item.unique_sightings_48h / item.threshold) * 100));
-                      return (
-                        <li
-                          key={item.key}
-                          data-testid="radar-item"
-                          data-batch={item.batch}
-                          data-cluster={String(item.cluster_active)}
-                          className={`rounded-2xl p-3 ${item.cluster_active ? "bg-stop-tint" : "komb-inset"}`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="truncate text-[12px] font-semibold text-ink">
-                                {item.lga} · <span className="font-mono-tabular">{item.batch}</span>
-                              </p>
-                              <p className="mt-0.5 truncate text-[11px] text-ink-2">
-                                {item.product}
-                                {item.wards.length > 0 ? ` · ${item.wards.join(", ")}` : ""}
-                              </p>
-                            </div>
-                            <span
-                              className={`font-mono-tabular shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                item.cluster_active ? "bg-stop-fill text-on-fill" : "bg-card text-ink shadow-float"
-                              }`}
-                            >
-                              {item.cluster_active
-                                ? `${item.unique_sightings_48h} · Alert`
-                                : `${item.unique_sightings_48h} / ${item.threshold}`}
-                            </span>
-                          </div>
-                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-canvas">
-                            <div
-                              className={`h-full rounded-full ${item.cluster_active ? "bg-stop-fill" : "bg-brand-fill"}`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                <Link
-                  href="/radar"
-                  className="komb-inset mt-3 flex h-9 items-center justify-between px-3 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand-tint"
-                >
-                  <span>Open all 16 Kwara LGAs</span>
-                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
-                </Link>
-              </>
-            )}
-          </section>
+          <RadarPanel />
 
           <AgentActivity />
 
-          <section id="history" aria-labelledby="history-heading" className="komb-surface flex-1 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h2 id="history-heading" className="text-[13px] font-semibold tracking-[-0.01em] text-ink">
-                  Recent checks
-                </h2>
-                <span
-                  data-testid="ledger-count"
-                  className="font-mono-tabular rounded-full bg-brand-tint px-2 py-0.5 text-[10.5px] font-semibold text-brand"
-                >
-                  {logs.length}
-                </span>
-              </div>
-              {logs.length > 0 && (
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleExportCsv}
-                    className="komb-inset inline-flex h-8 items-center gap-1 px-2.5 text-[11px] font-medium text-ink transition-colors hover:text-brand"
-                  >
-                    <Download className="h-3 w-3" strokeWidth={1.5} />
-                    CSV
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => clearScanLogs()}
-                    className="komb-inset inline-flex h-8 w-8 items-center justify-center text-ink-3 transition-colors hover:text-stop"
-                    aria-label="Clear scan log"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  </button>
-                </div>
-              )}
-            </div>
+          <HistoryPanel onOpen={openSavedCheck} onExport={handleExportCsv} />
 
-            {logs.length === 0 ? (
-              <p className="komb-inset mt-3 px-3.5 py-4 text-center text-[11.5px] leading-relaxed text-ink-3">
-                Checked products appear here on this device for re-opening or CSV export.
-              </p>
-            ) : (
-              <ul className="mt-3 space-y-1.5">
-                {logs.slice(0, 20).map((item) => {
-                  const badge = logBadge(item.verdict);
-                  return (
-                    <li key={item.scan_id}>
-                      <button
-                        type="button"
-                        onClick={() => openSavedCheck(item)}
-                        className="komb-inset w-full px-3 py-2.5 text-left text-xs transition-colors hover:bg-brand-tint/60"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="min-w-0 truncate text-[12px] font-semibold text-ink">{item.product_name}</p>
-                          <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
-                            {badge.label}
-                          </span>
-                        </div>
-                        <p className="font-mono-tabular mt-0.5 truncate text-[10.5px] text-ink-3">
-                          {formatLogTime(item.scanned_at)} · {item.nafdac_reg_no || "No code"} · {item.lga}
-                        </p>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          <section id="guide" aria-labelledby="guide-heading" className="komb-surface p-3.5">
-            <button
-              type="button"
-              onClick={() => setShowGuide((v) => !v)}
-              aria-expanded={showGuide}
-              className="flex w-full items-center justify-between gap-2 rounded-xl px-1.5 py-1 text-left text-xs font-semibold text-ink transition-colors hover:text-brand"
-            >
-              <span id="guide-heading">What the answers mean &amp; MAS codes</span>
-              {showGuide ? (
-                <ChevronUp className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.6} />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5 text-ink-3" strokeWidth={1.6} />
-              )}
-            </button>
-
-            {showGuide && (
-              <div className="mt-3 space-y-3 px-1">
-                <ul className="space-y-2.5">
-                  {VERDICT_GUIDE.map((g) => {
-                    const p = verdictPalette(g.verdict);
-                    return (
-                      <li key={g.verdict} className="flex items-start gap-2.5">
-                        <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${p.soft}`}>
-                          <p.Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        </span>
-                        <span className="min-w-0">
-                          <span className={`block text-xs font-semibold ${p.heading}`}>{p.label}</span>
-                          <span className="mt-0.5 block text-[11px] leading-snug text-ink-2">{g.text}</span>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <div className="komb-inset p-3">
-                  <p className="text-[11px] font-semibold text-ink">MAS scratch-code shortcodes</p>
-                  <ul className="font-mono-tabular mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] text-ink-2">
-                    {catalog.mas_vendors.map((v) => (
-                      <li key={`${v.vendor}-${v.shortcode}`}>
-                        {v.vendor} {v.shortcode}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <p className="font-mono-tabular text-[10.5px] leading-snug text-ink-3">
-                  Index: {catalog.counts.nafdac_alerts} alerts · {catalog.counts.blacklisted_manufacturers} blacklisted ·{" "}
-                  {catalog.counts.greenbook_records} registry + live Greenbook · {catalog.counts.mas_vendors} MAS
-                </p>
-              </div>
-            )}
-          </section>
+          <GuidePanel catalog={catalog} />
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col">

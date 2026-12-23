@@ -170,10 +170,8 @@ export async function searchGreenbookLive(
 }
 
 export async function liveRegistryContext(
-  rawRegNo: string | null | undefined,
-  mode: "manual" | "live_vision"
+  rawRegNo: string | null | undefined
 ): Promise<Pick<ScanContext, "live_registry_record" | "live_lookup">> {
-  void mode;
   if (process.env.GREENBOOK_LIVE?.trim().toLowerCase() === "off") return {};
   const regNo = normalizeRegNo(rawRegNo);
   if (!regNo || !isValidNafdacSyntax(regNo)) return {};

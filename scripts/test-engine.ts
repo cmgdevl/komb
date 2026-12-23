@@ -1,3 +1,6 @@
+import { clientIpFrom } from "../lib/client-ip";
+import { countsAsRadarVote } from "../lib/radar-store";
+import { packFromTypedEntry } from "../lib/typed-pack";
 import assert from "node:assert/strict";
 import { classifyAlertWithGuardrails, parseOfflineFallback } from "../lib/alert-ingest";
 import {
@@ -540,6 +543,7 @@ async function runTests() {
     makePack({
       is_medicine_pack: false,
       is_scannable_product: true,
+      strength: null,
       product_category: "electronics",
       product_name: "Anker 65W USB-C Power Adapter",
       active_ingredient: null,
@@ -563,6 +567,7 @@ async function runTests() {
     makePack({
       is_medicine_pack: false,
       is_scannable_product: true,
+      strength: null,
       product_category: "electronics",
       product_name: "Counterfeit Fast Charger 65W",
       active_ingredient: null,
@@ -582,6 +587,7 @@ async function runTests() {
     makePack({
       is_medicine_pack: false,
       is_scannable_product: true,
+      strength: null,
       product_category: "cosmetics",
       product_name: "Counterfeit Skin Serum",
       active_ingredient: null,
@@ -598,6 +604,7 @@ async function runTests() {
     makePack({
       is_medicine_pack: false,
       is_scannable_product: true,
+      strength: null,
       product_category: "food_beverage",
       product_name: "Packaged Infant Cereal",
       active_ingredient: null,
@@ -609,6 +616,68 @@ async function runTests() {
   );
   assert.equal(foodPrefixMismatch.verdict, "CAUTION_CHECK_FURTHER");
   assert.ok(foodPrefixMismatch.findings.some((f) => f.code === "NAFDAC_CATEGORY_MISMATCH"));
+  passed++;
+
+  for (const category of ["electronics", "household_general", "cosmetics"] as const) {
+    const misfiled = verifyProductPack(
+      makePack({
+        is_medicine_pack: false,
+        is_scannable_product: true,
+        product_category: category,
+        product_name: "Ciprofloxacin 500mg Tablets",
+        active_ingredient: null,
+        strength: null,
+        nafdac_reg_no: null,
+        barcode_gtin: "6151234567891",
+        batch_no: "CP2026",
+        exp_date: "2028-01",
+      }),
+      { lga: "Ilorin South", reference_date: "2026-12" }
+    );
+    assert.equal(misfiled.product_category, "medicine", `${category} misfile is checked as a medicine`);
+    assert.notEqual(misfiled.verdict, "NO_ALERT_VERIFY_MAS", `${category} misfile never gets No warning`);
+    assert.ok(misfiled.findings.some((f) => f.code === "CHECKED_AS_MEDICINE"));
+    assert.ok(misfiled.findings.some((f) => f.code === "MISSING_NAFDAC_REG_NO"));
+  }
+  passed++;
+
+  const charger = verifyProductPack(
+    makePack({
+      is_medicine_pack: false,
+      is_scannable_product: true,
+      product_category: "electronics",
+      product_name: "Anker 65W USB-C Power Adapter",
+      active_ingredient: null,
+      strength: null,
+      nafdac_reg_no: null,
+      barcode_gtin: "6151100040015",
+      seal_intact: true,
+      exp_date: null,
+    }),
+    { lga: "Ilorin South", reference_date: "2026-12" }
+  );
+  assert.ok(!/checksum|barcode/i.test(charger.headline), "a valid check digit is never the headline reason");
+  assert.equal(charger.product_category, "electronics");
+  passed++;
+
+  assert.equal(countsAsRadarVote({ flagged: true, mode: "live_vision", photoFromCache: false }), true);
+  assert.equal(countsAsRadarVote({ flagged: true, mode: "live_vision", photoFromCache: true }), false, "a resubmitted photo never votes");
+  assert.equal(countsAsRadarVote({ flagged: true, mode: "manual", photoFromCache: false }), false, "typed entries never vote");
+  assert.equal(countsAsRadarVote({ flagged: false, mode: "live_vision", photoFromCache: false }), false);
+  passed++;
+
+  assert.equal(clientIpFrom("6.6.6.6, 203.0.113.7", null), "203.0.113.7", "a spoofed first hop is ignored");
+  assert.equal(clientIpFrom("6.6.6.6, 198.51.100.1, 203.0.113.7", null, 2), "198.51.100.1");
+  assert.equal(clientIpFrom("203.0.113.7", null), "203.0.113.7");
+  assert.equal(clientIpFrom(null, "203.0.113.8"), "203.0.113.8");
+  assert.equal(clientIpFrom("6.6.6.6", "203.0.113.8", 0), "203.0.113.8");
+  assert.equal(clientIpFrom(null, null), "local");
+  passed++;
+
+  const typed = packFromTypedEntry({ product_name: "  Emzor Paracetamol  ", nafdac_reg_no: " 04-0411 ", batch_no: "" });
+  assert.equal(typed.product_name, "Emzor Paracetamol");
+  assert.equal(typed.nafdac_reg_no, "04-0411");
+  assert.equal(typed.batch_no, null);
   passed++;
 
   console.log(`engine: ${passed} passed`);

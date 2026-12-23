@@ -1,9 +1,5 @@
 import { KombMark } from "@/components/KombMark";
 
-/**
- * The scanner lens: the Barcode K inside a ticked bezel, like the window of a barcode reader.
- * While a pack is being read (`active`), a scan line sweeps across the bars. Decorative only.
- */
 export function KombLens({ active = false, className = "" }: { active?: boolean; className?: string }) {
   return (
     <div className={`relative aspect-square w-full ${className}`} aria-hidden="true">

@@ -5,9 +5,6 @@ import { useState } from "react";
 import {
   Activity,
   ArrowRight,
-  Bell,
-  CheckCircle2,
-  Loader2,
   Lock,
   MapPin,
   Radio,
@@ -52,64 +49,21 @@ export function RadarDashboard({
   kwaraLgas,
   initialRadar,
   initialInsights,
-  initialSubscriberCount,
   insightsProtected,
   databaseConfigured,
 }: {
   kwaraLgas: string[];
   initialRadar: RadarFeedResponse;
   initialInsights: LookupInsights | null;
-  initialSubscriberCount: number;
   insightsProtected: boolean;
   databaseConfigured: boolean;
 }) {
   const [radar, setRadar] = useState<RadarFeedResponse>(initialRadar);
   const [insights, setInsights] = useState<LookupInsights | null>(initialInsights);
-  const [subscriberCount, setSubscriberCount] = useState(initialSubscriberCount);
-  const [subLga, setSubLga] = useState<string>("ALL");
-  const [subChannel, setSubChannel] = useState<"email" | "whatsapp" | "webhook">("whatsapp");
-  const [subDest, setSubDest] = useState("");
-  const [subBusy, setSubBusy] = useState(false);
-  const [subStatus, setSubStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [insightsError, setInsightsError] = useState<string | null>(null);
   const [selectedLga, setSelectedLga] = useState<string>("ALL");
-
-  async function handleSubscribe(e: React.FormEvent) {
-    e.preventDefault();
-    if (!subDest.trim()) return;
-    setSubBusy(true);
-    setSubStatus(null);
-    try {
-      const res = await fetch("/api/alerts/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lga: subLga,
-          channel: subChannel,
-          destination: subDest.trim(),
-        }),
-      });
-      const data = (await readJsonSafely(res)) as { persisted?: boolean; message?: string } | undefined;
-      if (!res.ok) {
-        setSubStatus({ ok: false, text: data?.message || "Could not save alert watchlist." });
-        return;
-      }
-      setSubDest("");
-      if (data?.persisted) setSubscriberCount((c) => c + 1);
-      setSubStatus({
-        ok: true,
-        text: data?.persisted
-          ? `Subscribed to ${subLga === "ALL" ? "all 16 Kwara LGAs" : `${subLga} LGA`} alerts.`
-          : "Watchlist validated (connect Postgres DATABASE_URL to persist alerts).",
-      });
-    } catch {
-      setSubStatus({ ok: false, text: "Network error while saving alert watchlist." });
-    } finally {
-      setSubBusy(false);
-    }
-  }
 
   async function refreshAll(overrideToken?: string) {
     setLoading(true);
@@ -473,80 +427,6 @@ export function RadarDashboard({
           )}
         </section>
 
-        <section aria-labelledby="watchlist-heading" className="komb-slab p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 id="watchlist-heading" className="flex items-center gap-2 text-base font-semibold tracking-[-0.015em] text-ink">
-                <Bell className="h-4 w-4 text-brand" strokeWidth={1.6} />
-                Subscribe to Kwara LGA counterfeit alerts
-              </h2>
-              <p className="mt-1 text-xs text-ink-2">
-                Receive cluster warnings and newly approved NAFDAC product alerts for your pharmacy, store, or LGA.
-              </p>
-            </div>
-            {subscriberCount > 0 && (
-              <span className="komb-inset font-mono-tabular rounded-full px-3 py-1 text-[11px] font-medium text-ink-2">
-                {subscriberCount} active {subscriberCount === 1 ? "watcher" : "watchers"}
-              </span>
-            )}
-          </div>
-          <form onSubmit={handleSubscribe} data-testid="lga-subscribe-form" className="mt-4 grid gap-2.5 sm:grid-cols-12">
-            <select
-              aria-label="LGA to watch"
-              value={subLga}
-              onChange={(e) => setSubLga(e.target.value)}
-              className="komb-field px-3.5 py-2.5 text-xs outline-none sm:col-span-3"
-            >
-              <option value="ALL">All 16 Kwara LGAs</option>
-              {kwaraLgas.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Alert delivery channel"
-              value={subChannel}
-              onChange={(e) => setSubChannel(e.target.value as "email" | "whatsapp" | "webhook")}
-              className="komb-field px-3.5 py-2.5 text-xs outline-none sm:col-span-2"
-            >
-              <option value="whatsapp">WhatsApp</option>
-              <option value="email">Email</option>
-              <option value="webhook">Webhook</option>
-            </select>
-            <input
-              data-testid="lga-subscribe-input"
-              value={subDest}
-              onChange={(e) => setSubDest(e.target.value)}
-              placeholder={
-                subChannel === "email"
-                  ? "pharmacist@clinic.ng"
-                  : subChannel === "webhook"
-                    ? "https://your-clinic.ng/hooks/komb"
-                    : "+2348012345678"
-              }
-              className="komb-field px-3.5 py-2.5 text-xs placeholder:text-ink-3 outline-none sm:col-span-5"
-            />
-            <button
-              type="submit"
-              data-testid="lga-subscribe-btn"
-              disabled={subBusy || !subDest.trim()}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-brand-fill px-5 text-xs font-semibold text-on-fill shadow-float hover:bg-brand-fill-hover disabled:opacity-45 sm:col-span-2"
-            >
-              {subBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" strokeWidth={1.6} />}
-              Subscribe
-            </button>
-          </form>
-          {subStatus && (
-            <p
-              data-testid="lga-subscribe-status"
-              className={`mt-3 flex items-center gap-1.5 text-xs font-medium ${subStatus.ok ? "text-safe" : "text-stop"}`}
-            >
-              {subStatus.ok && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />}
-              {subStatus.text}
-            </p>
-          )}
-        </section>
       </main>
     </div>
   );

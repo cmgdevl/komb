@@ -432,15 +432,28 @@ body {
     0 0 64px rgba(73, 85, 201, 0.34);
 }
 
-.komb-video-settle {
-  opacity: 0;
-  transform: scale(1.04);
-  transition: opacity 1.5s var(--ease-out-expo), transform 1.5s var(--ease-out-expo);
+.komb-ambient {
+  background:
+    radial-gradient(60% 50% at 30% 35%, rgba(73, 85, 201, 0.55), transparent 70%),
+    radial-gradient(45% 40% at 75% 60%, rgba(154, 164, 255, 0.28), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 48px 48px,
+    #08090b;
+  background-size: 140% 140%, 140% 140%, 48px 48px, 48px 48px, auto;
+  animation: komb-ambient-drift 22s ease-in-out infinite alternate;
 }
 
-.komb-video-settle.is-ready {
-  opacity: 1;
-  transform: none;
+.komb-ambient-engine {
+  background-position: 70% 30%, 20% 70%, 0 0, 0 0, 0 0;
+}
+
+@keyframes komb-ambient-drift {
+  from {
+    background-position: 0% 0%, 100% 100%, 0 0, 0 0, 0 0;
+  }
+  to {
+    background-position: 100% 60%, 0% 30%, 0 0, 0 0, 0 0;
+  }
 }
 
 .komb-hero-scrim {
@@ -518,8 +531,7 @@ body {
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
-  .komb-video-settle {
-    opacity: 1 !important;
-    transform: none !important;
+  .komb-ambient {
+    animation: none !important;
   }
 }

@@ -39,7 +39,7 @@ interface BatchScreenResult {
     total: number;
     quarantine: number;
     inspect: number;
-    clear: number;
+    no_warning: number;
     incomplete: number;
   };
   results: Array<{
@@ -524,7 +524,7 @@ export function PharmacyIntake({ kwaraLgas }: { kwaraLgas: string[] }) {
                   No warning on file
                 </p>
                 <p data-testid="batch-clear-count" className="font-mono-tabular mt-2 text-3xl font-semibold tracking-[-0.03em] text-safe">
-                  {report.summary.clear}
+                  {report.summary.no_warning}
                 </p>
               </button>
             </div>

@@ -1,7 +1,3 @@
-/**
- * Komb mark: Barcode K, "Bold bars".
- * Same geometry as scripts/generate-brand-assets.mjs; it takes its colour from `currentColor`.
- */
 export function KombMark({ className, title }: { className?: string; title?: string }) {
   return (
     <svg

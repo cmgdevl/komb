@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-const WINDOW_SECONDS = 600; // 10 minutes
+const WINDOW_SECONDS = 600;
 const WINDOW_MS = WINDOW_SECONDS * 1000;
 const MAX_UNCACHED_VISION_PER_WINDOW = 20;
 export const MAX_UNCACHED_VISION_PER_IP = 120;
@@ -26,10 +26,6 @@ export interface RateLimitDecision {
   retry_after_seconds: number;
 }
 
-/**
- * Protects server-side Gemini Vision quota from public endpoint abuse on Vercel.
- * Only applies to uncached live vision calls (cached OCR hits, fixtures, and manual checks are free).
- */
 export async function checkVisionRateLimit(
   clientKey: string,
   nowMs = Date.now(),
@@ -72,7 +68,6 @@ export async function checkVisionRateLimit(
         };
       }
     } catch {
-      // Fall through cleanly to local memory limiter
     }
   }
 

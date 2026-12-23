@@ -1,9 +1,6 @@
 import { db, hasDatabase } from "@/lib/db";
 import type { ScanResponse } from "@/lib/schemas";
 
-// Every check is logged with what was read and what Komb answered, so the team can see
-// which packs people are checking and where. No photos, no IP addresses: only a hashed device id.
-
 export async function recordLookup(
   response: ScanResponse,
   where: { lga: string; ward?: string; deviceHash: string }
