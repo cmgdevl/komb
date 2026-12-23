@@ -200,3 +200,43 @@ export async function liveRegistryContext(
     return { live_lookup: "unavailable" };
   }
 }
+
+export type LiveRegistryContext = Awaited<ReturnType<typeof liveRegistryContext>>;
+
+export async function liveRegistryContexts(
+  regNos: Array<string | null | undefined>,
+  {
+    concurrency = 8,
+    maxLookups = 24,
+    deadlineMs = 20_000,
+    lookup = liveRegistryContext,
+  }: {
+    concurrency?: number;
+    maxLookups?: number;
+    deadlineMs?: number;
+    lookup?: (regNo: string) => Promise<LiveRegistryContext>;
+  } = {}
+): Promise<Map<string, LiveRegistryContext>> {
+  const unique = [...new Set(regNos.filter((r): r is string => Boolean(r)))];
+  const contexts = new Map<string, LiveRegistryContext>();
+  const unavailable: LiveRegistryContext = { live_lookup: "unavailable" };
+  const deadline = Date.now() + deadlineMs;
+  const queue = unique.slice(0, maxLookups);
+  for (const regNo of unique.slice(maxLookups)) contexts.set(regNo, unavailable);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<"expired">((resolve) => {
+    timer = setTimeout(() => resolve("expired"), deadlineMs);
+  });
+  const worker = async () => {
+    while (queue.length > 0 && Date.now() < deadline) {
+      const regNo = queue.shift()!;
+      const result = await Promise.race([lookup(regNo), expired]);
+      contexts.set(regNo, result === "expired" ? unavailable : result);
+    }
+  };
+  await Promise.race([Promise.all(Array.from({ length: concurrency }, worker)), expired]);
+  clearTimeout(timer);
+  for (const regNo of unique) if (!contexts.has(regNo)) contexts.set(regNo, unavailable);
+  return contexts;
+}

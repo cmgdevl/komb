@@ -19,11 +19,11 @@ An audit of `main` at `bb461b9` found ways to get a wrong or misleading answer a
 
 ## Decision
 
-1. `medicineSignals` treats a pack as a medicine when it shows a medicine-only NAFDAC prefix, a registered medicine number, a dose in mg, mcg or IU, a dosage-form word, or an active ingredient (outside agro-chemicals and cosmetics). The engine then applies the medicine rules and adds `CHECKED_AS_MEDICINE`. A valid check digit is never a headline reason and never upgrades a layer to PASS; its finding says it only rules out a misread.
-2. `packFromTypedEntry` is the one way a typed entry becomes a pack, for `/api/scan` manual mode and the batch route. The batch route runs the live Greenbook lookup for each distinct number (8 at a time) and is rate limited per IP.
+1. `medicineSignals` treats a pack as a medicine when it carries a number in Komb's medicine registry, or a dose (mg, mcg or IU) together with a dosage-form word such as "tablets". It never refiles a pack whose NAFDAC prefix belongs to the category it was filed under. A medicine-only prefix on its own does not refile a pack: a cream or food carrying a medicine number keeps its category and gets the `NAFDAC_CATEGORY_MISMATCH` Pause, which is compared against the category the pack is actually checked as. A refiled pack gets the medicine rules and `CHECKED_AS_MEDICINE`. A valid check digit is never a headline reason and never upgrades a layer to PASS; its finding says it only rules out a misread.
+2. `packFromTypedEntry` is the one way a typed entry becomes a pack, for `/api/scan` manual mode and the batch route. The batch route runs the live Greenbook lookup for at most 24 distinct numbers (8 at a time) within 20 seconds; any number over the cap or past the deadline is checked with the lookup marked unavailable, so a slow Greenbook can't time the request out and one request can't fan out into hundreds of Greenbook calls. It is rate limited per IP.
 3. `reviewAlert` passes every reviewed record through `guardReviewedNumbers`, which re-runs the registry guardrail on the reviewer's fabricated numbers, and appends a dated `REVIEW` line with the fields edited to `audit_notes`.
 4. `clientIp` takes the address `TRUSTED_PROXY_HOPS` entries from the right of `X-Forwarded-For` (default 1, the address the platform proxy appended). `countsAsRadarVote` only counts a flagged, freshly read photo: a cached answer comes from a byte-identical photo, which a second phone cannot produce.
-5. Subscriptions are removed until a real sender exists. The `lga_subscriptions` table is no longer created; an existing one should be dropped by the database owner.
+5. Subscriptions are removed until a real sender exists. The schema setup drops any existing `lga_subscriptions` table, so the contact details collected before are deleted on the next start.
 6. Scan ids carry 48 random bits.
 7. The landing background is a CSS gradient with no network request; it stops moving under `prefers-reduced-motion`.
 8. `runAlertWatch` takes a Postgres advisory lock and returns `skipped: "another_run_in_progress"` when another instance holds it.
@@ -37,7 +37,7 @@ Code comments are banned (`npm run check:comments` in CI). The rationale they he
 
 ## Consequences
 
-- A fake that copies a medicine-only signal into a non-medicine filing is checked as a medicine; a food or cosmetic with a food or cosmetic NAFDAC prefix is not affected.
+- A medicine filed under another category is checked as a medicine when it shows a registered medicine number or a dose with a dosage form. Products that merely use words like "Tab" (a tablet computer, dishwasher tabs) or state an amount in mg (a vitamin drink) keep their category.
 - Three phones on one shop's Wi-Fi still count as three; a script now needs three real network addresses and three distinct photos. Device attestation remains the next step for a pilot.
 - If Komb runs behind more than one proxy, `TRUSTED_PROXY_HOPS` must be set to the number of proxies.
 - Tests: `scripts/test-engine.ts` (misfiled medicines, checksum headline, radar vote rule, client IP, typed entries), `scripts/test-alert-agent.ts` (review guardrail, review log, watcher lock on Postgres), `scripts/test-e2e.ts` (subscribe route gone).

@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS safety_reports (
   reviewed_at         timestamptz
 );
 CREATE INDEX IF NOT EXISTS safety_reports_created_at ON safety_reports (created_at);
+DROP TABLE IF EXISTS lga_subscriptions;
 
 `;
 

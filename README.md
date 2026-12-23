@@ -10,7 +10,7 @@ Photograph a medicine box. Komb reads the label with AI, then plain code checks 
 
 - **Stack:** Next.js, TypeScript, Gemini vision, Postgres, Playwright, installable PWA
 - **Surfaces:** Landing page and quick code check (`/`), pack scanner (`/scan`), pharmacy stock intake (`/pharmacy`), NAFDAC records and live Greenbook (`/alerts`), Kwara 16-LGA radar and insights (`/radar`), human review console (`/review`), shareable receipts (`/check/<scan id>`)
-- **Proof:** 34 engine tests, 11 error tests, 1,031 rule-matrix cases, 24 Postgres tests, 13 agent tests and the Chromium end-to-end suite; CI checks every pull request ([Proof](#proof))
+- **Proof:** 37 engine tests, 11 error tests, 1,031 rule-matrix cases, 25 Postgres tests, 13 agent tests and the Chromium end-to-end suite; CI checks every pull request ([Proof](#proof))
 
 <p><b><a href="#the-journey-a-pack-with-a-stolen-number">The journey</a> · <a href="#how-komb-meets-the-summit">Summit fit</a> · <a href="#built-with-ai-agents">Built with AI agents</a> · <a href="AGENT_LOG.md">Agent log</a></b></p>
 
@@ -31,7 +31,7 @@ Built for **Kwara AI Summit 2.0**, Build track (Agentic AI & Local Models). See 
 | **How you use it** | Take a photo of the front and back, or type the details, or enter just the NAFDAC number. Read the verdict and its reasons. Report the pack or check its scratch code from the same screen |
 | **The AI reads, code decides** | The model returns only what is printed on the pack; it has no verdict field ([`lib/schemas.ts`](lib/schemas.ts), [`lib/vision-extractor.ts`](lib/vision-extractor.ts)). The verdict comes from five deterministic checks in [`verifyProductPack`](lib/verification-engine.ts) |
 | **Catches a stolen number** | A real registration number printed on the wrong medicine is a **Stop**, with the registered owner shown side by side ([`lib/verification-engine.ts`](lib/verification-engine.ts)) |
-| **A medicine can't hide in another category** | Komb also checks foods, cosmetics, electronics, agro-chemicals and household goods. A pack that shows a dose, a dosage form, a medicine-only NAFDAC prefix or a registered medicine number is checked as a medicine whatever category it was filed under, and a valid barcode check digit never counts in a pack's favour ([`medicineSignals`](lib/verification-engine.ts), [ADR 0009](docs/adr/0009-audit-fixes-trust-boundaries-and-no-comments.md)) |
+| **A medicine can't hide in another category** | Komb also checks foods, cosmetics, electronics, agro-chemicals and household goods. A pack that shows a registered medicine number, or a dose with a dosage form such as "500mg Tablets", is checked as a medicine whatever category it was filed under; a cream or food carrying a medicine-only number gets a Pause for the mismatch. A valid barcode check digit never counts in a pack's favour ([`medicineSignals`](lib/verification-engine.ts), [ADR 0009](docs/adr/0009-audit-fixes-trust-boundaries-and-no-comments.md)) |
 | **Never clears an unsure read** | If the model is unsure of the name, number, batch or maker, the answer is **Pause**, never green ([`UNCLEAR_READ`](lib/verification-engine.ts), [engine tests](scripts/test-engine.ts)) |
 | **Doesn't stop a genuine pack over its maker line** | Right medicine and number with a different printed maker is a **Pause**, not a Stop, because genuine imports print the foreign factory ([`REGISTRY_MAKER_MISMATCH`](lib/verification-engine.ts)) |
 | **A radar one phone can't fake** | A batch becomes an LGA alert only after 3 different phones flag it within 48 hours. Repeats from one phone count once, typed-in entries never vote, and a resubmitted photo answered from the cache never votes ([`countsAsRadarVote`](lib/radar-store.ts), [`app/api/scan/route.ts`](app/api/scan/route.ts)) |
@@ -132,7 +132,7 @@ flowchart LR
 | Report and scratch code | Pre-filled report text and NAFDAC contacts; the SMS shortcode of the pack's MAS provider (PharmaSecure 38351, Sproxil 38353, Savante 38120, UBQ-t/Kezzler 20966, M-Pedigree 1393) |
 | Kwara LGA radar | Active clusters and tracked batches across all 16 Kwara LGAs, marked as community sightings rather than confirmed alerts, with a stale-data warning when it couldn't refresh |
 | Recent checks | The last 50 checks on this device with date, verdict and flag, exportable as CSV |
-| Pharmacy stock intake (`/pharmacy`) | Up to 100 cartons from a delivery, typed or pasted as CSV, checked together with the same rules and live Greenbook lookups as the scanner |
+| Pharmacy stock intake (`/pharmacy`) | Up to 100 cartons from a delivery, typed or pasted as CSV, checked together with the same rules as the scanner; live Greenbook lookups cover up to 24 distinct numbers within 20 seconds, and the rest are marked as not looked up |
 | Shareable receipt (`/check/<scan id>`) | A server-logged check, by a 12-character random scan id |
 | What the answers mean | The four verdicts in plain words, that no verdict certifies a pack, and the MAS scratch-code shortcodes |
 | Error states | Plain-language notices that never leave an old verdict on screen, with a retry countdown when photo reading is rate limited ([`lib/scan-errors.ts`](lib/scan-errors.ts)) |
@@ -222,11 +222,11 @@ What the agents were asked, what they got wrong, how each fix was tested, and wh
 | Check | Count (run 2026-12-23) | Command |
 | :--- | :--- | :--- |
 | Typecheck, React effect ban, code comment ban, em dash ban | pass | `npm run typecheck`, `npm run check:effects`, `npm run check:comments`, `npm run check:em-dash` |
-| Engine: verdict rules, product categories, radar, rate limits, ingestion, client IP, typed entries | 34 passed | `npm run test:engine` |
+| Engine: verdict rules, product categories, radar, rate limits, ingestion, client IP, typed entries, bounded live lookups | 37 passed | `npm run test:engine` |
 | Plain-language error states | 11 passed | `npm run test:errors` |
 | Exhaustive rule matrix (every alert, blacklist entry and registry record, expiry formats, lookalikes, schema fuzzing) | 1,031 passed | `npm run test:exhaustive` |
 | Alert agent: listing, guardrails, reviewer edits, approved-alert matching, review queue, review log and run lock on Postgres | 13 passed (8 without a database) | `npm run test:agent` |
-| Radar, check log, reports and Greenbook cache on Postgres | 24 passed | `DATABASE_URL=... npm run test:db` |
+| Radar, check log, reports, Greenbook cache and the dropped subscriptions table on Postgres | 25 passed | `DATABASE_URL=... npm run test:db` |
 | Browser end-to-end on a production build (offline tier) | 23 passed | `npm run test:e2e -- --offline` |
 | Live NAFDAC Greenbook lookup against the real site | needs network | `npm run check:greenbook-live` |
 
@@ -329,7 +329,7 @@ DATABASE_URL=postgres://... npm run test:db  # the Postgres tests; also runs the
 - Without `DATABASE_URL` or Upstash the radar lives on one server instance; the OCR cache and rate limits are per instance unless Upstash is set.
 - The radar trusts the device id a phone sends. Cached photos no longer vote and the network-address limit can no longer be dodged by rewriting `X-Forwarded-For`, but a script with three real network addresses and three different photos could still raise a cluster. A pilot needs device attestation (a per-network cap would also stop three phones on one shop's Wi-Fi).
 - 21 registry entries are held locally; any other number goes to the live Greenbook. At scale the plan is a server-side mirror of the full Greenbook and alert feed in the same Postgres, with a compact offline subset on the phone.
-- LGA alert subscriptions were removed on 2026-12-23 because nothing delivered the alerts. A database created before then may still hold an `lga_subscriptions` table with contact details; drop it.
+- LGA alert subscriptions were removed on 2026-12-23 because nothing delivered the alerts; the schema setup drops the old `lga_subscriptions` table and the contact details in it.
 - `components/KombScanner.tsx` is still about 1,700 lines. Its side panels are split out, but the verdict card shares about 40 pieces of state with the scanner, so splitting it further needs the scanner's state moved into a reducer first.
 - Not yet tested with buyers or pharmacists in Kwara.
 
